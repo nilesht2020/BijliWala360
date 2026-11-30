@@ -80,6 +80,29 @@ Release step for databases (indexes are declared on the Mongoose schemas; produc
 pnpm --filter @bijliwala/api build && pnpm --filter @bijliwala/api db:sync-indexes
 ```
 
+### Production file storage (S3)
+
+Uploads (ad creatives, documents, exports) must live in an S3 bucket in production; a hosting
+platform's own disk is wiped on redeploy. The API never makes the bucket public: it reads ad creatives
+itself and hands out short-lived signed links for everything else.
+
+1. Create a **private** bucket (AWS S3, `ap-south-1`) with _Block all public access_ on.
+2. Create an IAM user limited to that bucket with `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`
+   and `s3:ListBucket`, and generate an access key for it.
+3. Add the bucket CORS rules from [`infra/s3/cors.json`](infra/s3/cors.json), with your production
+   domain in `AllowedOrigins`. Browsers upload straight to the bucket with signed PUT links.
+4. Set on the host: `STORAGE_DRIVER=s3`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`,
+   `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE=false`, and **remove** `S3_ENDPOINT` (only needed for
+   MinIO or another S3-compatible service).
+5. Copy files that were saved on local disk into the bucket (same keys, skips what is already there):
+
+   ```bash
+   # .env.s3 (git-ignored) holds the S3_* values from step 4
+   cd apps/api
+   node --env-file=../../.env.s3 scripts/upload-local-storage.mjs --dry-run
+   node --env-file=../../.env.s3 scripts/upload-local-storage.mjs
+   ```
+
 ## Quality gates
 
 ```bash
