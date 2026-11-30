@@ -24,7 +24,7 @@ The work is delivered **in phases**, but the database and architecture are desig
 | §3 Client registration and booking | Company signup and KYC, sites, team, enquiries, quotations (send, revise, accept, reject, PDF), jobs | Extended requirement fields, client revision request and clarification thread → **5A**. Work orders → **5**. Proposed candidate view and daily operations → 5–6 |
 | §3 Advertiser | — | Everything → **8** |
 | §4 Super Admin | Users, custom roles, scoped assignments (platform, company, vendor), audit, settings, templates | Departments, state and city scopes, geography masters, CMS, extended reports → **9–10** |
-| §5 Ad engine | — | Everything → **8** |
+| §5 Ad engine | Admin-managed engine (8a, 2026-11-29): placements, ads, approval, schedule, targeting, rotation, serving, click redirect, reports | Impression and click recording (ad-management Phase 7, skipped for now); advertiser marketplace → **8b** |
 | §6 Manpower operations | Jobs with positions | Matching, invitations, proposals, assignments, double-booking guard, replacements → **5** |
 | §7 Attendance and payroll | — | Attendance and leave → **6**. Payroll → **7** |
 | §8 Payments | Razorpay, webhooks, ledger and refunds for registration fees | Business, advertiser and vendor payments, invoices, reconciliation → **7–8** |
@@ -60,10 +60,27 @@ There is no existing code to reuse. Everything below is new, and every module us
 | 5 Allocation core + work orders | Pending | Work orders, Assignments & commitments, Matching, Invitations, Allocation Proposals |
 | 6 Execution | Pending | Attendance, leave, complaints, ratings |
 | 7 Finance + payroll | Pending | Invoices and client billing, business payments, reconciliation, payroll |
-| 8 Advertising | Pending | Advertisers, slots, packages, campaigns, payment, delivery, analytics |
+| 8a Ad management (admin-managed) | ✅ Done (2026-11-29), except impression/click tracking (skipped) | Admin-managed ads, placements, campaigns, serving, reports. See `docs/ad-management/` and "Phase 8a delivery notes" |
+| 8b Advertiser marketplace | Pending | Advertisers, packages, payment, advertiser portal — builds on 8a |
 | 9 CMS, geography, public site, portals | Pending | CMS, geography masters, all public pages, Advertiser and Vendor portal entries, web push |
 | 10 Departments, scoped RBAC, reports | Pending | Departments, state and city scopes, report suite |
 | 11 Hardening, UAT, launch, handover | Pending | Security, performance, UAT, production deployment, handover pack |
+
+### Phase 8a delivery notes (2026-11-29)
+- **Delivered:** the Advertisement Management Module in `apps/api/src/modules/ads` and `apps/web/src/routes/admin/ads`, built in the nine steps tracked in `docs/ad-management/progress.md`. It covers:
+  - 9 `ad.*` permissions with the `AD_ADMIN` and `AD_ANALYST` roles;
+  - ads with creative upload, approval and lifecycle;
+  - 7 placements built into the public site;
+  - campaigns, targeting, scheduling, PRIORITY/ROUND_ROBIN/RANDOM rotation, the public serving endpoint and the click redirect;
+  - dashboard and analytics with CSV/Excel export.
+- **Deviations:**
+  - Admin-managed only. No advertiser accounts, packages or payments; those are Phase 8b and will build on these collections (`ad_campaigns.advertiserId` is reserved).
+  - `ad_placements` replaces the designed `ad_slots`, and daily roll-ups replace the designed `ad_stats_hourly` (DATABASE §15.8).
+  - **Impression and click recording (step 7) was skipped by decision.** Reports, roll-up and retention read `ad_events`/`ad_daily_stats` and show zero until tracking is added. The click redirect works but records nothing.
+- **Follow-ups:**
+  - Build tracking (`POST /public/ads/impression`, recording in `/public/ads/click/:token`, de-duplication, bot and rate filters, browser frequency cap).
+  - Phase 8b marketplace.
+  - Run `db:sync-indexes` on deploy (TTL and unique indexes).
 
 ### Phase 1 delivery notes
 - **Delivered:** pnpm monorepo; strict TypeScript; ESLint 9 flat config (with a module-boundary rule), Prettier;
@@ -386,6 +403,9 @@ These are the components described in ARCHITECTURE §5. Build them in this order
 ---
 
 ## Phase 8 — Advertising (SRS §17, ARCHITECTURE §11.4)
+
+> **Split (2026-11-29).** Advertising is delivered in two parts. **8a** is an admin-managed Advertisement Management Module (no advertiser accounts or billing), designed and tracked in `docs/ad-management/`. It covers the delivery engine, signed impression and click tracking, and analytics from 8.5, plus admin-side slots (placements), campaigns and creatives. **8b** adds the third-party marketplace from the table below (8.1 advertisers, 8.2 packages, 8.3 advertiser wizard, 8.4 payment) on top of the 8a collections.
+
 | Order | Module | Backend | Frontend |
 |---|---|---|---|
 | 8.1 | **Advertisers** | `advertisers`, `ad_product_categories`, `ADVERTISER_ADMIN` and `ADVERTISER_USER` roles, signup after OTP, admin approve, reject and suspend. | "Advertise With Us" and advertiser registration. Advertiser portal shell. Admin advertiser queue. |

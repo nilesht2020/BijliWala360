@@ -113,6 +113,13 @@ export const ERROR_CODES = {
 
   // notifications
   TEMPLATE_DUPLICATE: 409,
+
+  // advertisements
+  AD_INVALID_CREATIVE: 422,
+  AD_PLACEMENT_FORMAT_MISMATCH: 422,
+  AD_NOT_EDITABLE: 422,
+  AD_TOKEN_INVALID: 400,
+  AD_CAMPAIGN_NOT_DELETABLE: 422,
 } as const satisfies Record<string, number>;
 
 export type ErrorCode = keyof typeof ERROR_CODES;

@@ -158,12 +158,16 @@ export function useConfig() {
   return useQuery({ queryKey: adminKeys.config, queryFn: () => api.get<ConfigEntryView[]>('/admin/config') });
 }
 
-export function useSaveConfig() {
+/** Saves one business setting. `basePath` lets modules expose a subset (e.g. /admin/ad-settings). */
+export function useSaveConfig(basePath = '/admin/config', invalidate: readonly unknown[] = adminKeys.config) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ key, value, version }: { key: string; value: unknown; version: number }) =>
-      api.put<ConfigEntryView>(`/admin/config/${key}`, { value }, { ifMatch: version }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: adminKeys.config }),
+      api.put<ConfigEntryView>(`${basePath}/${key}`, { value }, { ifMatch: version }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: invalidate });
+      if (invalidate !== adminKeys.config) await qc.invalidateQueries({ queryKey: adminKeys.config });
+    },
   });
 }
 

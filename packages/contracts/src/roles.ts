@@ -95,6 +95,28 @@ export const SYSTEM_ROLES: readonly SystemRoleSeed[] = [
     ],
   },
   {
+    // Advertisement Management "ADMIN": runs ads day to day. Cannot approve ads, change ad
+    // settings or touch users and roles. `ad.placement.manage` can be granted on the Roles page.
+    code: 'AD_ADMIN',
+    name: 'Advertising Admin',
+    scopeType: 'PLATFORM',
+    permissions: [
+      'ad.read',
+      'ad.manage',
+      'ad.publish',
+      'ad.campaign.manage',
+      'ad.analytics.read',
+      'ad.analytics.export',
+    ],
+  },
+  {
+    // Advertisement Management "ANALYST": read-only. `ad.analytics.export` can be granted on the Roles page.
+    code: 'AD_ANALYST',
+    name: 'Advertising Analyst',
+    scopeType: 'PLATFORM',
+    permissions: ['ad.read', 'ad.analytics.read'],
+  },
+  {
     code: 'COMPANY_ADMIN',
     name: 'Company Admin',
     scopeType: 'COMPANY',

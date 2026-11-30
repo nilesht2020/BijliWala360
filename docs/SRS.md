@@ -827,6 +827,18 @@ The public entry point is **"Register as a Technical Professional"**. Registrati
 
 ---
 
+### 17.5 Phase 8a: admin-managed advertisements (built 2026-11-29)
+The first delivery of Module C is managed by Bijli Wala staff, with no advertiser accounts or billing. Design and behaviour: `docs/ad-management/`.
+
+| ID | Requirement | Status |
+|---|---|---|
+| FR-ADM-01 | Staff create image-banner and native ads with a checked creative (type by bytes, dimensions, size, virus scan), an https destination, placements, optional campaign, targeting, schedule, priority and rotation weight. | Built |
+| FR-ADM-02 | Lifecycle `DRAFT → PENDING_APPROVAL → APPROVED → ACTIVE ⇄ PAUSED`, `REJECTED`, `EXPIRED`. Approval (`ad.approve`) is separate from publishing (`ad.publish`) and can be switched off (`ads.approvalRequired`). Material edits send a live ad back for approval. | Built |
+| FR-ADM-03 | Placements are fixed by the website's integration points and configured by staff (formats, devices, ads at once, rotation, on/off). | Built |
+| FR-ADM-04 | The serving engine returns only live, approved ads that match placement, page, device, schedule (IST), campaign, targeting and the browser frequency cap, rotated by PRIORITY, ROUND_ROBIN or RANDOM with deterministic tie-breaking. A failure never breaks the page. | Built |
+| FR-ADM-05 | Impressions (50 % visible for 1 s) and clicks are recorded once each through signed tokens, without personal data. | Not built (skipped by decision 2026-11-29); tokens and the click redirect exist |
+| FR-ADM-06 | Dashboard, analytics (date, ad, campaign, placement and device filters; daily aggregation) and CSV/Excel export from recorded events only. | Built (shows zero until FR-ADM-05) |
+
 ## 18. Functional Requirements: Super Admin, Departments, Geography and CMS (requirement doc §4)
 
 ### 18.1 User management (SAU)
@@ -909,10 +921,10 @@ The project is accepted only when all of the following pass in UAT. Status is as
 | AC-12 | Advertisers can register | Phase 8 |
 | AC-13 | Advertisers can select available ad spaces | Phase 8 |
 | AC-14 | Advertisers can pay online | Phase 8 |
-| AC-15 | Admin can approve campaigns | Phase 8 |
-| AC-16 | Ads activate and expire automatically | Phase 8 |
-| AC-17 | Dynamic ad spaces work on all configured pages | Phases 8–9 |
-| AC-18 | Advertisers can view campaign analytics | Phase 8 |
+| AC-15 | Admin can approve campaigns | Partial: staff approve each advertisement before it can go live (8a, `ad.approve`); advertiser campaign review is 8b |
+| AC-16 | Ads activate and expire automatically | Built (8a): an activated ad serves only from its start time and stops at its end; the expiry job marks it `EXPIRED` |
+| AC-17 | Dynamic ad spaces work on all configured pages | Partial: 7 placements on Home, service category pages and every public page (8a); CMS-placed slots in Phase 9 |
+| AC-18 | Advertisers can view campaign analytics | Partial: staff dashboard, analytics and export built (8a); no data until impression/click tracking is added; advertiser-facing view is 8b |
 | AC-19 | Super Admin controls all users, permissions and modules | Partial: departments and geo scopes in Phase 10 |
 | AC-20 | Data is protected with proper access control | Built for existing modules; enforced for each new module |
 | AC-21 | All dashboards display actual database records | Admin, company and provider dashboards still have placeholders |
@@ -948,7 +960,7 @@ All third-party, hosting, API and maintenance costs must be disclosed separately
 | §3 User type 2: Corporate client | 5, 15 | Partial |
 | §3 User type 3: Advertiser | 17.1, 17.3 | New |
 | §4 Super Admin | 3.2, 18 | Partial |
-| §5 Dynamic ad engine | 17.2–17.4 | New |
+| §5 Dynamic ad engine | 17.2–17.5 | Partial: admin-managed engine built (17.5); event recording and marketplace pending |
 | §6 Manpower operations | 6, 15.3 | Phase 5 |
 | §7 Attendance and payroll | 6.7, 16.1, 16.2 | Phases 6–7 |
 | §8 Payment management | 7, 16.3 | Partial (registration payments built) |

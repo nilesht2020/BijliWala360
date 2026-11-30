@@ -36,6 +36,7 @@ export function FileUpload({
   api,
   onUploaded,
   label = 'Choose a file',
+  hint = 'PDF or image files',
   disabled,
 }: {
   accept: string[];
@@ -43,6 +44,8 @@ export function FileUpload({
   api: FileUploadApi;
   onUploaded: (documentId: string, file: File) => void;
   label?: string;
+  /** Text shown before a file is chosen. */
+  hint?: string;
   disabled?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -113,7 +116,7 @@ export function FileUpload({
         {phase === 'uploading' && `Uploading ${fileName}…`}
         {phase === 'scanning' && 'Checking the file for safety…'}
         {phase === 'error' && <span className="font-medium text-destructive">{error}</span>}
-        {phase === 'idle' && (fileName ? `${fileName} uploaded` : 'PDF or image files')}
+        {phase === 'idle' && (fileName ? `${fileName} uploaded` : hint)}
       </p>
       <Button
         type="button"

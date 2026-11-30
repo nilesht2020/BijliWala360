@@ -206,8 +206,19 @@ function JsonBlock({ title, value }: { title: string; value: unknown }) {
 /* =============================================================== Settings (FR-CFG-01) */
 
 /** Editor for one config value: simple inputs for scalars, JSON for structured values. */
-function ConfigEditor({ entry, canEdit }: { entry: ConfigEntryView; canEdit: boolean }) {
-  const save = useSaveConfig();
+export function ConfigEditor({
+  entry,
+  canEdit,
+  basePath,
+  invalidate,
+}: {
+  entry: ConfigEntryView;
+  canEdit: boolean;
+  /** Endpoint prefix for saving; defaults to the platform settings API. */
+  basePath?: string;
+  invalidate?: readonly unknown[];
+}) {
+  const save = useSaveConfig(basePath, invalidate);
   const kind =
     typeof entry.defaultValue === 'number'
       ? 'number'

@@ -253,6 +253,73 @@ export const BUSINESS_CONFIG = {
     z.number().int().min(60).max(3600),
     300,
   ),
+
+  'ads.approvalRequired': def(
+    'Advertising',
+    'New and materially edited ads need approval before they can go live',
+    z.boolean(),
+    true,
+  ),
+  'ads.maxCreativeBytes': def(
+    'Advertising',
+    'Largest creative image accepted (bytes)',
+    z
+      .number()
+      .int()
+      .min(50 * 1024)
+      .max(10 * 1024 * 1024),
+    2 * 1024 * 1024,
+  ),
+  'ads.maxCreativeDimension': def(
+    'Advertising',
+    'Largest creative width or height accepted (pixels)',
+    z.number().int().min(200).max(8000),
+    4000,
+  ),
+  'ads.eventRetentionDays': def(
+    'Advertising',
+    'Days raw impression and click events are kept (daily totals are kept permanently)',
+    z.number().int().min(7).max(730),
+    90,
+  ),
+  'ads.clickDedupeSeconds': def(
+    'Advertising',
+    'Repeat clicks on the same served ad within this window count once',
+    z.number().int().min(0).max(3600),
+    30,
+  ),
+  'ads.frequencyCapPerDay': def(
+    'Advertising',
+    'Maximum times one browser sees the same ad per day (0 = no cap)',
+    z.number().int().min(0).max(100),
+    0,
+  ),
+  'ads.tokenTtlSeconds': def(
+    'Advertising',
+    'How long impression and click tokens stay valid (s)',
+    z.number().int().min(60).max(86400),
+    1800,
+  ),
+  'ads.adPrefix': def(
+    'Advertising',
+    'Advertisement number prefix',
+    z
+      .string()
+      .min(1)
+      .max(10)
+      .regex(/^[A-Z0-9-]+$/),
+    'AD',
+  ),
+  'ads.campaignPrefix': def(
+    'Advertising',
+    'Ad campaign number prefix',
+    z
+      .string()
+      .min(1)
+      .max(10)
+      .regex(/^[A-Z0-9-]+$/),
+    'CMP',
+  ),
 } as const;
 
 export type BusinessConfigKey = keyof typeof BUSINESS_CONFIG;

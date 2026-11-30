@@ -20,6 +20,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '@/components/layout/page-parts';
+import { Advertisement } from '@/components/ads/advertisement';
 import { ServiceCategoryCard, type CategoryCardData } from '@/components/marketing/service-category-card';
 import { Button } from '@/components/ui/button';
 import { Input, Skeleton } from '@/components/ui/primitives';
@@ -240,6 +241,10 @@ export default function HomePage() {
         </div>
       </section>
 
+      <div className="container">
+        <Advertisement placementId="AD_HOME_TOP" frame={(ad) => <div className="py-8">{ad}</div>} />
+      </div>
+
       <section id="services" className="container py-14 sm:py-16">
         <div className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -274,6 +279,10 @@ export default function HomePage() {
           />
         )}
       </section>
+
+      <div className="container">
+        <Advertisement placementId="AD_HOME_MIDDLE" frame={(ad) => <div className="py-8">{ad}</div>} />
+      </div>
 
       <section id="projects" className="border-t">
         <div className="container py-14 sm:py-16">
@@ -366,6 +375,10 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <div className="container">
+        <Advertisement placementId="AD_HOME_BOTTOM" frame={(ad) => <div className="py-8">{ad}</div>} />
+      </div>
 
       <section id="blog" className="border-t bg-muted/40">
         <div className="container py-14 sm:py-16">
