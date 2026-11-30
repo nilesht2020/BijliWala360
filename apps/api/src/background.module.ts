@@ -3,6 +3,11 @@ import { DomainEventBus } from './core/outbox/event-bus';
 import { OutboxRelay } from './core/outbox/outbox.relay';
 import type { PublishedEvent } from './core/outbox/outbox.service';
 import { QUEUES, QueueRegistry } from './core/queue/queue.registry';
+import { AdsModule } from './modules/ads/ads.module';
+import { AdsService } from './modules/ads/ads.service';
+import { AdAnalyticsService } from './modules/ads/analytics.service';
+import { AdCampaignsService } from './modules/ads/campaigns.service';
+import { AdAssetsService } from './modules/ads/assets.service';
 import { DocumentsModule, DocumentsService } from './modules/documents/documents.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { NotificationsService, type DeliveryJob } from './modules/notifications/notifications.service';
@@ -11,6 +16,8 @@ import { RegistrationsModule } from './modules/registrations/registrations.modul
 
 const SIX_HOURS = 6 * 60 * 60 * 1000;
 const ONE_HOUR = 60 * 60 * 1000;
+const ONE_MINUTE = 60 * 1000;
+const ONE_DAY = 24 * ONE_HOUR;
 
 /**
  * Background processing: the outbox relay, domain-event dispatch (event consumers subscribe in
@@ -29,6 +36,10 @@ export class BackgroundService {
     private readonly notifications: NotificationsService,
     private readonly documents: DocumentsService,
     private readonly quotations: QuotationsService,
+    private readonly ads: AdsService,
+    private readonly adAssets: AdAssetsService,
+    private readonly adCampaigns: AdCampaignsService,
+    private readonly adAnalytics: AdAnalyticsService,
   ) {}
 
   async start(): Promise<void> {
@@ -45,11 +56,20 @@ export class BackgroundService {
       async (job) => {
         if (job.name === 'documents.expire') await this.documents.expireDue();
         if (job.name === 'quotations.expire') await this.quotations.expireDue();
+        if (job.name === 'ads.expire') {
+          await this.ads.expireDue();
+          await this.adCampaigns.endDue();
+        }
+        if (job.name === 'ads.assets.cleanup') await this.adAssets.cleanup();
+        if (job.name === 'ads.rollup') await this.adAnalytics.rollup();
       },
       1,
     );
     await this.queues.schedule(QUEUES.SCHEDULED, 'documents.expire', SIX_HOURS);
     await this.queues.schedule(QUEUES.SCHEDULED, 'quotations.expire', ONE_HOUR);
+    await this.queues.schedule(QUEUES.SCHEDULED, 'ads.expire', ONE_MINUTE);
+    await this.queues.schedule(QUEUES.SCHEDULED, 'ads.assets.cleanup', ONE_DAY);
+    await this.queues.schedule(QUEUES.SCHEDULED, 'ads.rollup', 5 * ONE_MINUTE);
     this.relay.start();
     this.logger.log(`Background processing started (${this.queues.inline ? 'inline' : 'queue'} mode)`);
   }
@@ -69,7 +89,7 @@ export class InlineBackgroundStarter implements OnApplicationBootstrap {
 }
 
 @Module({
-  imports: [NotificationsModule, DocumentsModule, RegistrationsModule, QuotationsModule],
+  imports: [NotificationsModule, DocumentsModule, RegistrationsModule, QuotationsModule, AdsModule],
   providers: [BackgroundService],
   exports: [BackgroundService],
 })

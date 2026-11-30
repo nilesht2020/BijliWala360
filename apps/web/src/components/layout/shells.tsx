@@ -1,8 +1,9 @@
 import type { LucideIcon } from 'lucide-react';
 import { LogOut, Menu, X } from 'lucide-react';
 import { APP_NAME, APP_TAGLINE, APP_WORDMARK, type Permission } from '@bijliwala/contracts';
-import { useState, type ReactNode } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Fragment, useState, type ReactNode } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Advertisement, AdSlotsProvider, isAdFreePath } from '@/components/ads/advertisement';
 import { useAuth } from '@/app/auth';
 import { NotificationBell } from '@/routes/shared/notifications';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,8 @@ export interface NavItem {
   end?: boolean;
   /** Hide the entry unless the user holds this permission (the API enforces it anyway). */
   permission?: Permission;
+  /** Optional sidebar section heading; consecutive items with the same group are listed under it. */
+  group?: string;
 }
 
 function useVisibleNav(items: NavItem[]): NavItem[] {
@@ -67,6 +70,8 @@ const PUBLIC_LINKS = [
 
 export function PublicLayout() {
   const { status } = useAuth();
+  const { pathname } = useLocation();
+  const showAds = !isAdFreePath(pathname);
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
   return (
@@ -128,9 +133,18 @@ export function PublicLayout() {
           </nav>
         )}
       </header>
-      <main className="flex-1">
-        <Outlet />
-      </main>
+      {/* Keyed by page so an ad is never shown twice on one page, but can appear again on the next. */}
+      <AdSlotsProvider key={pathname}>
+        <main className="flex-1">
+          <Outlet />
+        </main>
+        {showAds && (
+          <div className="container">
+            <Advertisement placementId="AD_FOOTER" frame={(ad) => <div className="py-6">{ad}</div>} />
+          </div>
+        )}
+        {showAds && <MobileStickyAd />}
+      </AdSlotsProvider>
       <footer className="border-t-4 border-bolt bg-primary text-primary-foreground">
         <div className="container flex flex-col gap-2 py-8 text-sm text-primary-foreground/75 sm:flex-row sm:justify-between">
           <span className="font-semibold text-primary-foreground">
@@ -147,22 +161,29 @@ function SideNav({ items: all, onNavigate }: { items: NavItem[]; onNavigate?: ()
   const items = useVisibleNav(all);
   return (
     <nav className="flex flex-col gap-1" aria-label="Main">
-      {items.map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          end={item.end}
-          onClick={onNavigate}
-          className={({ isActive }) =>
-            cn(
-              'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
-              isActive && 'bg-accent text-primary shadow-[inset_3px_0_0_hsl(var(--bolt))] hover:bg-accent',
-            )
-          }
-        >
-          <item.icon className="size-4" aria-hidden />
-          {item.label}
-        </NavLink>
+      {items.map((item, i) => (
+        <Fragment key={item.to}>
+          {item.group && item.group !== items[i - 1]?.group && (
+            <p className="mt-4 px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {item.group}
+            </p>
+          )}
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              cn(
+                'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
+                isActive && 'bg-accent text-primary shadow-[inset_3px_0_0_hsl(var(--bolt))] hover:bg-accent',
+              )
+            }
+          >
+            <item.icon className="size-4" aria-hidden />
+            {item.label}
+          </NavLink>
+        </Fragment>
       ))}
     </nav>
   );
@@ -209,7 +230,10 @@ export function AppShell({
         <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {title}
         </p>
-        <SideNav items={nav} onNavigate={() => setOpen(false)} />
+        {/* The menu scrolls on its own when it is taller than the screen; the logo stays put. */}
+        <div className="-mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4">
+          <SideNav items={nav} onNavigate={() => setOpen(false)} />
+        </div>
       </aside>
       {open && (
         <div
@@ -309,5 +333,46 @@ export function ProviderMobileLayout({
         ))}
       </nav>
     </div>
+  );
+}
+
+const STICKY_DISMISSED_KEY = 'bw-ad-sticky-dismissed';
+
+/** Dismissible bottom bar for the AD_MOBILE_STICKY placement (phones only; stays closed for the session). */
+function MobileStickyAd() {
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return sessionStorage.getItem(STICKY_DISMISSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  if (dismissed) return null;
+  return (
+    <Advertisement
+      placementId="AD_MOBILE_STICKY"
+      eager
+      reserveSpace={false}
+      frame={(ad) => (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 p-2 shadow-[0_-4px_12px_rgb(0_0_0/0.08)] backdrop-blur md:hidden">
+          <button
+            type="button"
+            className="absolute right-1 top-1 rounded-full bg-background p-1 text-muted-foreground shadow hover:text-foreground"
+            aria-label="Close advertisement"
+            onClick={() => {
+              setDismissed(true);
+              try {
+                sessionStorage.setItem(STICKY_DISMISSED_KEY, '1');
+              } catch {
+                // storage unavailable: closed for this page view only
+              }
+            }}
+          >
+            <X className="size-4" />
+          </button>
+          {ad}
+        </div>
+      )}
+    />
   );
 }

@@ -77,6 +77,21 @@ const QuotationBuilderPage = lazy(() => demand().then((m) => ({ default: m.Quota
 const AdminJobsPage = lazy(() => demand().then((m) => ({ default: m.AdminJobsPage })));
 const NewJobPage = lazy(() => demand().then((m) => ({ default: m.NewJobPage })));
 const AdminJobPage = lazy(() => demand().then((m) => ({ default: m.AdminJobPage })));
+const ads = () => import('@/routes/admin/ads/pages');
+const AdsListPage = lazy(() => ads().then((m) => ({ default: m.AdsListPage })));
+const NewAdPage = lazy(() => ads().then((m) => ({ default: m.NewAdPage })));
+const EditAdPage = lazy(() => ads().then((m) => ({ default: m.EditAdPage })));
+const AdDetailPage = lazy(() => ads().then((m) => ({ default: m.AdDetailPage })));
+const AdSettingsPage = lazy(() => ads().then((m) => ({ default: m.AdSettingsPage })));
+const adAnalytics = () => import('@/routes/admin/ads/analytics');
+const AdDashboardPage = lazy(() => adAnalytics().then((m) => ({ default: m.AdDashboardPage })));
+const AdAnalyticsPage = lazy(() => adAnalytics().then((m) => ({ default: m.AdAnalyticsPage })));
+const adPlacements = () => import('@/routes/admin/ads/placements');
+const PlacementsPage = lazy(() => adPlacements().then((m) => ({ default: m.PlacementsPage })));
+const PlacementDetailPage = lazy(() => adPlacements().then((m) => ({ default: m.PlacementDetailPage })));
+const adCampaigns = () => import('@/routes/admin/ads/campaigns');
+const CampaignsPage = lazy(() => adCampaigns().then((m) => ({ default: m.CampaignsPage })));
+const CampaignDetailPage = lazy(() => adCampaigns().then((m) => ({ default: m.CampaignDetailPage })));
 const NotificationsPage = lazy(() =>
   import('@/routes/shared/notifications').then((m) => ({ default: m.NotificationsPage })),
 );
@@ -98,11 +113,13 @@ const withSuspense = (node: ReactNode) => (
 const placeholders = (nav: NavItem[], implemented: string[]): RouteObject[] =>
   nav
     .filter((item) => !implemented.includes(item.to))
-    .map((item) =>
-      item.end
-        ? { index: true, element: <SectionPlaceholder title={item.label} /> }
-        : { path: item.to.split('/').pop(), element: <SectionPlaceholder title={item.label} /> },
-    );
+    .map((item) => {
+      // '/admin/advertising/campaigns' -> 'advertising/campaigns'; the portal root is the index route.
+      const path = item.to.split('/').slice(2).join('/');
+      return path
+        ? { path, element: <SectionPlaceholder title={item.label} /> }
+        : { index: true, element: <SectionPlaceholder title={item.label} /> };
+    });
 
 const notificationsRoute: RouteObject = {
   path: 'notifications',
@@ -142,6 +159,12 @@ export const routes: RouteObject[] = [
         '/admin/enquiries',
         '/admin/companies',
         '/admin/jobs',
+        '/admin/advertising',
+        '/admin/advertising/analytics',
+        '/admin/advertising/ads',
+        '/admin/advertising/campaigns',
+        '/admin/advertising/placements',
+        '/admin/advertising/settings',
       ]),
       { index: true, element: withSuspense(<AdminDashboardPage />) },
       { path: 'companies', element: withSuspense(<CompaniesPage />) },
@@ -163,6 +186,17 @@ export const routes: RouteObject[] = [
       { path: 'audit', element: withSuspense(<AuditLogPage />) },
       { path: 'templates', element: withSuspense(<TemplatesPage />) },
       { path: 'settings', element: withSuspense(<SettingsPage />) },
+      { path: 'advertising', element: withSuspense(<AdDashboardPage />) },
+      { path: 'advertising/analytics', element: withSuspense(<AdAnalyticsPage />) },
+      { path: 'advertising/ads', element: withSuspense(<AdsListPage />) },
+      { path: 'advertising/ads/new', element: withSuspense(<NewAdPage />) },
+      { path: 'advertising/ads/:id', element: withSuspense(<AdDetailPage />) },
+      { path: 'advertising/ads/:id/edit', element: withSuspense(<EditAdPage />) },
+      { path: 'advertising/campaigns', element: withSuspense(<CampaignsPage />) },
+      { path: 'advertising/campaigns/:id', element: withSuspense(<CampaignDetailPage />) },
+      { path: 'advertising/placements', element: withSuspense(<PlacementsPage />) },
+      { path: 'advertising/placements/:placementId', element: withSuspense(<PlacementDetailPage />) },
+      { path: 'advertising/settings', element: withSuspense(<AdSettingsPage />) },
       notificationsRoute,
     ],
   },

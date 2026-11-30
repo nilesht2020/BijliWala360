@@ -6,6 +6,7 @@ import { CoreModule } from './core/core.module';
 import { AllExceptionsFilter } from './core/http/all-exceptions.filter';
 import { ResponseEnvelopeInterceptor } from './core/http/response-envelope.interceptor';
 import { ZodValidationPipe } from './core/http/zod';
+import { AdsModule } from './modules/ads/ads.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CompaniesModule } from './modules/companies/companies.module';
@@ -51,6 +52,7 @@ import { UsersModule } from './modules/users/users.module';
     JobsModule,
     QuotationsModule,
     DashboardModule,
+    AdsModule,
     BackgroundModule,
   ],
   providers: [

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthCoreModule } from '../core/auth/auth-core.module';
 import { CoreModule } from '../core/core.module';
+import { AdsModule } from '../modules/ads/ads.module';
 import { AuthModule } from '../modules/auth/auth.module';
 import { CatalogModule } from '../modules/catalog/catalog.module';
 import { DocumentsModule } from '../modules/documents/documents.module';
@@ -35,6 +36,7 @@ import { VendorsModule } from '../modules/vendors/vendors.module';
     ProfessionalsModule,
     VendorsModule,
     RegistrationsModule,
+    AdsModule,
   ],
 })
 export class CliModule {}

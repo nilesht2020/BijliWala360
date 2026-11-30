@@ -5,6 +5,7 @@ import { RouterProvider } from 'react-router-dom';
 import { AuthProvider } from '@/app/auth';
 import { createRouter } from '@/app/router';
 import { DocumentViewerHost } from '@/components/document-viewer';
+import { ToastProvider } from '@/components/ui/toast';
 import { createQueryClient } from '@/lib/query-client';
 import '@/styles/globals.css';
 
@@ -18,8 +19,10 @@ createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <RouterProvider router={router} future={{ v7_startTransition: true }} />
-        <DocumentViewerHost />
+        <ToastProvider>
+          <RouterProvider router={router} future={{ v7_startTransition: true }} />
+          <DocumentViewerHost />
+        </ToastProvider>
       </AuthProvider>
     </QueryClientProvider>
   </StrictMode>,

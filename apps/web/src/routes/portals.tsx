@@ -1,6 +1,12 @@
 import type { UserType } from '@bijliwala/contracts';
 import {
   BarChart3,
+  Image,
+  LayoutTemplate,
+  LineChart,
+  Megaphone,
+  SlidersHorizontal,
+  Target,
   Bell,
   Briefcase,
   Building2,
@@ -45,7 +51,45 @@ export const ADMIN_NAV: NavItem[] = [
     permission: 'template.manage',
   },
   { to: '/admin/settings', label: 'Settings', icon: Settings, permission: 'config.read' },
+  ...advertisingNav('Advertisement Management'),
 ];
+
+/** Advertisement Management section of the admin sidebar (docs/ad-management). */
+function advertisingNav(group: string): NavItem[] {
+  return [
+    {
+      to: '/admin/advertising',
+      label: 'Dashboard',
+      icon: Megaphone,
+      permission: 'ad.read',
+      end: true,
+      group,
+    },
+    { to: '/admin/advertising/ads', label: 'Advertisements', icon: Image, permission: 'ad.read', group },
+    { to: '/admin/advertising/campaigns', label: 'Campaigns', icon: Target, permission: 'ad.read', group },
+    {
+      to: '/admin/advertising/placements',
+      label: 'Placements',
+      icon: LayoutTemplate,
+      permission: 'ad.read',
+      group,
+    },
+    {
+      to: '/admin/advertising/analytics',
+      label: 'Analytics',
+      icon: LineChart,
+      permission: 'ad.analytics.read',
+      group,
+    },
+    {
+      to: '/admin/advertising/settings',
+      label: 'Settings',
+      icon: SlidersHorizontal,
+      permission: 'ad.read',
+      group,
+    },
+  ];
+}
 
 export const COMPANY_NAV: NavItem[] = [
   { to: '/company', label: 'Dashboard', icon: LayoutDashboard, end: true },

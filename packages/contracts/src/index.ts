@@ -17,3 +17,4 @@ export * from './tax';
 export * from './demand';
 export * from './jobs';
 export * from './dashboard';
+export * from './ads';

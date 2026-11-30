@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { Link, useParams } from 'react-router-dom';
 import { ID_TYPES, workerCreateSchema, type WorkerCreateInput, type WorkerView } from '@bijliwala/contracts';
 import { useAuth } from '@/app/auth';
+import { Advertisement } from '@/components/ads/advertisement';
 import { DataTable } from '@/components/data-table/data-table';
 import { applyServerErrors, FormField } from '@/components/forms/form-field';
 import { PhoneInput } from '@/components/forms/inputs';
@@ -440,16 +441,33 @@ export function CategoryPage() {
           {category.imageUrl && <img src={category.imageUrl} alt="" className="h-full w-full object-cover" />}
         </div>
       </div>
-      {children.length > 0 && (
-        <div className="mt-12">
-          <h2 className="mb-4 text-xl font-semibold">Specialisations</h2>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {children.map((c) => (
-              <ServiceCategoryCard key={c.id} category={c} />
-            ))}
-          </div>
+      <Advertisement
+        placementId="AD_CATEGORY_TOP"
+        pageCategory={category.slug}
+        frame={(ad) => <div className="mt-10">{ad}</div>}
+      />
+      <div className="mt-12 grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0">
+          {children.length > 0 && (
+            <>
+              <h2 className="mb-4 text-xl font-semibold">Specialisations</h2>
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {children.map((c) => (
+                  <ServiceCategoryCard key={c.id} category={c} />
+                ))}
+              </div>
+            </>
+          )}
         </div>
-      )}
+        {/* Hidden below lg: the slot never comes into view there, so it never loads. */}
+        <div className="hidden lg:block">
+          <Advertisement
+            placementId="AD_CATEGORY_SIDEBAR"
+            pageCategory={category.slug}
+            className="lg:sticky lg:top-24"
+          />
+        </div>
+      </div>
     </section>
   );
 }

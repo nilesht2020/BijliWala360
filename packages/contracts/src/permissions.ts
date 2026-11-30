@@ -73,6 +73,16 @@ export const PERMISSIONS = [
   // reports
   'report.read',
   'report.export',
+  // advertisement management (docs/ad-management)
+  'ad.read',
+  'ad.manage',
+  'ad.approve',
+  'ad.publish',
+  'ad.campaign.manage',
+  'ad.placement.manage',
+  'ad.analytics.read',
+  'ad.analytics.export',
+  'ad.settings.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
