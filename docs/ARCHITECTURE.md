@@ -397,6 +397,8 @@ apps/web/src/
 | T-16 | Company onboarding | Do companies pay a registration fee? | No. Only providers pay registration fees. |
 | T-17 | Stack vs. requirement document | The Bijli Wala requirement document (§12) recommends Next.js, PostgreSQL and Prisma. | **Keep React (Vite), NestJS and MongoDB** (SRS §2.3). Public SEO is handled by prerendering CMS pages (§11.6). |
 | T-18 | Payroll payee for vendor workers | Pay the worker directly or the vendor? | Pay the **vendor**, with a per-worker breakdown (SRS FR-PAY-04). |
+| T-20 | Advertising delivery order (2026-11-29) | The requirement document's advertiser marketplace vs an admin-managed module first. | **Phase 8a first:** staff-managed ads, placements and campaigns, the serving engine and reports (`docs/ad-management/`). The marketplace (8b) builds on the same collections. Impression/click recording was deferred. |
+| T-21 | Ad module dependencies (2026-11-29) | Image processing, charts and spreadsheet export. | No image library (types and dimensions read from file headers; no WebP conversion). Charts are small hand-written SVG/HTML components. `exceljs` on the API for Excel export. |
 | T-19 | Ad event volume | Impression writes may far exceed business writes. | Raw events go to a TTL `ad_events` collection through a Redis-buffered batch writer, and are rolled up hourly into `ad_stats_hourly`. Spend is debited from the hourly roll-up, never per event inside a transaction. |
 
 ---

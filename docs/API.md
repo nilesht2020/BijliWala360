@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.3 (Phases 1–4 implemented; v2 endpoints from the Bijli Wala requirement document designed in §4.26–4.35) |
+| Version | 0.4 (Phases 1–4 and advertisement management 8a implemented (§4.36); other v2 endpoints designed in §4.26–4.35) |
 | Base URL | `/api/v1` |
 | Swagger | `/api/docs` (generated from the `packages/contracts` Zod schemas) |
 | Source | `SRS.md` v2.0, `ARCHITECTURE.md` v0.2, `DATABASE.md` v0.3 |
@@ -69,10 +69,11 @@ Defined in `packages/contracts/permissions.ts`. ⓢ marks a permission that is a
 | Execution | `attendance.mark` ⓢ, `attendance.proxy` ⓢ, `attendance.review` ⓢ, `attendance.correct`, `complaint.create` ⓢ, `complaint.manage`, `rating.create` ⓢ |
 | Finance | `invoice.read` ⓢ, `invoice.manage`, `payment.create` ⓢ, `payment.record_offline` ⓢ, `payment.verify`, `payment.read` ⓢ, `refund.request`, `refund.approve`, `reconciliation.manage`, `ledger.read` |
 | Reports | `report.read`, `report.export` |
+| Advertisement management (Phase 8a, built) | `ad.read`, `ad.manage`, `ad.approve`, `ad.publish`, `ad.campaign.manage`, `ad.placement.manage`, `ad.analytics.read`, `ad.analytics.export`, `ad.settings.manage`. Endpoints: `docs/ad-management/api-specification.md` |
 | Work orders (v2) | `work_order.read` ⓢ, `work_order.manage`, `work_order.sign` ⓢ |
 | Payroll (v2) | `payroll.read`, `payroll.prepare`, `payroll.approve`, `payroll.pay` |
 | Geography and departments (v2) | `geo.manage`, `department.manage` |
-| Advertising (v2) | `advertiser.manage` ⓢ, `campaign.read` ⓢ, `campaign.manage` ⓢ, `campaign.pay` ⓢ, `advertiser.review`, `campaign.review`, `ad.slot.manage`, `ad.package.manage`, `ad.finance.read` |
+| Advertiser marketplace (Phase 8b, designed) | `advertiser.manage` ⓢ, `campaign.read` ⓢ, `campaign.manage` ⓢ, `campaign.pay` ⓢ, `advertiser.review`, `campaign.review`, `ad.slot.manage`, `ad.package.manage`, `ad.finance.read` |
 | CMS (v2) | `cms.manage`, `cms.publish` |
 | Sensitive families (v2) | `document.download`, `*.export`. These are never implied by other permissions (ARCHITECTURE §11.1). |
 
@@ -84,10 +85,12 @@ Defined in `packages/contracts/permissions.ts`. ⓢ marks a permission that is a
 - `FINANCE_ADMIN`: invoices, payment verification, refunds, reconciliation, ledger.
 - `FINANCE_APPROVER`: `refund.approve`.
 - `SUPPORT_AGENT`: complaints and read access.
+- `AD_ADMIN` (Advertising Admin): `ad.read`, `ad.manage`, `ad.publish`, `ad.campaign.manage`, `ad.analytics.read`, `ad.analytics.export`. `ad.placement.manage` can be added on the Roles page.
+- `AD_ANALYST` (Advertising Analyst): `ad.read`, `ad.analytics.read` (read-only). `ad.analytics.export` can be added on the Roles page.
 - `COMPANY_ADMIN` ⓢ, `COMPANY_USER` ⓢ, `PROFESSIONAL` ⓢ, `VENDOR_ADMIN` ⓢ, `VENDOR_WORKER` ⓢ.
 - **v2:**
   - `ADVERTISER_ADMIN` ⓢ, `ADVERTISER_USER` ⓢ.
-  - `AD_MANAGER`: advertiser and campaign review, slots and packages.
+  - `AD_MANAGER` (Phase 8b): advertiser and campaign review, slots and packages.
   - `PAYROLL_ADMIN`: `payroll.prepare` and `payroll.pay`.
   - `PAYROLL_APPROVER`: `payroll.approve`.
   - `CMS_EDITOR`: `cms.manage`.
@@ -119,6 +122,7 @@ Defined in `packages/contracts/permissions.ts`. ⓢ marks a permission that is a
 | `DECLARATION_MISSING`, `POLICY_VERSION_STALE` | Technician submission failures (v2) |
 | `WORK_ORDER_NOT_SIGNED`, `WORK_ORDER_LOCKED` | Deployment and allocation blocked by BR-WO-01 (v2) |
 | `PAYROLL_PERIOD_OVERLAP`, `ATTENDANCE_ALREADY_PAID`, `PAYROLL_NOT_APPROVED` | Payroll failures (v2) |
+| `AD_INVALID_CREATIVE`, `AD_PLACEMENT_FORMAT_MISMATCH`, `AD_NOT_EDITABLE`, `AD_TOKEN_INVALID` (400), `AD_CAMPAIGN_NOT_DELETABLE` | Advertisement management (8a, built) |
 | `ADVERTISER_NOT_APPROVED`, `SLOT_UNAVAILABLE`, `SLOT_EXCLUSIVE_CONFLICT`, `CREATIVE_INVALID_DIMENSIONS`, `CREATIVE_URL_NOT_ALLOWED`, `CAMPAIGN_NOT_PAYABLE`, `CAMPAIGN_DATES_INVALID`, `BUDGET_BELOW_MINIMUM` | Advertising failures (v2) |
 | `SLUG_TAKEN`, `CMS_BLOCK_INVALID` | CMS failures (v2) |
 
@@ -531,6 +535,19 @@ All `/admin/*` routes in §4.10–4.13 are platform-only (`@PlatformOnly`): a co
 Report codes added: `employee-registrations`, `active-manpower`, `client-pipeline` (requirements → quotations → projects), `deployment`, `revenue`, `payroll-summary`, `vendor-payments`, `advertising-revenue`, `campaign-performance`, `geo-performance` (state and city). All accept `stateId` and `cityId` filters, and results are geo-scoped automatically for scoped admins.
 
 ---
+
+### 4.36 Advertisement management (Phase 8a, built 2026-11-29)
+Full contract, permissions per route and status codes: `docs/ad-management/api-specification.md`. All `/admin/*` routes are platform-staff only.
+
+| Group | Endpoints | Permission |
+|---|---|---|
+| Ads | `GET/POST /admin/ads`, `GET/PUT/DELETE /admin/ads/:id`, `PATCH /admin/ads/:id/status`, `POST /admin/ads/bulk-status`, `POST /admin/ads/:id/preview` | `ad.read` / `ad.manage` / per action |
+| Creatives | `POST /admin/ad-assets/upload-intent`, `POST /admin/ad-assets/:id/complete`, `GET /admin/ad-assets/:id` | `ad.manage` / `ad.read` |
+| Placements | `GET /admin/ad-placements`, `GET/PUT /admin/ad-placements/:placementId`, `PATCH …/status` | `ad.read` / `ad.placement.manage` |
+| Campaigns | `GET/POST /admin/ad-campaigns`, `GET/PUT/DELETE /admin/ad-campaigns/:id`, `PATCH …/status`, `POST …/ads`, `POST …/ads/remove` | `ad.read` / `ad.campaign.manage` |
+| Analytics | `GET /admin/ad-analytics/overview\|trends\|ads\|placements\|campaigns`, `GET /admin/ad-analytics/export?report=&format=csv\|xlsx` | `ad.analytics.read` / `ad.analytics.export` |
+| Settings | `GET /admin/ad-settings`, `PUT /admin/ad-settings/:key` | `ad.read` / `ad.settings.manage` |
+| Public | `GET /public/ads/:placementId`, `GET /public/ads/creatives/:assetId`, `GET /public/ads/click/:token` (302) | none |
 
 ## 5. Worked Examples
 

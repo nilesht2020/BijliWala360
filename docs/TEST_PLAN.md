@@ -222,6 +222,19 @@ For each lifecycle, iterate over **all (state × event) pairs**. The lifecycles 
 
 ---
 
+### 3.17 Advertisement Management (Phase 8a, built 2026-11-29)
+Details and counts: `docs/ad-management/testing.md`.
+- **ADM-01 Scenarios:** the brief's 12 end-to-end scenarios, in order (`apps/api/test/modules/ads-scenarios.int-spec.ts`). Scenario 7, scenario 8's recording and scenario 9's recording are `todo` until tracking is built.
+- **ADM-02 RBAC:** role matrix, analyst read-only, no self-escalation, every admin route guarded (`ads-rbac.*`).
+- **ADM-03 Creatives:** type by bytes, size and dimension limits, hostile files, cleanup (`image-probe.spec`, `ads-crud`).
+- **ADM-04 Lifecycle:** every invalid transition, approval separation, material edits, expiry (`ad-state.spec`, `ads-crud`).
+- **ADM-05 Placements and campaigns** (`campaign-state.spec`, `ads-campaigns-placements`).
+- **ADM-06 Serving:** eligibility rules, rotation, tie-breaking, cache invalidation, click redirect (`serving-domain.spec`, `ads-serving`).
+- **ADM-07 Reports:** CTR, aggregation without double counting, filters, CSV/Excel, formula-injection guard (`report-export.spec`, `ads-analytics`).
+- **ADM-08 Website:** slot behaviour, failure isolation, ad-free sign-in pages (`components/ads/advertisement.test.tsx`).
+- **ADM-09 Admin UI** (`routes/admin/ads/*.test.tsx`).
+- **ADM-10 Load:** p95 serve latency tripwire with 300 live ads (in ADM-01).
+
 ## 3A. Acceptance Criteria Coverage (requirement document §16)
 Each acceptance criterion in SRS §19.3 maps to at least one automated test and one UAT script:
 
@@ -232,7 +245,7 @@ Each acceptance criterion in SRS §19.3 maps to at least one automated test and 
 | AC-07, AC-08 | E2E-04, ALC suite (3.1) |
 | AC-09 | E2E-05, 3.10 |
 | AC-10, AC-11 | PAY-01–05, E2E-05, E2E-10 |
-| AC-12 – AC-18 | ADV-01–08, E2E-11 |
+| AC-12 – AC-18 | 8a: ADM-01–10 (3.17). 8b: ADV-01–08, E2E-11 |
 | AC-19, AC-20 | SCP-01–03, 3.8 |
 | AC-21 | Dashboard smoke tests assert data comes from the API (no static fixtures in production builds) |
 | AC-22 | All E2E journeys at 360 px and desktop |
