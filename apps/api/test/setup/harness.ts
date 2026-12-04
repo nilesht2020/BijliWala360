@@ -45,7 +45,8 @@ export function setTestEnv(dbName: string): void {
     SWAGGER_ENABLED: 'false',
     WEB_BASE_URL: 'http://web.test',
     NOTIFICATION_WEBHOOK_TOKEN: TEST_WEBHOOK_TOKEN,
-    STORAGE_DRIVER: 'local',
+    // TEST_STORAGE_DRIVER=mongo runs the whole suite against GridFS storage.
+    STORAGE_DRIVER: process.env.TEST_STORAGE_DRIVER ?? 'local',
     LOCAL_STORAGE_DIR: join(tmpdir(), 'bijliwala-test-storage', dbName),
     SCANNER: 'none',
     QUEUE_MODE: 'queue',

@@ -1,7 +1,7 @@
 {
   "CORSRules": [
     {
-      "AllowedOrigins": ["https://subtle-aqua-stork-46.hostingersite.com/"],
+      "AllowedOrigins": ["https://subtle-aqua-stork-46.hostingersite.com"],
       "AllowedMethods": ["PUT", "GET", "HEAD"],
       "AllowedHeaders": ["Content-Type", "x-amz-server-side-encryption"],
       "ExposeHeaders": ["ETag"],

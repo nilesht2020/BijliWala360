@@ -42,8 +42,12 @@ export const envSchema = z.object({
   /** Secret for searchable HMAC hashes (ID numbers, mobiles). */
   HASH_PEPPER: z.string().min(32),
 
-  /** `s3` = S3-compatible object storage. `local` = files on disk behind signed dev URLs (development only). */
-  STORAGE_DRIVER: z.enum(['s3', 'local']).default('s3'),
+  /**
+   * `s3` = S3-compatible object storage. `mongo` = files in the app's MongoDB database (GridFS), for
+   * hosts without object storage whose disk is wiped on redeploy. `local` = files on disk behind
+   * signed URLs (development only).
+   */
+  STORAGE_DRIVER: z.enum(['s3', 'mongo', 'local']).default('s3'),
   LOCAL_STORAGE_DIR: z.string().default('.local-storage'),
   S3_ENDPOINT: z.string().url().optional(),
   S3_REGION: z.string().default('ap-south-1'),
@@ -87,7 +91,8 @@ function productionGuards(env: Env): string[] {
   if (env.NODE_ENV !== 'production') return [];
   const problems: string[] = [];
   if (env.QUEUE_MODE !== 'queue') problems.push('QUEUE_MODE must be "queue" in production');
-  if (env.STORAGE_DRIVER !== 's3') problems.push('STORAGE_DRIVER must be "s3" in production');
+  if (env.STORAGE_DRIVER === 'local')
+    problems.push('STORAGE_DRIVER must be "s3" or "mongo" in production (local disk is wiped on redeploy)');
   if (env.SCANNER !== 'clamav') problems.push('SCANNER must be "clamav" in production');
   if (env.DEV_FIXED_OTP) problems.push('DEV_FIXED_OTP must not be set in production');
   if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET || !env.RAZORPAY_WEBHOOK_SECRET) {

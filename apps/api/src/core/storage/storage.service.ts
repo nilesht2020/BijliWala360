@@ -11,6 +11,7 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
 import { ApiExcludeController } from '@nestjs/swagger';
 import {
   CopyObjectCommand,
@@ -22,6 +23,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Request, Response } from 'express';
+import { type Connection, mongo } from 'mongoose';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
@@ -144,7 +146,10 @@ class S3Driver implements StorageDriver {
   }
 
   async getBuffer(key: string, maxBytes: number): Promise<Buffer> {
-    const res = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+    const res = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key })).catch((err) => {
+      if ((err as { name?: string }).name === 'NoSuchKey') throw fileNotFound();
+      throw err;
+    });
     const chunks: Buffer[] = [];
     let total = 0;
     for await (const chunk of res.Body as Readable) {
@@ -185,24 +190,18 @@ class S3Driver implements StorageDriver {
   }
 }
 
-/* --------------------------------------------------------------------------- local disk (dev only) */
+function fileNotFound(): DomainError {
+  return new DomainError('NOT_FOUND', 'File not found.');
+}
 
-export class LocalDiskDriver implements StorageDriver {
-  readonly root: string;
+/* --------------------------------------------------------------------------- signed URLs (local, mongo) */
 
-  constructor(
-    dir: string,
-    private readonly secret: string,
-  ) {
-    this.root = resolve(dir);
-  }
-
-  pathFor(key: string): string {
-    assertStorageKey(key);
-    const full = resolve(this.root, key);
-    if (!full.startsWith(this.root + sep)) throw new DomainError('VALIDATION_FAILED', 'Invalid storage key.');
-    return full;
-  }
+/**
+ * Drivers without their own HTTP endpoint (local disk, MongoDB) hand out HMAC-signed URLs to
+ * `/api/v1/dev-storage/<key>`, served by StorageUrlController, instead of S3 presigned URLs.
+ */
+export abstract class SignedUrlDriver implements StorageDriver {
+  constructor(private readonly secret: string) {}
 
   sign(op: 'put' | 'get', key: string, exp: number, extra = ''): string {
     return createHmac('sha256', this.secret).update(`${op}|${key}|${exp}|${extra}`).digest('hex');
@@ -221,7 +220,7 @@ export class LocalDiskDriver implements StorageDriver {
     sizeBytes: number,
     ttlSeconds: number,
   ): Promise<PresignedUpload> {
-    this.pathFor(key);
+    assertStorageKey(key);
     const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
     const extra = `${contentType}|${sizeBytes}`;
     const qs = new URLSearchParams({
@@ -231,7 +230,7 @@ export class LocalDiskDriver implements StorageDriver {
       len: String(sizeBytes),
     });
     return {
-      // Relative URL: the web app reaches it through its /api proxy, exactly like the API itself.
+      // Relative URL: same origin as the API (the web app reaches it through its /api proxy in dev).
       url: `/api/v1/dev-storage/${encodeURIComponent(key)}?${qs.toString()}`,
       method: 'PUT',
       headers: { 'Content-Type': contentType },
@@ -240,7 +239,7 @@ export class LocalDiskDriver implements StorageDriver {
   }
 
   async presignDownload(key: string, ttlSeconds: number, options: DownloadOptions = {}): Promise<string> {
-    this.pathFor(key);
+    assertStorageKey(key);
     const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
     const name = options.fileName ?? '';
     const inline = options.inline ? '1' : '';
@@ -251,6 +250,30 @@ export class LocalDiskDriver implements StorageDriver {
       ...(inline ? { inline } : {}),
     });
     return `/api/v1/dev-storage/${encodeURIComponent(key)}?${qs.toString()}`;
+  }
+
+  abstract head(key: string): Promise<ObjectHead | null>;
+  abstract getBuffer(key: string, maxBytes: number): Promise<Buffer>;
+  abstract putBuffer(key: string, body: Buffer, contentType: string): Promise<void>;
+  abstract move(fromKey: string, toKey: string): Promise<void>;
+  abstract delete(key: string): Promise<void>;
+}
+
+/* --------------------------------------------------------------------------- local disk (dev only) */
+
+export class LocalDiskDriver extends SignedUrlDriver {
+  readonly root: string;
+
+  constructor(dir: string, secret: string) {
+    super(secret);
+    this.root = resolve(dir);
+  }
+
+  pathFor(key: string): string {
+    assertStorageKey(key);
+    const full = resolve(this.root, key);
+    if (!full.startsWith(this.root + sep)) throw new DomainError('VALIDATION_FAILED', 'Invalid storage key.');
+    return full;
   }
 
   async head(key: string): Promise<ObjectHead | null> {
@@ -266,7 +289,10 @@ export class LocalDiskDriver implements StorageDriver {
   }
 
   async getBuffer(key: string, maxBytes: number): Promise<Buffer> {
-    const buf = await readFile(this.pathFor(key));
+    const buf = await readFile(this.pathFor(key)).catch((err) => {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') throw fileNotFound();
+      throw err;
+    });
     if (buf.length > maxBytes)
       throw new DomainError('UPLOAD_TOO_LARGE', 'The uploaded file is larger than allowed.');
     return buf;
@@ -292,23 +318,98 @@ export class LocalDiskDriver implements StorageDriver {
   }
 }
 
+/* --------------------------------------------------------------------------- MongoDB GridFS */
+
+/** GridFS bucket holding uploaded files when STORAGE_DRIVER=mongo (collections storage.files/chunks). */
+export const GRIDFS_BUCKET = 'storage';
+
+interface GridFile {
+  _id: mongo.ObjectId;
+  length: number;
+  metadata?: { contentType?: string };
+}
+
+/**
+ * Files stored in the application's own MongoDB database (GridFS), for hosts without object
+ * storage whose disk is wiped on redeploy. The storage key is the GridFS filename.
+ */
+export class MongoGridFsDriver extends SignedUrlDriver {
+  private readonly bucket: mongo.GridFSBucket;
+
+  constructor(connection: Connection, secret: string) {
+    super(secret);
+    if (!connection.db) throw new Error('STORAGE_DRIVER=mongo needs an open MongoDB connection.');
+    this.bucket = new mongo.GridFSBucket(connection.db, { bucketName: GRIDFS_BUCKET });
+  }
+
+  private async find(key: string): Promise<GridFile[]> {
+    assertStorageKey(key);
+    return (await this.bucket.find({ filename: key }).toArray()) as unknown as GridFile[];
+  }
+
+  async head(key: string): Promise<ObjectHead | null> {
+    const [file] = await this.find(key);
+    return file ? { sizeBytes: file.length, contentType: file.metadata?.contentType } : null;
+  }
+
+  async getBuffer(key: string, maxBytes: number): Promise<Buffer> {
+    const [file] = await this.find(key);
+    if (!file) throw fileNotFound();
+    if (file.length > maxBytes)
+      throw new DomainError('UPLOAD_TOO_LARGE', 'The uploaded file is larger than allowed.');
+    const chunks: Buffer[] = [];
+    for await (const chunk of this.bucket.openDownloadStream(file._id)) chunks.push(chunk as Buffer);
+    return Buffer.concat(chunks);
+  }
+
+  async putBuffer(key: string, body: Buffer, contentType: string): Promise<void> {
+    const existing = await this.find(key);
+    await new Promise<void>((done, fail) => {
+      this.bucket
+        .openUploadStream(key, { metadata: { contentType } })
+        .on('error', fail)
+        .on('finish', () => done())
+        .end(body);
+    });
+    for (const old of existing) await this.bucket.delete(old._id).catch(() => undefined);
+  }
+
+  async move(fromKey: string, toKey: string): Promise<void> {
+    assertStorageKey(toKey);
+    const [file] = await this.find(fromKey);
+    if (!file) throw fileNotFound();
+    for (const old of await this.find(toKey)) await this.bucket.delete(old._id).catch(() => undefined);
+    await this.bucket.rename(file._id, toKey);
+  }
+
+  async delete(key: string): Promise<void> {
+    for (const file of await this.find(key)) await this.bucket.delete(file._id).catch(() => undefined);
+  }
+}
+
 /**
  * Private object storage (ARCHITECTURE §6.7). Objects are never public; uploads land in
- * `quarantine/` and move to `clean/` only after the file checks pass. Driver: S3-compatible
- * (production) or local disk with HMAC-signed URLs (development without MinIO).
+ * `quarantine/` and move to `clean/` only after the file checks pass. Driver: S3-compatible,
+ * MongoDB GridFS (hosts without object storage), or local disk (development without MinIO).
+ * GridFS and local disk use HMAC-signed URLs served by StorageUrlController.
  */
 @Injectable()
 export class StorageService implements StorageDriver {
   private readonly driver: StorageDriver;
-  readonly local: LocalDiskDriver | null;
+  /** Set for the drivers whose signed URLs StorageUrlController serves (local, mongo). */
+  readonly signed: SignedUrlDriver | null;
 
-  constructor(config: AppConfig) {
-    if (config.env.STORAGE_DRIVER === 'local') {
-      this.local = new LocalDiskDriver(config.env.LOCAL_STORAGE_DIR, config.env.HASH_PEPPER);
-      this.driver = this.local;
+  constructor(config: AppConfig, @InjectConnection() connection: Connection) {
+    const { env } = config;
+    if (env.STORAGE_DRIVER === 'local') {
+      this.signed = new LocalDiskDriver(env.LOCAL_STORAGE_DIR, env.HASH_PEPPER);
+      this.driver = this.signed;
+    } else if (env.STORAGE_DRIVER === 'mongo') {
+      this.signed = new MongoGridFsDriver(connection, env.HASH_PEPPER);
+      this.driver = this.signed;
     } else {
-      this.local = null;
-      this.driver = new S3Driver(config.env);
+      this.signed = null;
+      this.driver = new S3Driver(env);
     }
   }
 
@@ -342,17 +443,20 @@ export class StorageService implements StorageDriver {
 
 const MAX_DEV_UPLOAD_BYTES = 25 * 1024 * 1024;
 
-/** Serves signed PUT/GET URLs for the local-disk driver. Returns 404 unless STORAGE_DRIVER=local. */
+/**
+ * Serves the signed PUT/GET URLs of the local-disk and GridFS drivers. Returns 404 when
+ * STORAGE_DRIVER=s3. (The path keeps its original "dev-storage" name so issued URLs stay valid.)
+ */
 @ApiExcludeController()
 @Controller('dev-storage')
 @Public()
 @SkipRateLimit()
-export class DevStorageController {
+export class StorageUrlController {
   constructor(private readonly storage: StorageService) {}
 
-  private driver(): LocalDiskDriver {
-    if (!this.storage.local) throw new DomainError('NOT_FOUND', 'Not found.');
-    return this.storage.local;
+  private driver(): SignedUrlDriver {
+    if (!this.storage.signed) throw new DomainError('NOT_FOUND', 'Not found.');
+    return this.storage.signed;
   }
 
   @Put(':key')
@@ -397,7 +501,7 @@ export class DevStorageController {
       throw new DomainError('FORBIDDEN', 'Download URL is invalid or has expired.');
     }
     const head = await driver.head(key);
-    if (!head) throw new DomainError('NOT_FOUND', 'File not found.');
+    if (!head) throw fileNotFound();
     res.setHeader('Content-Type', head.contentType ?? 'application/octet-stream');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     if (q.name) res.setHeader('Content-Disposition', contentDisposition(q.name, inline));
@@ -410,5 +514,5 @@ export class DevStorageController {
 }
 
 @Global()
-@Module({ controllers: [DevStorageController], providers: [StorageService], exports: [StorageService] })
+@Module({ controllers: [StorageUrlController], providers: [StorageService], exports: [StorageService] })
 export class StorageModule {}

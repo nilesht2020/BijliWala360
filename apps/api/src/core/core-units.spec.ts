@@ -142,6 +142,21 @@ describe('validateEnv', () => {
     ).toThrow(/DEV_FIXED_OTP must not be set in production/);
   });
 
+  it('allows S3 or MongoDB file storage in production, never local disk', () => {
+    const prod = {
+      ...base,
+      NODE_ENV: 'production',
+      QUEUE_MODE: 'queue',
+      SCANNER: 'clamav',
+      RAZORPAY_KEY_ID: 'k',
+      RAZORPAY_KEY_SECRET: 's',
+      RAZORPAY_WEBHOOK_SECRET: 'w',
+    };
+    expect(validateEnv({ ...prod, STORAGE_DRIVER: 's3' }).STORAGE_DRIVER).toBe('s3');
+    expect(validateEnv({ ...prod, STORAGE_DRIVER: 'mongo' }).STORAGE_DRIVER).toBe('mongo');
+    expect(() => validateEnv({ ...prod, STORAGE_DRIVER: 'local' })).toThrow(/STORAGE_DRIVER/);
+  });
+
   it('fails fast listing every problem', () => {
     expect(() => validateEnv({ JWT_ACCESS_SECRET: 'short' })).toThrow(/MONGO_URI[\s\S]*JWT_ACCESS_SECRET/);
   });
