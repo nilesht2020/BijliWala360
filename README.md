@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # BijliWala360
 
 Pan-India technical manpower supply, workforce management and advertising platform. BijliWala360
@@ -103,6 +102,23 @@ itself and hands out short-lived signed links for everything else.
    node --env-file=../../.env.s3 scripts/upload-local-storage.mjs
    ```
 
+### Production file storage without S3 (MongoDB GridFS)
+
+On a host with no object storage (e.g. Hostinger Node.js hosting), set `STORAGE_DRIVER=mongo`. Files
+are then kept in the app's own MongoDB database (GridFS collections `storage.files` / `storage.chunks`),
+so they survive redeploys, and uploads and downloads go through short-lived signed links on the app's
+own domain (no bucket or CORS setup). Mind the database size: on a small Atlas tier this suits ad
+images and modest document volumes. The `S3_*` variables are not used in this mode.
+
+Copy files that were saved on local disk into the database (same keys, skips what is already there).
+`MONGO_URI` must be the database the website uses:
+
+```bash
+cd apps/api
+node --env-file=../../.env scripts/upload-local-storage-to-mongo.mjs --dry-run
+node --env-file=../../.env scripts/upload-local-storage-to-mongo.mjs
+```
+
 ## Quality gates
 
 ```bash
@@ -122,7 +138,5 @@ pnpm --filter @bijliwala/web test
 - Multi-document and financial writes go through `TransactionRunner`; side effects go through the outbox.
 - Mutations that move money or allocate people require an `Idempotency-Key` header.
 
-=======
 # BijliWala360
-BijliWala360 website 
->>>>>>> 105fd7d857e06c6f37c614dc4ab1f105e1281b8d
+BijliWala360 website
