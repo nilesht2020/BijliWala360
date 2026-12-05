@@ -11,14 +11,20 @@ The 19 built-in roles are defined in `packages/contracts/src/roles.ts`.
 - **Run the app locally.** Follow the `run-app` skill. It serves the web app at http://localhost:5173.
   - The root `.env` `MONGO_URI` points at the **live** Atlas database. For testing, start the API against the local replica set instead:
     ```bash
-    MONGO_URI='mongodb://127.0.0.1:27117/bijliwala?replicaSet=testset' STORAGE_DRIVER=local pnpm dev:api
+    MONGO_URI='mongodb://127.0.0.1:27117/bijliwala?replicaSet=testset' STORAGE_DRIVER=local DEV_FIXED_OTP=123456 DEV_FIXED_TOTP=123456 pnpm dev:api
     ```
   - If mongod fails with "Invalid featureCompatibilityVersion", the existing data was written by mongod 7.0. Start it with the 7.0 binary:
     ```bash
     MONGOD=$(ls ~/.cache/mongodb-binaries/mongod-x64-win32-7.0.24.exe) bash .claude/skills/run-app/start-mongo.sh
     ```
-- **Mobile sign-in:** use any `+91` number. The OTP is always **123456**.
+- **Mobile sign-in:** use any `+91` number. With `DEV_FIXED_OTP=123456` (in the commands above) no SMS is needed: the code is always **123456**, and the sign-in page shows it with a **Use it** button. Without it, a random code is printed in the API console.
 - **Staff sign-in:** at `/admin/login` with an email and password, then an authenticator app code.
+  - **Dummy authenticator code:** start the API with `DEV_FIXED_TOTP=123456`. The code screen still appears, and `123456` is accepted both when setting up the authenticator (scan the QR code or skip it, then type `123456`) and at every sign-in:
+    ```bash
+    MONGO_URI='mongodb://127.0.0.1:27117/bijliwala?replicaSet=testset' STORAGE_DRIVER=local DEV_FIXED_OTP=123456 DEV_FIXED_TOTP=123456 pnpm dev:api
+    ```
+  - Or skip the code screen entirely with `DEV_SKIP_ADMIN_MFA=true` instead.
+  - Keep both out of `.env`. The API refuses to start in production if either is set.
 - **Emails and SMS are not really sent** (`EMAIL_PROVIDER=console`, `SMS_PROVIDER=console`). They are printed in the API console, and staff invite links appear there.
 - **Several roles at once:** each sign-in replaces the previous one in the same browser. Use a normal window, an incognito window and a second browser or profile.
 - **Payments** go through the dev payment simulator. No real money moves.
@@ -119,3 +125,17 @@ The 19 built-in roles are defined in `packages/contracts/src/roles.ts`.
 - Ad views and clicks show **zero**, because tracking is not built yet.
 - Limiting staff access to a state or city comes in Phase 10.
 - Vendor workers have no sign-in (see step 16).
+
+## Testing on the live server
+
+The live server can use the same codes while it is used for testing only (decided 2026-12-05). In the Hostinger environment variables, set:
+
+| Variable | Value |
+|---|---|
+| `ALLOW_DEV_AUTH_IN_PRODUCTION` | `true` |
+| `DEV_FIXED_OTP` | `123456` |
+| `DEV_FIXED_TOTP` | `123456` |
+
+Then redeploy or restart. The startup log prints a warning while the codes are on.
+
+**Remove all three before real users arrive.** Until then, anyone who knows a mobile number can sign in as that user.

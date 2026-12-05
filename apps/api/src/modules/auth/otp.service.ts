@@ -28,9 +28,9 @@ export class OtpService {
     private readonly app: AppConfig,
   ) {}
 
-  /** Fixed development code (DEV_FIXED_OTP); the env validation refuses it in production. */
+  /** Fixed development code (DEV_FIXED_OTP); refused in production unless ALLOW_DEV_AUTH_IN_PRODUCTION. */
   private get fixedCode(): string | undefined {
-    return this.app.env.NODE_ENV === 'production' ? undefined : this.app.env.DEV_FIXED_OTP;
+    return this.app.devAuthAllowed ? this.app.env.DEV_FIXED_OTP : undefined;
   }
 
   private hashCode(mobile: string, code: string): string {

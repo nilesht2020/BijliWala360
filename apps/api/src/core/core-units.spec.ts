@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { redact } from './audit/audit.service';
+import { AppConfig } from './config/app-config';
 import { validateEnv } from './config/env.schema';
 import { FieldCryptoCore, parseKeyRing } from './crypto/field-crypto';
 import { financialYearOf } from './database/sequence.service';
@@ -140,6 +141,32 @@ describe('validateEnv', () => {
         DEV_FIXED_OTP: '123456',
       }),
     ).toThrow(/DEV_FIXED_OTP must not be set in production/);
+  });
+
+  it('refuses dev sign-in shortcuts in production unless explicitly allowed for a test server', () => {
+    const prod = {
+      ...base,
+      NODE_ENV: 'production',
+      QUEUE_MODE: 'queue',
+      STORAGE_DRIVER: 'mongo',
+      SCANNER: 'clamav',
+      RAZORPAY_KEY_ID: 'k',
+      RAZORPAY_KEY_SECRET: 's',
+      RAZORPAY_WEBHOOK_SECRET: 'w',
+    };
+    expect(() => validateEnv({ ...prod, DEV_FIXED_TOTP: '123456' })).toThrow(/DEV_FIXED_TOTP/);
+    expect(() => validateEnv({ ...prod, DEV_SKIP_ADMIN_MFA: 'true' })).toThrow(/DEV_SKIP_ADMIN_MFA/);
+    const allowed = new AppConfig(
+      validateEnv({
+        ...prod,
+        ALLOW_DEV_AUTH_IN_PRODUCTION: 'true',
+        DEV_FIXED_OTP: '123456',
+        DEV_FIXED_TOTP: '123456',
+      }),
+    );
+    expect(allowed.devAuthAllowed).toBe(true);
+    expect(allowed.env.DEV_FIXED_TOTP).toBe('123456');
+    expect(new AppConfig(validateEnv(prod)).devAuthAllowed).toBe(false);
   });
 
   it('allows S3 or MongoDB file storage in production, never local disk', () => {

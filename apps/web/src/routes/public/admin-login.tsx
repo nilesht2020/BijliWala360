@@ -51,8 +51,10 @@ export default function AdminLoginPage() {
 
   const login = useMutation({
     mutationFn: (values: AdminLoginInput) => api.post<AuthStepResponse>('/auth/admin/login', values),
-    onSuccess: (res) => {
+    onSuccess: async (res) => {
       setCode('');
+      // Dev builds may skip the authenticator step (DEV_SKIP_ADMIN_MFA on the API).
+      if (res.status === 'AUTHENTICATED') return finish(res);
       if (res.status === 'MFA_REQUIRED') setStep({ kind: 'mfa', mfaToken: res.mfaToken });
       if (res.status === 'MFA_ENROLLMENT_REQUIRED') setStep({ kind: 'enroll', mfaToken: res.mfaToken });
     },
