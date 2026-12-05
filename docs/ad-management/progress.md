@@ -11,6 +11,7 @@
 | 7 Impression and click tracking | ⏸ Skipped (decision 2026-11-29) | Reports show zero until built; see Phase 7 note |
 | 8 Analytics dashboard and reports | ✅ Done (2026-11-29) | `analytics.md` |
 | 9 Testing, optimisation and deployment | ✅ Done (2026-11-29) | `testing.md`, `architecture.md` (Deployment) |
+| + Packages (subscription plans) | ✅ Done (2026-12-04) | `api-specification.md` (Packages), `database-schema.md` (`ad_packages`) |
 
 ## Phase 1 notes
 - Repository inspected: NestJS 11 + Mongoose 8 API, React 18 + Vite 6 web, shared Zod contracts, Redis/BullMQ, S3/local `StorageService`.
@@ -114,3 +115,9 @@ Everything downstream is ready: tokens are issued, the collections and TTL exist
   - Design docs updated without renumbering: DEVELOPMENT_PLAN (8a row, gap analysis, delivery notes), SRS (§17.5 FR-ADM-01–06, AC-15–18 status, traceability), DATABASE §15.8, ARCHITECTURE T-20/T-21, API §4.36 and error codes (v0.4), TEST_PLAN §3.17 (ADM-01–10) and §3A.
 - **Final quality gates (2026-11-29):** contracts build ✅ · typecheck (3 packages) ✅ · ESLint ✅ · Prettier ✅ (only the pre-existing `db.js`) · production `pnpm build` ✅ · contracts 95/95 ✅ · API 401 passed + 3 todo, 1 failed: the unrelated, pre-existing TOTP issuer test (`APP_NAME` renamed in commit `c805278`) · web 91/92 (only the known `company/demand.test.tsx` timing flake).
 - **Not checked in a live browser:** admin sign-in needs the TOTP device.
+
+## Packages notes (2026-12-04)
+- **Scope (decided with the user):** package catalog only, tied to placements. No advertiser login or online payment yet (Phase 8b).
+- **Contracts:** `AD_PACKAGE_PRICING_MODELS`, `adPackageInputSchema`, `adPackageEstimate`, `ad.package.manage`, `AD_PACKAGE_NOT_AVAILABLE`, `AD_PLACEMENT_NOT_IN_PACKAGE`, `ads.packagePrefix`. `adCampaignInputSchema` gains `packageId`; `AdCampaignView` gains `package` and `estimate`.
+- **API:** `packages.service.ts`, `domain/packages.ts`, `AdPackagesAdminController` (in `AD_ADMIN_CONTROLLERS`, so the RBAC guard test covers it). Campaign create/edit and ad assignment check package availability and placement coverage.
+- **Web:** `routes/admin/ads/packages.tsx` (list, create/edit dialog, switch off); package picker and estimate in `campaigns.tsx`; nav item "Packages".

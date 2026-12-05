@@ -75,9 +75,26 @@ Indexes: `{placementId}` unique.
 | `startDate`, `endDate` | `YYYY-MM-DD` | |
 | `status` | `DRAFT, ACTIVE, PAUSED, ENDED` | Only `DRAFT` can be deleted |
 | `advertiserId` | null | Reserved for the advertiser marketplace (plan Phase 8b) |
+| `packageSnapshot` | object \| null | `{packageId, code, name, pricingModel, placementIds, pricePaise, gstRateBp, minBudgetPaise?}` frozen when the package is attached |
 | `createdBy`, `updatedBy`, `deletedAt`, `version`, timestamps | | |
 
-Indexes: `{campaignNo}` unique · `{deletedAt, status, startDate}`.
+Indexes: `{campaignNo}` unique · `{deletedAt, status, startDate}` · `{packageSnapshot.packageId}` sparse.
+
+### `ad_packages` (subscription plans)
+| Field | Type | Notes |
+|---|---|---|
+| `code` | string | Unique, prefix `ads.packagePrefix` (`PKG-0001`) |
+| `name`, `description` | | |
+| `pricingModel` | `FIXED_DAILY, FIXED_WEEKLY, FIXED_MONTHLY, CPC, CPM` | |
+| `placementIds` | string[] | Placements the package covers; ads in a campaign on the package must stay inside them |
+| `pricePaise` | int > 0 | Per day / week / 30-day month / click / 1,000 impressions, before GST. **Prices live only here** (BR-ADV-02) |
+| `gstRateBp` | int 0–2800 | Default `tax.defaultGstRateBp` |
+| `minBudgetPaise` | int, optional | Smallest campaign budget (CPC / CPM) |
+| `effectiveFrom`, `effectiveTo?` | `YYYY-MM-DD` | On sale for campaigns starting inside this window |
+| `status` | `ACTIVE, INACTIVE` | Never deleted |
+| `createdBy`, `updatedBy`, `version`, timestamps | | |
+
+Indexes: `{code}` unique · `{status, pricingModel}` · `{placementIds}`.
 
 ### `ad_events` (raw events, expire automatically)
 One row per counted impression or click. **No IP address, user agent, fingerprint or user ID is stored.**
@@ -115,7 +132,7 @@ Indexes: `{date, adId, placementId, device}` unique · `{adId, date}` · `{place
 | `ads.clickDedupeSeconds` | 30 | Repeat clicks on one served ad count once |
 | `ads.frequencyCapPerDay` | 0 (off) | Per-browser daily cap (kept in the browser) |
 | `ads.tokenTtlSeconds` | 1800 | Impression/click token validity |
-| `ads.adPrefix`, `ads.campaignPrefix` | `AD`, `CMP` | Number prefixes |
+| `ads.adPrefix`, `ads.campaignPrefix`, `ads.packagePrefix` | `AD`, `CMP`, `PKG` | Number prefixes |
 
 ## Not stored
 - Image binaries (object storage only).

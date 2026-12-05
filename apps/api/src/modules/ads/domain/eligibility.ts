@@ -6,6 +6,8 @@ export interface ServeContext {
   pageCategory?: string;
   device: AdDevice;
   language?: string;
+  /** Visitor's 2-digit state code, when the page knows it. */
+  state?: string;
   now: Date;
 }
 
@@ -73,6 +75,8 @@ function contextValue(field: AdTargetingCondition['field'], ctx: ServeContext): 
       return ctx.language?.toLowerCase().split('-')[0];
     case 'dayOfWeek':
       return String(istParts(ctx.now).dayOfWeek);
+    case 'state':
+      return ctx.state;
   }
 }
 

@@ -58,7 +58,11 @@ describe('admin dashboard work queue', () => {
       { key: 'COMPANIES_TO_ACTIVATE', count: 2, oldestAt: twoDaysAgo },
     ];
     renderAt('/admin');
-    const registrations = await screen.findByRole('link', { name: 'Registrations to verify: 3' });
+    const registrations = await screen.findByRole(
+      'link',
+      { name: 'Registrations to verify: 3' },
+      { timeout: 5000 },
+    );
     expect(registrations).toHaveAttribute('href', '/admin/verification');
     expect(registrations).toHaveTextContent('Oldest: 2 days');
     expect(screen.getByRole('link', { name: 'Companies to activate: 2' })).toHaveAttribute(

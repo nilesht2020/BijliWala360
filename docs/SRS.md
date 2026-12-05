@@ -907,26 +907,26 @@ The project is accepted only when all of the following pass in UAT. Status is as
 
 | # | Criterion | Status |
 |---|---|---|
-| AC-01 | Employees can register independently | Partial: onboarding exists; the declaration step and Employee ID are pending |
+| AC-01 | Employees can register independently | Built (2026-12-04): six-step wizard, declaration with policy versions, Employee ID, zero-fee plans |
 | AC-02 | HR can verify and activate employee profiles | Built (registration review) |
-| AC-03 | Clients can register and submit requirements | Built (companies and enquiries); extended fields pending |
+| AC-03 | Clients can register and submit requirements | Built (2026-12-04): extended requirement form with attachments; Requirement ID = `enquiryNo` |
 | AC-04 | Admin can create and send quotations | Built |
-| AC-05 | Clients can approve quotations | Built; revision request pending |
-| AC-06 | Work orders can be generated | New |
-| AC-07 | HR can allocate verified employees | Phase 5 |
-| AC-08 | Employees can access assignments | Phase 5 |
-| AC-09 | Attendance is recorded and approved | Phase 6 |
-| AC-10 | Payroll and client billing work independently | Phase 7 |
-| AC-11 | Clients can view invoices and payments | Phase 7 |
-| AC-12 | Advertisers can register | Phase 8 |
-| AC-13 | Advertisers can select available ad spaces | Phase 8 |
-| AC-14 | Advertisers can pay online | Phase 8 |
-| AC-15 | Admin can approve campaigns | Partial: staff approve each advertisement before it can go live (8a, `ad.approve`); advertiser campaign review is 8b |
-| AC-16 | Ads activate and expire automatically | Built (8a): an activated ad serves only from its start time and stops at its end; the expiry job marks it `EXPIRED` |
+| AC-05 | Clients can approve quotations | Built (2026-12-04): approve, reject, request revision, clarification thread |
+| AC-06 | Work orders can be generated | Built (2026-12-05): draft on quotation acceptance, edit, issue with PDF, client e-signature with user, time and IP, amendments as new versions |
+| AC-07 | HR can allocate verified employees | Built (2026-12-05): matching, invitations, proposals with validation and separate approval, confirmed assignments; deployment blocked until the work order is signed |
+| AC-08 | Employees can access assignments | Built (2026-12-05): provider work offers and My work with site address and timings; company assigned-staff view |
+| AC-09 | Attendance is recorded and approved | Built (2026-12-05): GPS or rotating site-QR check-in and check-out, proxy entries, company confirmation and disputes, admin corrections, no-show alerts, summaries |
+| AC-10 | Payroll and client billing work independently | Built (2026-12-05): separate wage and bill rates, separate attendance reservations and ledger books |
+| AC-11 | Clients can view invoices and payments | Built (2026-12-05): company Invoices and Payments pages |
+| AC-12 | Advertisers can register | Built (8b, 2026-12-05): OTP sign-up, business profile, staff approval |
+| AC-13 | Advertisers can select available ad spaces | Built (8b, 2026-12-05): live availability per placement and day; capacity and exclusive bookings enforced |
+| AC-14 | Advertisers can pay online | Built (8b, 2026-12-05): Razorpay, settled only by the webhook, GST invoice |
+| AC-15 | Admin can approve campaigns | Built: staff approve each advertisement (8a) and review advertiser campaigns (approve, request changes, reject; 8b, 2026-12-05) |
+| AC-16 | Ads activate and expire automatically | Built (8a): an activated ad serves only from its start time and stops at its end; the expiry job marks it `EXPIRED`. Advertiser campaigns go live on their start date, expire after the end date and lapse when unpaid (8b, 2026-12-05) |
 | AC-17 | Dynamic ad spaces work on all configured pages | Partial: 7 placements on Home, service category pages and every public page (8a); CMS-placed slots in Phase 9 |
-| AC-18 | Advertisers can view campaign analytics | Partial: staff dashboard, analytics and export built (8a); no data until impression/click tracking is added; advertiser-facing view is 8b |
+| AC-18 | Advertisers can view campaign analytics | Partial: staff dashboard, analytics and export built (8a); no data until impression/click tracking is added; advertiser-facing view built (8b, 2026-12-05) |
 | AC-19 | Super Admin controls all users, permissions and modules | Partial: departments and geo scopes in Phase 10 |
-| AC-20 | Data is protected with proper access control | Built for existing modules; enforced for each new module |
+| AC-20 | Data is protected with proper access control | Built for existing modules; enforced for each new module (Phase 5: tenant-scoped work orders, invitations and assignments, tested) |
 | AC-21 | All dashboards display actual database records | Admin, company and provider dashboards still have placeholders |
 | AC-22 | All modules work on desktop and mobile | Ongoing |
 | AC-23 | Complete source code and documentation are delivered | Phase 11 |
@@ -956,14 +956,14 @@ All third-party, hosting, API and maintenance costs must be disclosed separately
 |---|---|---|
 | §1 Project objective | 1.1, 1.2 | — |
 | §2 Business modules A/B/C | 1.2, 4.4, 14, 15, 17 | A partial, B partial, C new |
-| §3 User type 1: Employee / Technician | 4.1–4.7, 14 | Partial |
-| §3 User type 2: Corporate client | 5, 15 | Partial |
-| §3 User type 3: Advertiser | 17.1, 17.3 | New |
+| §3 User type 1: Employee / Technician | 4.1–4.7, 14 | Registration (5A), work offers and assignments (5), attendance, leave, complaints and performance (6) built; earnings tab built (7, 2026-12-05) |
+| §3 User type 2: Corporate client | 5, 15 | Registration, requirements, quotation decisions (Phase 5A), work orders and assigned-staff view (Phase 5) built |
+| §3 User type 3: Advertiser | 17.1, 17.3 | Built (Phase 8b, 2026-12-05); per-slot preview and city targeting pending |
 | §4 Super Admin | 3.2, 18 | Partial |
-| §5 Dynamic ad engine | 17.2–17.5 | Partial: admin-managed engine built (17.5); event recording and marketplace pending |
-| §6 Manpower operations | 6, 15.3 | Phase 5 |
-| §7 Attendance and payroll | 6.7, 16.1, 16.2 | Phases 6–7 |
-| §8 Payment management | 7, 16.3 | Partial (registration payments built) |
+| §5 Dynamic ad engine | 17.2–17.5 | Partial: admin-managed engine (17.5) and advertiser marketplace (8b, 2026-12-05) built; impression and click recording pending |
+| §6 Manpower operations | 6, 15.2, 15.3 | Built (Phases 5–6, 2026-12-05) |
+| §7 Attendance and payroll | 6.7, 16.1, 16.2 | Attendance built (Phase 6, 2026-12-05); payroll built (Phase 7, 2026-12-05) |
+| §8 Payment management | 7, 16.3 | Partial: registration and business payments, invoices, refunds and reconciliation built (Phase 7, 2026-12-05); advertiser payments built (8b, 2026-12-05) |
 | §9 Notification engine | 8.1 (+ push channel) | Partial (console adapters only) |
 | §10 Website structure | 19.1 | Partial |
 | §11 Database | DATABASE.md | Mapped to MongoDB |

@@ -17,6 +17,7 @@ export interface AssignmentLike {
     type: string;
     companyId?: { toString(): string };
     vendorId?: { toString(): string };
+    advertiserId?: { toString(): string };
     siteIds?: { toString(): string }[];
   };
 }
@@ -34,6 +35,8 @@ export function scopeKeyOf(scope: RoleScopeInput): string {
       return `COMPANY:${scope.companyId}`;
     case 'VENDOR':
       return `VENDOR:${scope.vendorId}`;
+    case 'ADVERTISER':
+      return `ADVERTISER:${scope.advertiserId}`;
   }
 }
 
@@ -48,6 +51,8 @@ function toRoleScope(scope: AssignmentLike['scope']): RoleScope | null {
   }
   if (scope.type === 'VENDOR' && scope.vendorId)
     return { type: 'VENDOR', vendorId: scope.vendorId.toString() };
+  if (scope.type === 'ADVERTISER' && scope.advertiserId)
+    return { type: 'ADVERTISER', advertiserId: scope.advertiserId.toString() };
   return null;
 }
 
@@ -102,5 +107,7 @@ export function roleAllowedForUserType(
       return userType === 'COMPANY';
     case 'VENDOR':
       return userType === 'VENDOR';
+    case 'ADVERTISER':
+      return userType === 'ADVERTISER';
   }
 }

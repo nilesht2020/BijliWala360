@@ -18,7 +18,12 @@ import { Schema, Types, type ClientSession, type FilterQuery, type Model } from 
 import {
   availabilitySchema,
   bankDetailsSchema,
+  declarationSchema,
+  employeeStatusOf,
+  missingDeclarations,
   normaliseIdNumber,
+  POLICY_CODES,
+  POLICY_TITLES,
   professionalSkillsSchema,
   professionalUpdateSchema,
   PROVIDER_STATUSES,
@@ -27,16 +32,24 @@ import {
   type Address,
   type AvailabilityInput,
   type BankDetailsInput,
+  type DeclarationInput,
+  type EmergencyContactInput,
   type IdType,
   type PageMeta,
+  type PolicyCode,
+  type PolicyView,
   type Proficiency,
   type ProfessionalUpdateInput,
   type ProfessionalView,
   type ProviderStatus,
+  type QualificationInput,
+  type WorkExperienceInput,
+  type WorkPreferencesInput,
 } from '@bijliwala/contracts';
 import { actorFromUser, AuditService, type AuditContext } from '../../core/audit/audit.service';
 import type { AuthUser } from '../../core/auth/auth.types';
-import { CurrentUser, RequirePermissions } from '../../core/auth/decorators';
+import { CurrentUser, Public, RequirePermissions } from '../../core/auth/decorators';
+import { BusinessConfigService } from '../../core/business-config/business-config.service';
 import { FieldCrypto, type EncryptedValue } from '../../core/crypto/field-crypto';
 import { DomainError, NotFoundError } from '../../core/errors/domain-error';
 import { ReqContext } from '../../core/http/request-context';
@@ -67,12 +80,26 @@ export interface ProfessionalDoc {
   dob?: string;
   gender?: string;
   address?: Address;
+  currentAddress?: Address;
   serviceLocation?: { type: 'Point'; coordinates: [number, number] };
   radiusKm?: number;
   languages: string[];
   experienceYears?: number;
   categoryIds: Types.ObjectId[];
   identity?: { idType: IdType; idHash: string; idLast4: string; idNumberEnc?: EncryptedValue };
+  qualifications?: QualificationInput[];
+  experience?: WorkExperienceInput;
+  workPreferences?: WorkPreferencesInput;
+  emergencyContact?: EmergencyContactInput;
+  /** One entry per accepted policy version, with where it was accepted from (FR-TEC-05). */
+  declarations?: Array<{
+    code: PolicyCode;
+    version: string;
+    acceptedAt: Date;
+    ip?: string;
+    userAgent?: string;
+  }>;
+  employeeNo?: string;
   skills: SkillEntry[];
   availability: AvailabilityInput;
   bank?: { accountEnc: EncryptedValue; accountLast4: string; ifsc: string; holderName: string };
@@ -102,6 +129,7 @@ const professionalSchema = new Schema<ProfessionalDoc>(
     dob: String,
     gender: String,
     address: { type: Schema.Types.Mixed },
+    currentAddress: { type: Schema.Types.Mixed },
     serviceLocation: {
       type: new Schema({ type: { type: String, enum: ['Point'] }, coordinates: [Number] }, { _id: false }),
     },
@@ -112,6 +140,20 @@ const professionalSchema = new Schema<ProfessionalDoc>(
     identity: {
       type: new Schema({ idType: String, idHash: String, idLast4: String, idNumberEnc: enc }, { _id: false }),
     },
+    qualifications: { type: [Schema.Types.Mixed], default: [] },
+    experience: { type: Schema.Types.Mixed },
+    workPreferences: { type: Schema.Types.Mixed },
+    emergencyContact: { type: Schema.Types.Mixed },
+    declarations: {
+      type: [
+        new Schema(
+          { code: String, version: String, acceptedAt: Date, ip: String, userAgent: String },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+    employeeNo: String,
     skills: {
       type: [
         new Schema(
@@ -157,6 +199,10 @@ professionalSchema.index(
   { personId: 1 },
   { unique: true, partialFilterExpression: { personId: { $type: 'objectId' } } },
 );
+professionalSchema.index(
+  { employeeNo: 1 },
+  { unique: true, partialFilterExpression: { employeeNo: { $type: 'string' } } },
+);
 professionalSchema.index({ serviceLocation: '2dsphere' });
 professionalSchema.index({ status: 1, 'eligibility.isMatchable': 1, 'eligibility.verifiedSkillIds': 1 });
 professionalSchema.index({ categoryIds: 1 });
@@ -174,10 +220,21 @@ export function professionalGaps(p: ProfessionalDoc): string[] {
   if (!p.identity) gaps.push('Government ID');
   if (p.skills.length === 0) gaps.push('Skills');
   if (p.languages.length === 0) gaps.push('Languages');
+  if (!p.qualifications?.length) gaps.push('Qualification');
+  if (!p.workPreferences) gaps.push('Work availability');
+  if (!p.emergencyContact) gaps.push('Emergency contact');
   return gaps;
 }
 
-const PROFILE_SECTIONS = 7;
+const PROFILE_SECTIONS = 10;
+
+/** The declaration step's gap, checked against the current policy versions (FR-TEC-05). */
+export function declarationGap(
+  p: Pick<ProfessionalDoc, 'declarations'>,
+  current: Record<PolicyCode, string>,
+): string[] {
+  return missingDeclarations(p.declarations ?? [], current).length ? ['Declaration'] : [];
+}
 
 /** Fields may be edited in these states; under review the profile is frozen. */
 const EDITABLE: ProviderStatus[] = ['DRAFT', 'PENDING_PAYMENT', 'CHANGES_REQUESTED', 'APPROVED'];
@@ -197,6 +254,7 @@ export class ProfessionalsService implements OnModuleInit {
     private readonly documents: DocumentsService,
     private readonly persons: PersonsService,
     private readonly crypto: FieldCrypto,
+    private readonly config: BusinessConfigService,
     private readonly audit: AuditService,
   ) {}
 
@@ -218,6 +276,7 @@ export class ProfessionalsService implements OnModuleInit {
       ...(p.dob ? { dob: p.dob } : {}),
       ...(p.gender ? { gender: p.gender } : {}),
       ...(p.address ? { address: p.address } : {}),
+      ...(p.currentAddress ? { currentAddress: p.currentAddress } : {}),
       ...(p.serviceLocation
         ? {
             serviceLocation: { lng: p.serviceLocation.coordinates[0], lat: p.serviceLocation.coordinates[1] },
@@ -228,6 +287,16 @@ export class ProfessionalsService implements OnModuleInit {
       ...(p.experienceYears !== undefined ? { experienceYears: p.experienceYears } : {}),
       categoryIds: p.categoryIds.map((c) => c.toHexString()),
       ...(p.identity ? { identity: { idType: p.identity.idType, idLast4: p.identity.idLast4 } } : {}),
+      qualifications: p.qualifications ?? [],
+      ...(p.experience ? { experience: p.experience } : {}),
+      ...(p.workPreferences ? { workPreferences: p.workPreferences } : {}),
+      ...(p.emergencyContact ? { emergencyContact: p.emergencyContact } : {}),
+      declarations: (p.declarations ?? []).map((d) => ({
+        code: d.code,
+        version: d.version,
+        acceptedAt: d.acceptedAt.toISOString(),
+      })),
+      ...(p.employeeNo ? { employeeNo: p.employeeNo } : {}),
       skills: p.skills.map((s) => ({
         skillId: s.skillId.toHexString(),
         skillName: names.get(s.skillId.toHexString()),
@@ -240,6 +309,10 @@ export class ProfessionalsService implements OnModuleInit {
         ? { bank: { accountLast4: p.bank.accountLast4, ifsc: p.bank.ifsc, holderName: p.bank.holderName } }
         : {}),
       status: p.status,
+      employeeStatus: employeeStatusOf({
+        status: p.status,
+        ...(p.workPreferences ? { availableForWork: p.workPreferences.availableForWork } : {}),
+      }),
       completion: {
         percent: Math.round(((PROFILE_SECTIONS - gaps.length) / PROFILE_SECTIONS) * 100),
         missing: gaps,
@@ -307,6 +380,11 @@ export class ProfessionalsService implements OnModuleInit {
     if (input.dob) set.dob = input.dob;
     if (input.gender) set.gender = input.gender;
     if (input.address) set.address = input.address;
+    if (input.currentAddress) set.currentAddress = input.currentAddress;
+    if (input.qualifications) set.qualifications = input.qualifications;
+    if (input.experience) set.experience = input.experience;
+    if (input.workPreferences) set.workPreferences = input.workPreferences;
+    if (input.emergencyContact) set.emergencyContact = input.emergencyContact;
     if (input.serviceLocation)
       set.serviceLocation = {
         type: 'Point',
@@ -432,7 +510,76 @@ export class ProfessionalsService implements OnModuleInit {
     return updated as ProfessionalDoc;
   }
 
+  /* ------------------------------------------------------------------ declaration (FR-TEC-05) */
+
+  async currentPolicies(): Promise<PolicyView[]> {
+    const versions = await this.config.get('policy.versions');
+    return POLICY_CODES.map((code) => ({
+      code,
+      title: POLICY_TITLES[code],
+      version: versions[code],
+      url: `/legal/${code.toLowerCase().replace(/_/g, '-')}`,
+    }));
+  }
+
+  /**
+   * Records acceptance of the current policy versions with the time, IP address and user agent.
+   * Accepting an outdated version is refused so a stale screen cannot record consent.
+   */
+  async setDeclaration(user: AuthUser, input: DeclarationInput, ctx: AuditContext): Promise<ProfessionalDoc> {
+    const p = await this.getMine(user);
+    this.assertEditable(p);
+    const versions = await this.config.get('policy.versions');
+    const stale = input.accepted.filter((a) => versions[a.code] !== a.version);
+    if (stale.length)
+      throw new DomainError(
+        'VALIDATION_FAILED',
+        'A policy was updated since you opened this page. Reload and accept the latest version.',
+        stale.map((s) => ({ field: s.code })),
+      );
+    const now = new Date();
+    const accepted = new Set(input.accepted.map((a) => a.code));
+    const declarations = [
+      ...(p.declarations ?? []).filter((d) => !accepted.has(d.code)),
+      ...input.accepted.map((a) => ({
+        code: a.code,
+        version: a.version,
+        acceptedAt: now,
+        ...(ctx.ip ? { ip: ctx.ip } : {}),
+        ...(ctx.userAgent ? { userAgent: ctx.userAgent.slice(0, 300) } : {}),
+      })),
+    ];
+    const updated = await this.pros
+      .findOneAndUpdate(
+        { _id: p._id, status: { $in: EDITABLE } },
+        { $set: { declarations }, $inc: { version: 1 } },
+        { new: true },
+      )
+      .lean<ProfessionalDoc>()
+      .exec();
+    if (!updated)
+      throw new DomainError('STATE_CONFLICT', 'Your profile changed status. Reload and try again.');
+    await this.audit.record({
+      actor: actorFromUser(user),
+      action: 'professional.declaration',
+      entityType: 'Professional',
+      entityId: p._id.toHexString(),
+      after: { accepted: input.accepted },
+      context: ctx,
+    });
+    return updated;
+  }
+
   /* ------------------------------------------------------------------ used by Registrations */
+
+  /** Issues the Employee ID once, on first submission (FR-TEC-06). Later submissions keep it. */
+  async assignEmployeeNo(id: Types.ObjectId, employeeNo: string, session: ClientSession): Promise<void> {
+    await this.pros.updateOne(
+      { _id: id, employeeNo: { $exists: false } },
+      { $set: { employeeNo } },
+      { session },
+    );
+  }
 
   /** Document types required by the professional's skills (FR-CAT-02). */
   async skillDocTypes(p: ProfessionalDoc): Promise<string[]> {
@@ -568,6 +715,20 @@ class AvailabilityDto extends createZodDto(availabilitySchema) {}
 class BankDto extends createZodDto(bankDetailsSchema) {}
 class ListQueryDto extends createZodDto(providerListQuerySchema) {}
 class StatusDto extends createZodDto(providerStatusChangeSchema) {}
+class DeclarationDto extends createZodDto(declarationSchema) {}
+
+@ApiTags('Public')
+@Controller('public/policies')
+export class PublicPoliciesController {
+  constructor(private readonly pros: ProfessionalsService) {}
+
+  /** The policies an employee accepts in the declaration step, with their current versions. */
+  @Get('current')
+  @Public()
+  current(): Promise<PolicyView[]> {
+    return this.pros.currentPolicies();
+  }
+}
 
 @ApiTags('Professionals')
 @ApiBearerAuth()
@@ -610,6 +771,16 @@ export class MyProfessionalController {
   @ApiZodBody(AvailabilityDto)
   async availability(@Body() dto: AvailabilityDto, @CurrentUser() user: AuthUser): Promise<ProfessionalView> {
     return this.pros.toView(await this.pros.setAvailability(user, dto));
+  }
+
+  @Put('declaration')
+  @ApiZodBody(DeclarationDto)
+  async declaration(
+    @Body() dto: DeclarationDto,
+    @CurrentUser() user: AuthUser,
+    @ReqContext() ctx: AuditContext,
+  ): Promise<ProfessionalView> {
+    return this.pros.toView(await this.pros.setDeclaration(user, dto, ctx));
   }
 
   @Put('bank')
@@ -678,8 +849,8 @@ export class AdminProfessionalsController {
     PersonsModule,
     UsersModule,
   ],
-  controllers: [MyProfessionalController, AdminProfessionalsController],
+  controllers: [MyProfessionalController, AdminProfessionalsController, PublicPoliciesController],
   providers: [ProfessionalsService],
-  exports: [ProfessionalsService],
+  exports: [ProfessionalsService, MongooseModule],
 })
 export class ProfessionalsModule {}

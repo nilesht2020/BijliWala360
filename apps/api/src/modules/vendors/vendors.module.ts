@@ -14,8 +14,8 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { InjectModel, MongooseModule } from '@nestjs/mongoose';
-import { Schema, Types, type ClientSession, type FilterQuery, type Model } from 'mongoose';
+import { InjectConnection, InjectModel, MongooseModule } from '@nestjs/mongoose';
+import { Schema, Types, type ClientSession, type Connection, type FilterQuery, type Model } from 'mongoose';
 import {
   addVendorAdminSchema,
   bankDetailsSchema,
@@ -44,12 +44,14 @@ import {
   type WorkerStatus,
   type WorkerUpdateInput,
   type WorkerView,
+  type QualificationInput,
 } from '@bijliwala/contracts';
 import { actorFromUser, AuditService, type AuditContext } from '../../core/audit/audit.service';
 import type { AuthUser } from '../../core/auth/auth.types';
 import { CurrentUser, RequirePermissions } from '../../core/auth/decorators';
 import { vendorIdsOf } from '../../core/auth/guards';
 import { FieldCrypto, type EncryptedValue } from '../../core/crypto/field-crypto';
+import { todayIn } from '../../core/database/query';
 import { TransactionRunner } from '../../core/database/transaction-runner';
 import { DomainError, NotFoundError } from '../../core/errors/domain-error';
 import { ReqContext } from '../../core/http/request-context';
@@ -112,11 +114,20 @@ export interface WorkerDoc {
   mobile?: string;
   identity: { idType: IdType; idHash: string; idLast4: string };
   experienceYears: number;
+  qualifications?: QualificationInput[];
   skills: WorkerSkill[];
   baseLocation: GeoPoint;
   availability: AvailabilityInput;
   status: WorkerStatus;
   eligibility: { isMatchable: boolean; verifiedSkillIds: Types.ObjectId[] };
+  /** Written by the performance recompute (Phase 6, FR-PERF-02); read by matching. */
+  performance?: {
+    score: number;
+    ratingAvg: number;
+    ratingCount: number;
+    attendanceRate: number;
+    noShowCount: number;
+  };
   review?: { decision: string; comment?: string; at: Date; by: string };
   version: number;
   createdAt: Date;
@@ -181,6 +192,7 @@ const workerSchema = new Schema<WorkerDoc>(
       required: true,
     },
     experienceYears: { type: Number, required: true },
+    qualifications: { type: [Schema.Types.Mixed], default: [] },
     skills: {
       type: [
         new Schema(
@@ -203,6 +215,18 @@ const workerSchema = new Schema<WorkerDoc>(
       verifiedSkillIds: { type: [Schema.Types.ObjectId], default: [] },
     },
     review: { type: new Schema({ decision: String, comment: String, at: Date, by: String }, { _id: false }) },
+    performance: {
+      type: new Schema(
+        {
+          score: Number,
+          ratingAvg: Number,
+          ratingCount: Number,
+          attendanceRate: Number,
+          noShowCount: Number,
+        },
+        { _id: false },
+      ),
+    },
     version: { type: Number, default: 0 },
   },
   { collection: 'vendor_workers', timestamps: true, versionKey: false },
@@ -602,6 +626,7 @@ export class WorkersService implements OnModuleInit {
     private readonly documents: DocumentsService,
     private readonly txn: TransactionRunner,
     private readonly audit: AuditService,
+    @InjectConnection() private readonly connection: Connection,
   ) {}
 
   onModuleInit(): void {
@@ -627,6 +652,7 @@ export class WorkersService implements OnModuleInit {
       ...(w.mobile ? { mobile: w.mobile } : {}),
       identity: { idType: w.identity.idType, idLast4: w.identity.idLast4 },
       experienceYears: w.experienceYears,
+      qualifications: w.qualifications ?? [],
       skills: w.skills.map((s) => ({
         skillId: s.skillId.toHexString(),
         skillName: names.get(s.skillId.toHexString()),
@@ -727,6 +753,7 @@ export class WorkersService implements OnModuleInit {
               ...(input.mobile ? { mobile: input.mobile } : {}),
               identity: { idType: input.identity.idType, idHash, idLast4: raw.slice(-4) },
               experienceYears: input.experienceYears,
+              qualifications: input.qualifications ?? [],
               skills: input.skills.map((s) => ({
                 skillId: new Types.ObjectId(s.skillId),
                 proficiency: s.proficiency,
@@ -803,6 +830,7 @@ export class WorkersService implements OnModuleInit {
     const set: Record<string, unknown> = {};
     if (input.fullName) set.fullName = input.fullName;
     if (input.experienceYears !== undefined) set.experienceYears = input.experienceYears;
+    if (input.qualifications) set.qualifications = input.qualifications;
     if (input.baseLocation) set.baseLocation = toPoint(input.baseLocation);
     if (input.availability) set.availability = input.availability;
     if (input.mobile !== undefined && input.mobile !== w.mobile)
@@ -854,7 +882,22 @@ export class WorkersService implements OnModuleInit {
   /** Removes a worker from the roster, frees the plan slot and the person identity. */
   async deactivate(user: AuthUser, id: string, ctx: AuditContext): Promise<WorkerView> {
     const w = await this.getOwn(user, id);
-    // Future-assignment checks (FR-VWK-06) are added with the Assignments module in Phase 5.
+    // FR-VWK-06: a worker with live assignments that have not ended stays on the roster. The
+    // assignments collection belongs to the Allocation module, which depends on this one, so the
+    // check reads the collection directly instead of importing the module.
+    const busy = await this.connection.collection('assignments').findOne(
+      {
+        workerId: w._id,
+        status: { $in: ['CONFIRMED', 'ACTIVE'] },
+        'schedule.endDate': { $gte: todayIn() },
+      },
+      { projection: { _id: 1 } },
+    );
+    if (busy)
+      throw new DomainError(
+        'WORKER_HAS_FUTURE_ASSIGNMENTS',
+        'This worker is assigned to a job that has not ended. Ask us to replace them first.',
+      );
     const updated = await this.txn.run(async (session) => {
       const doc = await this.workers
         .findOneAndUpdate(
@@ -1186,6 +1229,6 @@ export class AdminVendorsController {
   ],
   controllers: [VendorsController, AdminVendorsController],
   providers: [VendorsService, WorkersService],
-  exports: [VendorsService, WorkersService],
+  exports: [VendorsService, WorkersService, MongooseModule],
 })
 export class VendorsModule {}

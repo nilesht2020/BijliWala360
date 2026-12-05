@@ -24,8 +24,10 @@ import {
   QUOTATION_STATUSES,
   quotationInputSchema,
   quotationLineInputSchema,
+  quotationCommentSchema,
   quotationListQuerySchema,
   quotationRejectSchema,
+  quotationRevisionRequestSchema,
   stateNameOf,
   TaxInputError,
   type BillUnit,
@@ -70,7 +72,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { RolesService } from '../users/roles.service';
 import { UsersModule } from '../users/users.module';
 import { UsersService } from '../users/users.service';
-import { renderQuotationPdf } from './quotation-pdf';
+import { WorkOrdersModule, WorkOrdersService } from '../work-orders/work-orders.module';
+import { renderQuotationPdf, rupees } from './quotation-pdf';
 
 /* ================================================================ schema (DATABASE §8) */
 
@@ -120,6 +123,14 @@ export interface QuotationDoc {
   status: QuotationStatus;
   sentAt?: Date;
   decision?: { by: Types.ObjectId; at: Date; ip?: string; userAgent?: string; reason?: string };
+  revisionRequest?: { by: Types.ObjectId; at: Date; reason: string };
+  comments?: Array<{
+    _id: Types.ObjectId;
+    side: 'COMPANY' | 'ADMIN';
+    by: Types.ObjectId;
+    at: Date;
+    text: string;
+  }>;
   supersedesId?: Types.ObjectId;
   jobId?: Types.ObjectId;
   pdf?: { key: string; rev: number; generatedAt: Date };
@@ -180,6 +191,13 @@ const quotationSchema = new Schema<QuotationDoc>(
         { _id: false },
       ),
     },
+    revisionRequest: {
+      type: new Schema({ by: Schema.Types.ObjectId, at: Date, reason: String }, { _id: false }),
+    },
+    comments: {
+      type: [new Schema({ side: String, by: Schema.Types.ObjectId, at: Date, text: String })],
+      default: [],
+    },
     supersedesId: Schema.Types.ObjectId,
     jobId: Schema.Types.ObjectId,
     pdf: { type: new Schema({ key: String, rev: Number, generatedAt: Date }, { _id: false }) },
@@ -213,6 +231,7 @@ export class QuotationsService implements OnModuleInit {
     private readonly enquiries: EnquiriesService,
     private readonly companies: CompaniesService,
     private readonly jobs: JobsService,
+    private readonly workOrders: WorkOrdersService,
     private readonly catalog: CatalogService,
     private readonly users: UsersService,
     private readonly roles: RolesService,
@@ -246,7 +265,15 @@ export class QuotationsService implements OnModuleInit {
       enquiryNos.set(id, (await this.enquiries.getDoc(id)).enquiryNo);
     const deciders = new Map(
       (
-        await this.users.findByIds(docs.flatMap((d) => (d.decision ? [d.decision.by.toHexString()] : [])))
+        await this.users.findByIds([
+          ...new Set(
+            docs.flatMap((d) => [
+              ...(d.decision ? [d.decision.by.toHexString()] : []),
+              ...(d.revisionRequest ? [d.revisionRequest.by.toHexString()] : []),
+              ...(d.comments ?? []).map((c) => c.by.toHexString()),
+            ]),
+          ),
+        ])
       ).map((u) => [u._id.toHexString(), u.name]),
     );
     return docs.map((d) => ({
@@ -292,6 +319,24 @@ export class QuotationsService implements OnModuleInit {
             },
           }
         : {}),
+      ...(d.revisionRequest
+        ? {
+            revisionRequest: {
+              by: d.revisionRequest.by.toHexString(),
+              byName: deciders.get(d.revisionRequest.by.toHexString()) ?? '',
+              at: d.revisionRequest.at.toISOString(),
+              reason: d.revisionRequest.reason,
+            },
+          }
+        : {}),
+      comments: (d.comments ?? []).map((c) => ({
+        id: c._id.toHexString(),
+        side: c.side,
+        by: c.by.toHexString(),
+        byName: deciders.get(c.by.toHexString()) ?? '',
+        at: c.at.toISOString(),
+        text: c.text,
+      })),
       ...(d.jobId ? { jobId: d.jobId.toHexString() } : {}),
       hasPdf: !!d.pdf && d.pdf.rev === d.rev,
       createdAt: d.createdAt.toISOString(),
@@ -634,11 +679,14 @@ export class QuotationsService implements OnModuleInit {
     });
   }
 
-  /** FR-QUO-02: a new DRAFT version n+1; a SENT version becomes SUPERSEDED. */
+  /**
+   * FR-QUO-02: a new DRAFT version n+1; a SENT or REVISION_REQUESTED version becomes SUPERSEDED.
+   * The enquiry is already IN_REVIEW after a revision request, so its transition is a no-op then.
+   */
   async revise(id: string, user: AuthUser, ctx: AuditContext): Promise<QuotationDoc> {
     const q = await this.getDoc(id);
     if (!q.isLatest) throw new DomainError('QUOTATION_NOT_LATEST', 'Only the latest version can be revised.');
-    if (!['SENT', 'REJECTED', 'EXPIRED'].includes(q.status))
+    if (!['SENT', 'REVISION_REQUESTED', 'REJECTED', 'EXPIRED'].includes(q.status))
       throw new DomainError(
         'INVALID_STATE_TRANSITION',
         q.status === 'DRAFT'
@@ -653,7 +701,10 @@ export class QuotationsService implements OnModuleInit {
           .findOneAndUpdate(
             { _id: q._id, isLatest: true, status: q.status, rev: q.rev },
             {
-              $set: { isLatest: false, ...(q.status === 'SENT' ? { status: 'SUPERSEDED' } : {}) },
+              $set: {
+                isLatest: false,
+                ...(q.status === 'SENT' || q.status === 'REVISION_REQUESTED' ? { status: 'SUPERSEDED' } : {}),
+              },
               $inc: { rev: 1 },
             },
             { new: true, session },
@@ -792,7 +843,7 @@ export class QuotationsService implements OnModuleInit {
       : (await this.roles.userIdsWithRole('OPS_ADMIN')).map((u) => u.toHexString());
     const actor = actorFromUser(user);
 
-    const { quotation, job } = await this.txn.run(async (session) => {
+    const { quotation, job, workOrder } = await this.txn.run(async (session) => {
       const job = await this.jobs.createFromQuotation(
         {
           company,
@@ -813,6 +864,25 @@ export class QuotationsService implements OnModuleInit {
           minExperienceBySkill: new Map(
             enquiry.lines.map((l) => [l.skillId.toHexString(), l.minExperienceYears ?? 0]),
           ),
+        },
+        actor,
+        session,
+      );
+      // FR-WO-01: the work order starts as a draft in the same transaction.
+      const workOrder = await this.workOrders.createFromQuotation(
+        {
+          job,
+          quotation: {
+            id: q._id,
+            enquiryId: q.enquiryId,
+            schedule: q.schedule,
+            paymentTerms: q.paymentTerms,
+            lines: q.lines,
+            taxSummary:
+              q.tax.type === 'INTRA'
+                ? `CGST ${rupees(q.tax.cgstPaise)} and SGST ${rupees(q.tax.sgstPaise)} on a taxable value of ${rupees(q.taxablePaise)}, as per quotation ${q.quotationNo} v${q.version}.`
+                : `IGST ${rupees(q.tax.igstPaise)} on a taxable value of ${rupees(q.taxablePaise)}, as per quotation ${q.quotationNo} v${q.version}.`,
+          },
         },
         actor,
         session,
@@ -863,14 +933,25 @@ export class QuotationsService implements OnModuleInit {
           action: 'quotation.accept',
           entityType: 'Quotation',
           entityId: id,
-          after: { status: 'ACCEPTED', jobId: job._id.toHexString(), ip: ctx.ip },
+          after: {
+            status: 'ACCEPTED',
+            jobId: job._id.toHexString(),
+            workOrderNo: workOrder.workOrderNo,
+            ip: ctx.ip,
+          },
           context: ctx,
         },
         session,
       );
-      return { quotation, job };
+      return { quotation, job, workOrder };
     });
-    return { quotation: await this.toView(quotation, false), jobId: job._id.toHexString(), jobNo: job.jobNo };
+    return {
+      quotation: await this.toView(quotation, false),
+      jobId: job._id.toHexString(),
+      jobNo: job.jobNo,
+      workOrderId: workOrder._id.toHexString(),
+      workOrderNo: workOrder.workOrderNo,
+    };
   }
 
   async reject(user: AuthUser, id: string, reason: string, ctx: AuditContext): Promise<QuotationDoc> {
@@ -927,6 +1008,140 @@ export class QuotationsService implements OnModuleInit {
           entityId: id,
           reason,
           context: ctx,
+        },
+        session,
+      );
+      return updated;
+    });
+  }
+
+  /** Who on the admin side hears about the company's actions on a quotation. */
+  private async adminRecipients(enquiryId: Types.ObjectId): Promise<string[]> {
+    const enquiry = await this.enquiries.getDoc(enquiryId);
+    if (enquiry.assignedTo) return [enquiry.assignedTo.toHexString()];
+    const ids = [
+      ...(await this.roles.userIdsWithRole('OPS_ADMIN')),
+      ...(await this.roles.userIdsWithRole('SALES_EXECUTIVE')),
+    ];
+    return [...new Set(ids.map((u) => u.toHexString()))];
+  }
+
+  /**
+   * FR-CLR-05: the company asks for a revised version. The quotation becomes REVISION_REQUESTED
+   * and the enquiry goes back to IN_REVIEW; Sales then revises it into version n+1.
+   */
+  async requestRevision(
+    user: AuthUser,
+    id: string,
+    reason: string,
+    ctx: AuditContext,
+  ): Promise<QuotationDoc> {
+    const q = await this.getForCompany(user, id);
+    if (q.status !== 'SENT' || !q.isLatest)
+      throw new DomainError(
+        'INVALID_STATE_TRANSITION',
+        `This quotation is ${q.status.toLowerCase().replace(/_/g, ' ')} and a revision cannot be requested.`,
+      );
+    const company = await this.companies.getById(q.companyId);
+    const notify = await this.adminRecipients(q.enquiryId);
+    return this.txn.run(async (session) => {
+      const updated = await this.quotations
+        .findOneAndUpdate(
+          { _id: q._id, status: 'SENT', isLatest: true, rev: q.rev },
+          {
+            $set: {
+              status: 'REVISION_REQUESTED',
+              revisionRequest: { by: new Types.ObjectId(user.id), at: new Date(), reason },
+            },
+            $inc: { rev: 1 },
+          },
+          { new: true, session },
+        )
+        .lean<QuotationDoc>()
+        .exec();
+      if (!updated)
+        throw new DomainError(
+          'CONCURRENT_MODIFICATION',
+          'This quotation changed at the same time. Reload and retry.',
+        );
+      await this.enquiries.transition(q.enquiryId, 'IN_REVIEW', session, this.summaryOf(updated));
+      await this.notifications.request(
+        {
+          eventType: 'quotation.revision_requested',
+          priority: 'NORMAL',
+          recipients: notify.map((userId) => ({ userId })),
+          data: { quotationNo: q.quotationNo, company: company.legalName, reason, id },
+        },
+        session,
+      );
+      await this.audit.record(
+        {
+          actor: actorFromUser(user),
+          action: 'quotation.revision_request',
+          entityType: 'Quotation',
+          entityId: id,
+          reason,
+          context: ctx,
+        },
+        session,
+      );
+      return updated;
+    });
+  }
+
+  /**
+   * FR-CLR-05: clarification thread. Comments do not change the quotation's content, so they do
+   * not bump `rev` (which would invalidate the PDF and an in-flight acceptance).
+   */
+  async addComment(
+    q: QuotationDoc,
+    side: 'COMPANY' | 'ADMIN',
+    text: string,
+    user: AuthUser,
+  ): Promise<QuotationDoc> {
+    if (q.status === 'DRAFT' && side === 'COMPANY') throw new NotFoundError('Quotation', q._id.toHexString());
+    const author = await this.users.getById(user.id);
+    const recipients =
+      side === 'COMPANY'
+        ? await this.adminRecipients(q.enquiryId)
+        : [
+            ...new Set([
+              ...(q.comments ?? []).filter((c) => c.side === 'COMPANY').map((c) => c.by.toHexString()),
+              ...(q.revisionRequest ? [q.revisionRequest.by.toHexString()] : []),
+              ...(q.decision ? [q.decision.by.toHexString()] : []),
+            ]),
+          ];
+    return this.txn.run(async (session) => {
+      const updated = await this.quotations
+        .findOneAndUpdate(
+          { _id: q._id },
+          {
+            $push: {
+              comments: {
+                _id: new Types.ObjectId(),
+                side,
+                by: new Types.ObjectId(user.id),
+                at: new Date(),
+                text,
+              },
+            },
+          },
+          { new: true, session },
+        )
+        .lean<QuotationDoc>()
+        .exec();
+      if (!updated) throw new NotFoundError('Quotation', q._id.toHexString());
+      await this.notifications.request(
+        {
+          eventType: 'quotation.comment',
+          priority: 'NORMAL',
+          recipients: recipients.filter((r) => r !== user.id).map((userId) => ({ userId })),
+          data: {
+            quotationNo: q.quotationNo,
+            author: author.name,
+            text: text.length > 140 ? `${text.slice(0, 137)}...` : text,
+            id: q._id.toHexString(),
+          },
         },
         session,
       );
@@ -1029,6 +1244,8 @@ class PreviewDto extends createZodDto(
     .strict(),
 ) {}
 class RejectDto extends createZodDto(quotationRejectSchema) {}
+class RevisionRequestDto extends createZodDto(quotationRevisionRequestSchema) {}
+class CommentDto extends createZodDto(quotationCommentSchema) {}
 class ListDto extends createZodDto(quotationListQuerySchema) {}
 class TaxContextDto extends createZodDto(z.object({ companyId: objectIdSchema }).strict()) {}
 
@@ -1118,6 +1335,18 @@ export class AdminQuotationsController {
     return this.quotations.toView(await this.quotations.revise(id, user, ctx), true);
   }
 
+  @Post('quotations/:id/comments')
+  @RequirePermissions('quotation.manage')
+  @ApiZodBody(CommentDto)
+  async comment(
+    @Param('id') id: string,
+    @Body() dto: CommentDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<QuotationView> {
+    const q = await this.quotations.getDoc(id);
+    return this.quotations.toView(await this.quotations.addComment(q, 'ADMIN', dto.text, user), true);
+  }
+
   @Get('quotations/:id/pdf-url')
   @RequirePermissions('quotation.manage')
   async pdf(@Param('id') id: string): Promise<{ url: string }> {
@@ -1164,6 +1393,31 @@ export class CompanyQuotationsController {
     return this.quotations.accept(user, id, ctx);
   }
 
+  @Post(':id/revision-request')
+  @HttpCode(200)
+  @RequirePermissions('quotation.decide')
+  @ApiZodBody(RevisionRequestDto)
+  async revisionRequest(
+    @Param('id') id: string,
+    @Body() dto: RevisionRequestDto,
+    @CurrentUser() user: AuthUser,
+    @ReqContext() ctx: AuditContext,
+  ): Promise<QuotationView> {
+    return this.quotations.toView(await this.quotations.requestRevision(user, id, dto.reason, ctx), false);
+  }
+
+  @Post(':id/comments')
+  @RequirePermissions('quotation.decide')
+  @ApiZodBody(CommentDto)
+  async comment(
+    @Param('id') id: string,
+    @Body() dto: CommentDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<QuotationView> {
+    const q = await this.quotations.getForCompany(user, id);
+    return this.quotations.toView(await this.quotations.addComment(q, 'COMPANY', dto.text, user), false);
+  }
+
   @Post(':id/reject')
   @HttpCode(200)
   @RequirePermissions('quotation.decide')
@@ -1186,6 +1440,7 @@ export class CompanyQuotationsController {
     CompaniesModule,
     EnquiriesModule,
     JobsModule,
+    WorkOrdersModule,
     NotificationsModule,
   ],
   controllers: [AdminQuotationsController, CompanyQuotationsController],

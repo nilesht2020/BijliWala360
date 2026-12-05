@@ -73,6 +73,12 @@ export class BusinessConfigService {
     return value;
   }
 
+  /** The stored version of a key (0 = default value in use), for snapshots such as match runs. */
+  async versionOf(key: BusinessConfigKey): Promise<number> {
+    const doc = await this.settings.findOne({ key }, { version: 1 }).lean().exec();
+    return doc?.version ?? 0;
+  }
+
   async list(): Promise<BusinessConfigEntryView[]> {
     const docs = await this.settings
       .find({ key: { $in: BUSINESS_CONFIG_KEYS } })

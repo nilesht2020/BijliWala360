@@ -67,6 +67,13 @@ the API log.
 and the sign-in page shows it with a "Use it" button. Remove the variable once a real SMS provider is
 integrated; the API refuses to start in production while it is set.
 
+**Staff authenticator shortcuts:** `DEV_FIXED_TOTP=123456` accepts `123456` as the admin authenticator code
+(setup and sign-in); `DEV_SKIP_ADMIN_MFA=true` skips the code step entirely. Both are refused in production.
+
+**Test server only:** `ALLOW_DEV_AUTH_IN_PRODUCTION=true` lets `DEV_FIXED_OTP`, `DEV_FIXED_TOTP` and
+`DEV_SKIP_ADMIN_MFA` work with `NODE_ENV=production`. Anyone who knows a mobile number can then sign in as
+that user, and `server.js` prints a warning at startup. Remove all four before real users arrive.
+
 **Without Docker** (no Redis, MinIO or ClamAV), set these in `.env`. Each one is refused in production:
 `QUEUE_MODE=inline` runs background jobs inside the API, `STORAGE_DRIVER=local` stores uploads in
 `.local-storage/`, and `SCANNER=none` skips antivirus but still checks real file types. With no Razorpay

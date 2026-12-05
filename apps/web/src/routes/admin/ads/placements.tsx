@@ -230,6 +230,7 @@ function PlacementForm({ placement, readOnly }: { placement: AdPlacementView; re
     supportedDevices: placement.supportedDevices,
     maxAds: placement.maxAds,
     rotationStrategy: placement.rotationStrategy,
+    dailyCapacity: placement.dailyCapacity,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const toggle = <T extends string>(list: T[], item: T, on: boolean) =>
@@ -241,6 +242,8 @@ function PlacementForm({ placement, readOnly }: { placement: AdPlacementView; re
       ...value,
       description: value.description?.trim() || undefined,
       maxAds: Number(value.maxAds),
+      dailyCapacity:
+        value.dailyCapacity == null || Number.isNaN(value.dailyCapacity) ? null : Number(value.dailyCapacity),
     };
     const check = adPlacementUpdateSchema.safeParse(input);
     if (!check.success) {
@@ -353,6 +356,25 @@ function PlacementForm({ placement, readOnly }: { placement: AdPlacementView; re
               </option>
             ))}
           </Select>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="pl-cap">Advertiser bookings per day</Label>
+          <Input
+            id="pl-cap"
+            type="number"
+            min={0}
+            max={50}
+            placeholder="Default from settings"
+            value={value.dailyCapacity ?? ''}
+            onChange={(e) =>
+              setValue({ ...value, dailyCapacity: e.target.value === '' ? null : Number(e.target.value) })
+            }
+          />
+          <p className="text-xs text-muted-foreground">
+            How many advertisers can book this placement on one day. 0 stops selling it; blank uses the
+            default.
+          </p>
+          {err('dailyCapacity')}
         </div>
       </fieldset>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t pt-3 text-xs">

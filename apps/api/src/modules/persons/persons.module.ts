@@ -239,6 +239,16 @@ export class PersonsService {
     });
   }
 
+  /**
+   * Person write-lock (ARCHITECTURE §6.3): bumping `scheduleVersion` inside the caller's transaction
+   * makes any concurrent transaction scheduling the same person fail with a WriteConflict, which the
+   * TransactionRunner retries; the retry then sees the first transaction's commitment.
+   */
+  async lockSchedules(personIds: Types.ObjectId[], session: ClientSession): Promise<void> {
+    if (personIds.length === 0) return;
+    await this.persons.updateMany({ _id: { $in: personIds } }, { $inc: { scheduleVersion: 1 } }, { session });
+  }
+
   async release(personId: Types.ObjectId, session: ClientSession): Promise<void> {
     await this.persons.updateOne(
       { _id: personId },

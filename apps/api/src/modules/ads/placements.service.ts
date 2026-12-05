@@ -32,6 +32,7 @@ export function toPlacementView(
     supportedDevices: p.supportedDevices,
     maxAds: p.maxAds,
     rotationStrategy: p.rotationStrategy,
+    dailyCapacity: p.dailyCapacity ?? null,
     status: p.status,
     adCounts,
     createdAt: p.createdAt.toISOString(),
@@ -40,8 +41,13 @@ export function toPlacementView(
   };
 }
 
-function snapshot(p: Pick<AdPlacementDoc, keyof AdPlacementUpdateInput | 'status'>): Record<string, unknown> {
+function snapshot(
+  p: Pick<AdPlacementDoc, Exclude<keyof AdPlacementUpdateInput, 'dailyCapacity'> | 'status'> & {
+    dailyCapacity?: number | null;
+  },
+): Record<string, unknown> {
   return {
+    dailyCapacity: p.dailyCapacity ?? null,
     name: p.name,
     description: p.description,
     allowedFormats: p.allowedFormats,
@@ -140,6 +146,7 @@ export class AdPlacementsService implements OnApplicationBootstrap {
       supportedDevices: [...new Set(input.supportedDevices)],
       maxAds: input.maxAds,
       rotationStrategy: input.rotationStrategy,
+      dailyCapacity: input.dailyCapacity === undefined ? (before.dailyCapacity ?? null) : input.dailyCapacity,
     };
     const res = await this.placements.updateOne(
       { _id: before._id, version: before.version },

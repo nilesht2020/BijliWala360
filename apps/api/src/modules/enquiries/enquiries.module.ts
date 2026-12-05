@@ -30,13 +30,16 @@ import {
   enquiryStatusSchema,
   enquiryUpdateSchema,
   publicEnquirySchema,
+  type RequirementCommercial,
   type EnquiryCreateInput,
   type EnquirySchedule,
   type EnquirySource,
   type EnquiryStatus,
   type EnquiryUpdateInput,
   type EnquiryView,
+  type ManpowerTerms,
   type PageMeta,
+  type ProjectInfo,
   type QuotationStatus,
 } from '@bijliwala/contracts';
 import {
@@ -58,6 +61,7 @@ import { ReqContext } from '../../core/http/request-context';
 import { PagedResult } from '../../core/http/response-envelope.interceptor';
 import { ApiZodBody, ApiZodQuery, createZodDto } from '../../core/http/zod';
 import { CatalogModule, CatalogService } from '../catalog/catalog.module';
+import { DocumentsModule, DocumentsService } from '../documents/documents.module';
 import {
   CompaniesModule,
   CompaniesService,
@@ -90,10 +94,20 @@ export interface EnquiryDoc {
   lead?: LeadInfo;
   categoryId: Types.ObjectId;
   siteId?: Types.ObjectId;
-  lines: Array<{ skillId: Types.ObjectId; headcount: number; minExperienceYears?: number; notes?: string }>;
+  lines: Array<{
+    skillId: Types.ObjectId;
+    headcount: number;
+    minExperienceYears?: number;
+    specialisation?: string;
+    notes?: string;
+  }>;
   schedule: EnquirySchedule;
   description: string;
   budgetPaise?: number;
+  project?: ProjectInfo;
+  manpower?: ManpowerTerms;
+  commercial?: RequirementCommercial;
+  attachmentDocIds?: Types.ObjectId[];
   status: EnquiryStatus;
   statusReason?: string;
   assignedTo?: Types.ObjectId;
@@ -127,7 +141,13 @@ const enquirySchema = new Schema<EnquiryDoc>(
     lines: {
       type: [
         new Schema(
-          { skillId: Schema.Types.ObjectId, headcount: Number, minExperienceYears: Number, notes: String },
+          {
+            skillId: Schema.Types.ObjectId,
+            headcount: Number,
+            minExperienceYears: Number,
+            specialisation: String,
+            notes: String,
+          },
           { _id: false },
         ),
       ],
@@ -136,6 +156,10 @@ const enquirySchema = new Schema<EnquiryDoc>(
     schedule: { type: Schema.Types.Mixed, required: true },
     description: { type: String, required: true },
     budgetPaise: Number,
+    project: { type: Schema.Types.Mixed },
+    manpower: { type: Schema.Types.Mixed },
+    commercial: { type: Schema.Types.Mixed },
+    attachmentDocIds: { type: [Schema.Types.ObjectId], default: [] },
     status: { type: String, enum: ENQUIRY_STATUSES, required: true, default: 'NEW' },
     statusReason: String,
     assignedTo: Schema.Types.ObjectId,
@@ -175,6 +199,7 @@ export class EnquiriesService {
     @InjectModel(ENQUIRY_MODEL) private readonly enquiries: Model<EnquiryDoc>,
     private readonly companies: CompaniesService,
     private readonly catalog: CatalogService,
+    private readonly documents: DocumentsService,
     private readonly users: UsersService,
     private readonly roles: RolesService,
     private readonly notifications: NotificationsService,
@@ -219,11 +244,17 @@ export class EnquiriesService {
           skillName: skills.get(l.skillId.toHexString())?.name ?? '',
           headcount: l.headcount,
           ...(l.minExperienceYears !== undefined ? { minExperienceYears: l.minExperienceYears } : {}),
+          ...(l.specialisation ? { specialisation: l.specialisation } : {}),
           ...(l.notes ? { notes: l.notes } : {}),
         })),
         schedule: d.schedule,
         description: d.description,
         ...(d.budgetPaise !== undefined ? { budgetPaise: d.budgetPaise } : {}),
+        ...(d.project ? { project: d.project } : {}),
+        ...(d.manpower ? { manpower: d.manpower } : {}),
+        ...(d.commercial ? { commercial: d.commercial } : {}),
+        attachmentDocIds: (d.attachmentDocIds ?? []).map((a) => a.toHexString()),
+        totalHeadcount: d.lines.reduce((sum, l) => sum + l.headcount, 0),
         status: d.status,
         ...(d.statusReason ? { statusReason: d.statusReason } : {}),
         ...(assigned && opts.admin ? { assignedTo: { id: assigned, name: people.get(assigned) ?? '' } } : {}),
@@ -310,13 +341,50 @@ export class EnquiriesService {
     return input.lines.map((l) => ({ ...l, skillId: new Types.ObjectId(l.skillId) }));
   }
 
+  /** Attachments must be the company's own clean REQUIREMENT_DOC uploads (FR-CLR-02). */
+  private async attachmentsOf(
+    companyId: Types.ObjectId,
+    ids: string[] | undefined,
+  ): Promise<Types.ObjectId[]> {
+    for (const id of ids ?? [])
+      await this.documents
+        .assertUsable(id, 'COMPANY', companyId.toHexString(), 'REQUIREMENT_DOC')
+        .catch(() => {
+          throw new DomainError(
+            'VALIDATION_FAILED',
+            'Attach requirement documents uploaded for your company.',
+            [{ field: 'attachmentDocIds' }],
+          );
+        });
+    return (ids ?? []).map((id) => new Types.ObjectId(id));
+  }
+
+  /** The optional requirement-form sections, copied as given. */
+  private static requirementOf(
+    input: Pick<EnquiryCreateInput, 'project' | 'manpower' | 'commercial'>,
+  ): Pick<EnquiryDoc, 'project' | 'manpower' | 'commercial'> {
+    return {
+      ...(input.project ? { project: input.project } : {}),
+      ...(input.manpower ? { manpower: input.manpower } : {}),
+      ...(input.commercial ? { commercial: input.commercial } : {}),
+    };
+  }
+
   private async insert(
     data: Omit<EnquiryDoc, '_id' | 'enquiryNo' | 'status' | 'notes' | 'version' | 'createdAt'>,
     actor: AuditActor,
     ctx: AuditContext,
   ): Promise<EnquiryDoc> {
     const prefix = await this.config.get('enquiry.prefix');
-    const opsAdmins = await this.roles.userIdsWithRole('OPS_ADMIN');
+    // Sales and Operations are both told about a new requirement (FR-CLR-03).
+    const staff = [
+      ...new Set(
+        [
+          ...(await this.roles.userIdsWithRole('OPS_ADMIN')),
+          ...(await this.roles.userIdsWithRole('SALES_EXECUTIVE')),
+        ].map((u) => u.toHexString()),
+      ),
+    ];
     return this.txn.run(async (session) => {
       const enquiryNo = await this.sequences.formatted('enquiry', prefix, 6, session);
       const [doc] = await this.enquiries.create([{ ...data, enquiryNo, status: 'NEW', notes: [] }], {
@@ -327,11 +395,21 @@ export class EnquiriesService {
         {
           eventType: 'enquiry.received',
           priority: 'NORMAL',
-          recipients: opsAdmins.map((u) => ({ userId: u.toHexString() })),
+          recipients: staff.map((userId) => ({ userId })),
           data: { enquiryNo, source: data.source, id: enquiry._id.toHexString() },
         },
         session,
       );
+      if (data.source === 'COMPANY' && data.createdBy)
+        await this.notifications.request(
+          {
+            eventType: 'enquiry.submitted',
+            priority: 'NORMAL',
+            recipients: [{ userId: data.createdBy.toHexString() }],
+            data: { enquiryNo, id: enquiry._id.toHexString() },
+          },
+          session,
+        );
       await this.audit.record(
         {
           actor,
@@ -353,6 +431,7 @@ export class EnquiriesService {
     if (scope.siteIds && !scope.siteIds.includes(input.siteId)) throw new NotFoundError('Site', input.siteId);
     await this.companies.requireActiveSite(company._id, input.siteId);
     await this.validateBody(input);
+    const attachmentDocIds = await this.attachmentsOf(company._id, input.attachmentDocIds);
     return this.insert(
       {
         source: 'COMPANY',
@@ -363,6 +442,8 @@ export class EnquiriesService {
         schedule: input.schedule,
         description: input.description,
         ...(input.budgetPaise !== undefined ? { budgetPaise: input.budgetPaise } : {}),
+        ...EnquiriesService.requirementOf(input),
+        attachmentDocIds,
         createdBy: new Types.ObjectId(user.id),
       },
       actorFromUser(user),
@@ -378,6 +459,7 @@ export class EnquiriesService {
     const company = await this.companies.requireNotSuspended(input.companyId);
     await this.companies.requireActiveSite(company._id, input.siteId);
     await this.validateBody(input);
+    const attachmentDocIds = await this.attachmentsOf(company._id, input.attachmentDocIds);
     return this.insert(
       {
         source: 'ADMIN',
@@ -388,6 +470,8 @@ export class EnquiriesService {
         schedule: input.schedule,
         description: input.description,
         ...(input.budgetPaise !== undefined ? { budgetPaise: input.budgetPaise } : {}),
+        ...EnquiriesService.requirementOf(input),
+        attachmentDocIds,
         createdBy: new Types.ObjectId(user.id),
         assignedTo: new Types.ObjectId(user.id),
       },
@@ -411,6 +495,7 @@ export class EnquiriesService {
         schedule: input.schedule,
         description: input.description,
         ...(input.budgetPaise !== undefined ? { budgetPaise: input.budgetPaise } : {}),
+        ...EnquiriesService.requirementOf(input),
       },
       { system: 'public-enquiry' },
       ctx,
@@ -502,6 +587,14 @@ export class EnquiriesService {
       await this.companies.requireActiveSite(doc.companyId, input.siteId);
     }
     const set: Record<string, unknown> = { ...input };
+    if (input.attachmentDocIds) {
+      if (!doc.companyId)
+        throw new DomainError(
+          'LEAD_NOT_CONVERTED',
+          'Convert the lead to a company before attaching documents.',
+        );
+      set.attachmentDocIds = await this.attachmentsOf(doc.companyId, input.attachmentDocIds);
+    }
     if (input.categoryId) set.categoryId = new Types.ObjectId(input.categoryId);
     if (input.siteId) set.siteId = new Types.ObjectId(input.siteId);
     if (input.lines) set.lines = this.linesOf({ lines: input.lines });
@@ -886,6 +979,7 @@ export class AdminEnquiriesController {
     UsersModule,
     CatalogModule,
     CompaniesModule,
+    DocumentsModule,
     NotificationsModule,
   ],
   controllers: [EnquiriesController, AdminEnquiriesController],

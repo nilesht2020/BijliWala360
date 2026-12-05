@@ -20,18 +20,18 @@ The work is delivered **in phases**, but the database and architecture are desig
 
 | Requirement doc area | Already built (Phases 1–4) | Missing, and the phase that delivers it |
 |---|---|---|
-| §3 Employee registration and dashboard | OTP sign-up, profile, skills, availability, bank, documents, plan and fee payment, verification review | Wizard steps 2–5 fields (qualifications, experience, work preferences, emergency contact), declaration, Employee ID, extended statuses → **5A**. Work, attendance and earnings tabs → 5–7 |
-| §3 Client registration and booking | Company signup and KYC, sites, team, enquiries, quotations (send, revise, accept, reject, PDF), jobs | Extended requirement fields, client revision request and clarification thread → **5A**. Work orders → **5**. Proposed candidate view and daily operations → 5–6 |
-| §3 Advertiser | — | Everything → **8** |
+| §3 Employee registration and dashboard | OTP sign-up, six-step wizard (qualifications, experience, work preferences, emergency contact, declaration), Employee ID, derived employee statuses, zero-fee plans, skills, bank, documents, plan and fee payment, verification review (5A, 2026-12-04) | Work offers and My work (5), attendance, leave, complaints and performance (6) built 2026-12-05. Earnings tab (7, 2026-12-05). Geography-master pickers → 9 |
+| §3 Client registration and booking | Company signup and KYC, sites, team, extended requirement form with attachments, quotations (send, revise, accept, reject, revision request, clarification thread, PDF), jobs (5A, 2026-12-04) | Work orders and sign-off, assigned staff, daily operations, ratings and complaints built (5–6, 2026-12-05) |
+| §3 Advertiser | Registration and approval, inventory, campaign wizard, review, online payment, scheduling, advertiser dashboard and analytics (8b, 2026-12-05) | Per-slot creative preview; city targeting; analytics data needs impression/click recording |
 | §4 Super Admin | Users, custom roles, scoped assignments (platform, company, vendor), audit, settings, templates | Departments, state and city scopes, geography masters, CMS, extended reports → **9–10** |
-| §5 Ad engine | Admin-managed engine (8a, 2026-11-29): placements, ads, approval, schedule, targeting, rotation, serving, click redirect, reports | Impression and click recording (ad-management Phase 7, skipped for now); advertiser marketplace → **8b** |
-| §6 Manpower operations | Jobs with positions | Matching, invitations, proposals, assignments, double-booking guard, replacements → **5** |
-| §7 Attendance and payroll | — | Attendance and leave → **6**. Payroll → **7** |
-| §8 Payments | Razorpay, webhooks, ledger and refunds for registration fees | Business, advertiser and vendor payments, invoices, reconciliation → **7–8** |
+| §5 Ad engine | Admin-managed engine (8a, 2026-11-29): placements, ads, approval, schedule, targeting, rotation, serving, click redirect, reports | Impression and click recording (ad-management Phase 7, skipped for now); advertiser marketplace built (8b, 2026-12-05) |
+| §6 Manpower operations | Jobs, work orders, matching, invitations, proposals, assignments, double-booking guard, replacements (5, 2026-12-05) | — (attendance-driven tracking built in 6) |
+| §7 Attendance and payroll | Attendance, leave, corrections, no-show alerts, summaries (6, 2026-12-05); payroll runs, approval, payslips, vendor statements (7, 2026-12-05) | Statutory payroll rules beyond configured components; bank payout API |
+| §8 Payments | Razorpay, webhooks, ledger and refunds for registration fees; invoices, client payments, refunds, reconciliation, ageing (7, 2026-12-05) | Settlement matching (advertiser payments built in 8b, 2026-12-05) |
 | §9 Notifications | Templates, in-app inbox, preferences, console adapters | Real SMS, WhatsApp and email providers, web push, new event templates → **5–9** |
-| §10 Website structure | Home, login, become-a-provider, request-a-quote, service pages | CMS-driven pages, Advertise With Us, Register as Vendor, portals for advertisers → **9** |
+| §10 Website structure | Home, login, become-a-provider, request-a-quote, service pages | CMS-driven pages, Register as Vendor → **9** (Advertise With Us page and advertiser portal built in 8b, 2026-12-05) |
 | §13 Security | ASVS-style controls, MFA for admins, rate limits, IDOR guards, audit | Geo-scoped access, sensitive permission families → **10**. Full security test → **11** |
-| §16 Acceptance | AC-02, AC-04 built. AC-01, AC-03, AC-05 partial | See SRS §19.3 |
+| §16 Acceptance | AC-01 to AC-09 built (AC-06 to AC-09 on 2026-12-05) | See SRS §19.3 |
 | §17 Handover | — | **11** |
 
 
@@ -56,15 +56,170 @@ There is no existing code to reuse. Everything below is new, and every module us
 | 3 Catalogue & provider onboarding | ✅ Done (2026-11-13) | See "Phase 3 delivery notes" below |
 | 4 Demand side | ✅ Done (2026-11-13) | See "Phase 4 delivery notes" below |
 | Rename | ✅ Done (2026-11-18) | SkillConnect → Bijli Wala (packages `@bijliwala/*`, UI, messages, infra). Docs aligned to the requirement document. |
-| 5A Requirement-doc catch-up | ⏭ Next | Technician wizard fields, declaration, Employee ID; extended requirement form; quotation revision request and clarifications |
-| 5 Allocation core + work orders | Pending | Work orders, Assignments & commitments, Matching, Invitations, Allocation Proposals |
-| 6 Execution | Pending | Attendance, leave, complaints, ratings |
-| 7 Finance + payroll | Pending | Invoices and client billing, business payments, reconciliation, payroll |
+| 5A Requirement-doc catch-up | ✅ Done (2026-12-04) | See "Phase 5A delivery notes" below |
+| 5 Allocation core + work orders | ✅ Done (2026-12-05) | See "Phase 5 delivery notes" below |
+| 6 Execution | ✅ Done (2026-12-05) | See "Phase 6 delivery notes" below |
+| 7 Finance + payroll | ✅ Done (2026-12-05) | See "Phase 7 delivery notes" below |
 | 8a Ad management (admin-managed) | ✅ Done (2026-11-29), except impression/click tracking (skipped) | Admin-managed ads, placements, campaigns, serving, reports. See `docs/ad-management/` and "Phase 8a delivery notes" |
-| 8b Advertiser marketplace | Pending | Advertisers, packages, payment, advertiser portal — builds on 8a |
-| 9 CMS, geography, public site, portals | Pending | CMS, geography masters, all public pages, Advertiser and Vendor portal entries, web push |
+| 8b Advertiser marketplace | ✅ Done (2026-12-05) | Advertisers, inventory, campaign wizard and review, payment, scheduling, advertiser portal. See "Phase 8b delivery notes" |
+| 9 CMS, geography, public site, portals | ⏭ Next | CMS, geography masters, all public pages, Advertiser and Vendor portal entries, web push |
 | 10 Departments, scoped RBAC, reports | Pending | Departments, state and city scopes, report suite |
 | 11 Hardening, UAT, launch, handover | Pending | Security, performance, UAT, production deployment, handover pack |
+
+### Phase 8b delivery notes (2026-12-05)
+- **Delivered:** the third-party advertiser marketplace (SRS §17.1–17.3, FR-CAMP-05/06/07), built on the 8a engine. Code is in `apps/api/src/modules/ads/marketplace`, `packages/contracts/src/advertisers.ts`, `apps/web/src/routes/advertiser`, `apps/web/src/routes/admin/ads/marketplace.tsx` and `apps/web/src/routes/public/advertise.tsx`.
+  - **Advertisers (8.1):** OTP sign-up as `ADVERTISER`, then a business profile (`PENDING`). Staff approve, reject (with a reason), suspend or reactivate. A rejected advertiser re-applies by saving the profile. The legal name is locked after approval. Product categories are managed by staff. Roles: `ADVERTISER_ADMIN` (profile, campaigns, billing) and `ADVERTISER_USER` (campaigns). `AD_ADMIN` reviews advertisers and `AD_ANALYST` reads them.
+  - **Inventory and packages (8.2):** each placement has a daily booking capacity (`dailyCapacity`, default `ads.marketplace.defaultDailyCapacity`) and packages can be **exclusive**. `ad_slot_inventory` reserves each day with a conditional `$inc`. Days are reserved at approval and released on rejection, lapse, stop, expiry or budget exhaustion. Two approvals racing for the last booking: exactly one wins (`AD_INVENTORY_UNAVAILABLE`).
+  - **Campaigns (8.3):** a five-step advertiser wizard (details → package and dates with live availability → states and devices → desktop/mobile creative upload through the checked asset pipeline → review with price). The package terms and price are frozen at save. Staff review (`ad.approve`: start review, approve, ask for changes with a note, reject) and operations (`ad.publish`: pause, resume, stop).
+  - **Payment and scheduling (8.4):** after approval the days are held for `ads.marketplace.paymentHoldHours` (72). Razorpay order and checkout verification; **only the webhook** settles payment (FR-CAMP-05). On settlement, in one transaction: GST invoice (own series, PDF), balanced `ADVERTISING` ledger entries, advertiser `ACTIVE`, and an 8a `ad_campaigns` record with its ads so the serving engine is unchanged. A payment that arrives after the hold lapsed is kept with `needsRefund`. Refunds need two people (`refund.request`, then `refund.approve` by someone else). A one-minute scheduler job (`ads.marketplace.tick`) lapses unpaid holds, starts campaigns on their start date, expires them after the end date, and stops CPC/CPM campaigns when their prepaid budget is spent.
+  - **Analytics (8.5, advertiser side):** dashboard and per-campaign impressions, clicks, CTR, spend and remaining budget, by day, placement and device. These read the 8a event store, so they show zero until tracking is built.
+  - **Screens:** the public "Advertise With Us" page (`/advertise`, live price list) and `/login?as=ADVERTISER`. The advertiser portal (`/advertiser`: dashboard and registration, campaigns, wizard, campaign detail with pay, pause and resume, billing with invoices, profile). Admin: Advertisers, Product categories, Advertiser campaigns (review), Inventory, Ad payments and refunds. A "bookings per day" field on placements and an "exclusive" option on packages.
+- **Fixes made while finishing (2026-12-05):** `webhook_events.domain` now accepts `ADVERTISING` (advertising webhooks failed validation before). A paused campaign that had already gone live resumes to `ACTIVE` regardless of the clock. Tests now expect the repo-wide statuses (400 `VALIDATION_FAILED`, 422 `INVALID_STATE_TRANSITION`).
+- **Deviations:**
+  - Creatives are not reviewed separately from the campaign. Staff review the campaign with its creative, and a change request sends the whole campaign back.
+  - No per-slot preview renderer (FR-CAMP-03). The wizard and review screens show the uploaded images with their real sizes.
+  - Location targeting is by state only (no city). The visitor's state comes from the page context, so state-targeted ads show only where a page supplies it.
+  - There is no priority control for advertiser campaigns yet. They run on the 8a engine at default priority.
+- **Follow-ups:**
+  - Impression and click recording (8a step 7). Spend, CPC/CPM budget exhaustion and advertiser analytics depend on it.
+  - The admin advertising revenue report (Phase 10 reports).
+  - Run `db:sync-indexes` on deploy for the new unique and partial indexes.
+- **Tests:**
+  - API: `test/modules/ads-marketplace.int-spec.ts` (5 scenarios, below) and `src/modules/ads/marketplace/domain.spec.ts` (state machine, inventory, GST and refund split).
+  - Web: `src/routes/advertiser/advertiser.test.tsx` (registration, pay with idempotency, billing permission hidden, staff review and a permission-hidden review).
+
+### Phase 7 delivery notes (2026-12-05)
+Business finance and payroll are built: invoices from milestones or approved attendance, client payments online and offline with allocations and refunds, reconciliation, receivables ageing and payroll (AC-10, AC-11). Finance lives in `modules/finance` (`FinanceOpsModule`); payroll in `modules/payroll`. Both reuse the global gateway, webhook ingestion and ledger from the registration payments work.
+
+- **Invoices** (FR-INVC-01..05, FR-BIL-01..03).
+  - A draft is generated for a job either from a quotation milestone (`ADVANCE` or a milestone label; the percentage of each quotation line) or from **company-confirmed attendance** in a period, priced per position from the bill rate: day rates per day, month rates per `billing.monthDays`, hour rates per worked hour, fixed-price lines in proportion to days, and overtime at `billing.overtimeMultiplierBp`.
+  - Attendance days are reserved with `attendance_records.billedInvoiceId` in the same transaction as the draft (conditional on not already billed), so a day is billed once. Discarding a draft or voiding an unpaid invoice releases them. One active invoice per job milestone (unique index).
+  - A billing run creates the attendance drafts for every job with billable days in a period (optionally one company).
+  - Issuing assigns the next gap-free number (`invoice.prefix`/FY/000001 from the `invoice:<FY>` counter inside the issue transaction), sets the due date from the company's credit days, posts Dr receivable / Cr revenue and GST output, and notifies the company. GST split (CGST+SGST or IGST) by the supplier and place-of-supply states; totals round to the rupee with an explicit round-off.
+  - Credit notes (`creditNote.prefix`, own sequence) reduce the balance, never below zero, with a reversing ledger entry. PDFs are rendered on demand with the built-in PDF writer (not Playwright, see ARCHITECTURE T-12).
+  - Every 6 hours, issued invoices past due turn `OVERDUE` and reminders go out `invoice.reminderDaysBeforeDue` days before and every `invoice.reminderEveryDaysOverdue` days after the due date.
+- **Client payments** (FR-BPAY-01..09).
+  - Online: the server sets the amount from the chosen invoices' balance (never more), creates a Razorpay order, verifies the checkout signature (`PENDING_CONFIRMATION`) and settles only from the webhook (`notes.domain = BUSINESS`). Duplicate or late events change nothing; the captured amount must equal the order amount.
+  - Offline: company users or finance record NEFT/RTGS/IMPS/UPI/cheque/cash with a proof document (company-owned or, for staff, `PLATFORM`-owned). Duplicate references (normalised reference + bank) are refused (`DUPLICATE_PAYMENT_REFERENCE`). Verification is maker-checker; cheques go `RECEIVED → DEPOSITED → CLEARED / BOUNCED`, and clearing applies the money.
+  - Applied money is allocated to the chosen invoices, else oldest due first; the rest stays **unapplied**. Allocations are explicit records; finance can allocate unapplied money later or reverse an allocation (the invoice reopens).
+  - Ledger: Dr gateway clearing or bank / Cr receivable and Cr unapplied cash.
+- **Refunds** (FR-RFD-01..05): refunds come out of **unapplied** money only, capped atomically. Up to `refund.secondApprovalThresholdPaise` they are approved on request; above it a second person approves. Online refunds go through Razorpay and settle from the refund webhooks; offline ones are completed with a bank reference.
+- **Reconciliation** (FR-REC-01..05).
+  - Gateway: compares Razorpay payments for a period with both business and registration payments (separate books, one view). Results: matched, missing locally, missing at the gateway, amount mismatch, status mismatch. Runs daily for the previous day and on demand.
+  - Bank: upload a CSV or XLSX (`BANK_STATEMENT` document type), map its columns and date format; credits auto-match verified offline payments by reference, else by a unique amount within `reconciliation.dateToleranceDays`. Statement lines are de-duplicated on the raw row, so re-importing adds nothing.
+  - Exceptions are matched manually or resolved with a note. Receivables ageing (current, 1–30, 31–60, 61–90, 90+) and unapplied payments.
+- **Payroll** (FR-PAY-01..06, BR-FIN-06).
+  - A run takes approved (company-confirmed) attendance in a period that no run has paid, reserving each day with `payrollRunId` in the same transaction (a concurrent second run fails), and computes one line per person and payee. Wages come from the assignment's pay rate and unit only (`payrollViewsByIds` projection; a unit test fails the build if payroll code mentions bill rates).
+  - Pay: day rate × days; month rate / `payroll.monthDays` × days; hour rate × worked hours; overtime at `payroll.overtimeMultiplierBp`; then the configured `payroll.components` (allowances and deductions, per day or % of wage; deductions capped at gross).
+  - Vendor workers' lines are payable to the vendor (FR-PAY-04), with a per-worker statement for the vendor.
+  - Approval by someone other than the preparer posts the `PAYROLL` book (Dr wages expense / Cr wages payable and deductions). Lines are marked paid with a date and bank reference (Dr wages payable / Cr bank), held or released; the run becomes partially paid or paid. Cancelling a calculated run releases its days.
+  - Payslip PDF; payees see lines only once the run is approved.
+- **New roles and permissions:** `payroll.read`, `payroll.prepare`, `payroll.approve`, `payroll.pay`; system roles `PAYROLL_ADMIN` and `PAYROLL_APPROVER`. Finance Admins gain `job.read`, `payroll.read` and `document.upload` (proofs and statements).
+- **New settings:** `payment.prefix`, `reconciliation.prefix`, `payroll.prefix`, `invoice.reminderDaysBeforeDue`, `invoice.reminderEveryDaysOverdue`, `billing.monthDays`, `billing.overtimeMultiplierBp`, `reconciliation.dateToleranceDays`, `payroll.monthDays`, `payroll.overtimeMultiplierBp`, `payroll.components`. **New error codes:** `NOTHING_TO_BILL`, `INVOICE_LOCKED`, `STATEMENT_UNREADABLE`, `NOTHING_TO_PAY`, `PAYROLL_NOT_APPROVED` (422), `ATTENDANCE_ALREADY_PAID` (409).
+- **Notifications:** `invoice.issued`, `invoice.due_soon`, `invoice.overdue`, `payment.received`, `payment.awaiting_verification` (admins), `payroll.paid`.
+- **Scheduled jobs:** `invoices.overdue` (6 h), `reconciliation.daily` (6 h, idempotent per day).
+- **Web.** Company: Invoices (choose and pay online, or record a bank transfer/cheque with proof), invoice detail with PDF, Payments history. Admin: Invoices (billing run, filters), invoice detail (issue, edit draft, credit note, void, record payment, PDF), job **Invoices** tab, Client payments (verification queue, cheque steps, allocations, refunds with second approval), Receivables (ageing, unapplied), Reconciliation (Razorpay run, statement import with column mapping, exceptions), Payroll (calculate, approve, mark paid, hold, payslips). Provider: Earnings (professionals) or Payroll statement (vendors). The existing registration-fee finance page is now labelled "Registration fees".
+- **Other fixes:** the dashboard's "Jobs to staff" queue now needs `allocation.propose` (Finance Admins' new `job.read` made it appear for them). File sniffing recognises CSV and XLSX; document-type seeding now adds new owner types to existing databases.
+- **Tests:** API unit `finance-units.spec.ts` (GST split and round-off, credit-note tax, attendance billing per unit, FIFO allocation, ageing, CSV/amount/date parsing, bank matching, wage and component calculation, the no-bill-rate guard); API integration `finance.int-spec.ts` (6 scenarios: attendance and milestone invoices with gap-free numbers, ledger, tenant isolation and credit notes; online payment settled once by duplicate webhooks and a late failure, gateway reconciliation with a planted mismatch; offline payments with maker-checker, duplicate references, allocation, refund cap, allocation reversal and bank-statement import; second refund approver; payroll from wage rates with approval, payment, payslip and earnings; concurrent payroll runs); web `routes/company/finance.test.tsx` (3). Totals at delivery: API 506 passed (3 todo), web 117, contracts 127.
+- **Deviations and follow-ups:**
+  - Overtime is billed and paid from recorded overtime minutes at a flat multiplier; statutory rules (PF/ESI slabs) are expressed as configured components only.
+  - Payroll payouts are recorded manually (bank reference); no bank payout API.
+  - Razorpay settlement (payout) matching is not built; gateway reconciliation matches payments.
+  - Vendor bills for vendor workers are represented by payroll lines payable to the vendor, not a separate vendor-invoice document.
+  - Complaint links to payments and invoices are still not built.
+
+### Phase 6 delivery notes (2026-12-05)
+Execution is built in one module, `modules/execution`: attendance, complaints, ratings and performance, leave and the client's daily operations view (AC-09).
+
+- **Attendance** (FR-ATT-01..07, FR-EMP-04).
+  - One `attendance_records` row per assignment and **shift date** (the date the shift starts, in the site's time zone), so a night shift's check-in after midnight belongs to the previous day.
+  - Check-in (🔁) uses server time and either GPS (distance to the site; outside the geofence is flagged, never blocked) or the **rotating site code** shown as a QR on the site (FR-PRJ-04 v2). The code is an HMAC of the site and a time window (`attendance.siteCodeRotateSeconds`, current or previous window accepted); the QR encodes `/provider/check-in?site=…&code=…`, so scanning it with the phone camera opens check-in. An optional selfie uses the new `ATTENDANCE_SELFIE` document type.
+  - `late` when the check-in is more than `attendance.lateAfterMinutes` after the shift start. Check-out (🔁) within `attendance.checkOutWindowHours` computes worked and overtime minutes.
+  - The first check-in moves the assignment `CONFIRMED → ACTIVE` and a staffed job to `IN_PROGRESS` (FR-ASG-02, FR-PRJ-03). Approved leave refuses check-in (`ON_LEAVE`); a day off returns `NOT_SCHEDULED_TODAY`.
+  - Vendor admins mark proxy attendance for workers (🔁, tagged `PROXY`, past or today only).
+  - Companies confirm or dispute a day (`attendance.review`), or confirm all present at once. A dispute opens a complaint in the same transaction (FR-ATT-04).
+  - Providers ask for a correction; admins correct with a reason (before/after kept on the record and audited). Paid days (`payrollRunId`, Phase 7) cannot change.
+  - No-show sweep every 5 minutes: a live assignment due today with no check-in after `attendance.noShowGraceMinutes` gets a no-show placeholder (once, by the unique index) and alerts Ops and the provider. A later check-in fills the placeholder.
+  - `GET /admin/attendance/summary` gives scheduled, present, confirmed, disputed, no-show and late days plus worked and overtime minutes per assignment; it is the input for attendance billing in Phase 7.
+  - Raw GPS coordinates are shown to admins only; others see the distance and the geofence flag.
+- **Daily operations** (FR-PRJ-04): per date, every live assignment with its state (present, late, checked out, absent, on leave, not yet due, day off), totals, attendance awaiting the company's approval, disputes and open cancellation requests. Company page `/company/operations` with the site QR; admin job tab "Attendance" with the board and a period summary.
+- **Complaints** (FR-CMPL-01..04): raised by companies, providers or admins on a job, assignment or attendance day the user can see (others get 404). The target party is derived (company → the assigned person; provider → the company). SLA from `complaint.slaHours`; a 15-minute job escalates breached complaints (level +1, Ops alerted, Super Admins from level 2, clock restarted). Admin start, assign, reply, internal notes (never shown to the raiser), resolve with an outcome, close; the raiser can reopen a resolved complaint. Payment and invoice references wait for Phase 7.
+- **Ratings and performance** (FR-PERF-01/02): the company rates a completed assignment once (1–5 stars). The score uses `performance.weights` over rating, attendance reliability, no-shows, valid complaints and approved provider cancellations, with neutral values for people without history. It is recomputed nightly and right after a rating, written onto professionals, workers (new `performance` field) and vendors, and kept in `performance_snapshots` (one year). Matching now uses worker ratings too. Provider home shows the score.
+- **Leave** (FR-EMP-03): professionals request leave for themselves, vendor admins for a worker; overlapping requests are refused (`LEAVE_OVERLAP`). Admins approve or reject, and see the live assignments the leave clashes with so they can replace the person. Approved leave blocks matching (new exclusion `ON_LEAVE`, never overridable), allocation validation and check-in, and shows in daily operations.
+- **System role permissions (fix for existing databases):** system roles were seeded with `$setOnInsert` only, so a database created before a phase never received that phase's new permissions (for example Phase 5's `work_order.sign` for Company Admins on the live database). Seeding now adds newly introduced permissions once and remembers them in `roles.seededPermissions`, so a permission a Super Admin removes later is not re-added. Affected users' `permVersion` is bumped so the change applies at once.
+- **New settings:** `attendance.lateAfterMinutes`, `attendance.siteCodeRotateSeconds`, `attendance.checkOutWindowHours`, `complaint.prefix`, `performance.weights`. **New error codes:** `NOT_SCHEDULED_TODAY`, `ON_LEAVE`, `SITE_CODE_INVALID`, `ATTENDANCE_ALREADY_REVIEWED`, `RATING_EXISTS` (409), `ASSIGNMENT_NOT_COMPLETED`, `LEAVE_OVERLAP` (409).
+- **Scheduled jobs:** `attendance.no_show` (5 min), `complaints.sla` (15 min), `performance.recompute` (daily).
+- **Web.** Provider: check-in/out card on each assignment (GPS, site code, optional selfie; vendors get proxy entry), attendance history with correction requests, QR check-in page, Leave, Complaints, performance card on Home. Company: Daily operations with confirm/dispute and the site QR, Complaints, ratings on Assigned staff, job page links. Admin: Attendance (corrections and requests), Leave queue, Complaints queue with SLA countdown and detail, job Attendance tab.
+- **Tests:** API unit `execution-units.spec.ts` (shift date across midnight, lateness, worked/overtime, site codes, performance score); API integration `execution.int-spec.ts` (8 scenarios: check-in/out lifecycle with geofence, idempotent replay, activation and job start, confirm and dispute → complaint, summary; site code; no-show sweep and late fill; vendor proxy; corrections; leave end to end with matching and check-in blocks; complaint lifecycle with internal notes, SLA escalation and tenant isolation; rating and performance incl. valid complaint), shared fixtures in `test/support/allocation-fixtures.ts`; `users-rbac.int-spec.ts` covers the role-permission migration; web `routes/execution.test.tsx` (6). Totals at delivery: API 489 passed (3 todo), web 114, contracts 116.
+- **Test infrastructure:** the web Vitest run is capped at 4 workers; with 14 jsdom files, 8 parallel workers made cold lazy-route loads exceed their waits.
+- **Deviations and follow-ups:**
+  - Complaint attachments are accepted by the API (documents the user can read) but the forms do not offer uploads yet.
+  - Overtime is counted against the shift length; overtime rules and pay are Phase 7 (payroll).
+  - Vendor worker logins (T-10) are still not built, so vendors mark proxy attendance.
+  - The no-show sweep alerts; it does not change the assignment to `NO_SHOW` (an admin decides, as before).
+
+### Phase 5 delivery notes (2026-12-05)
+The full allocation lifecycle (SRS §6.1, stages 1–11) now runs end to end, from an accepted quotation to confirmed assignments, with the three concurrency guards of ARCHITECTURE §6.3 enforced in the database.
+
+- **5.0 Work orders** (`modules/work-orders`, FR-WO-01..04, AC-06).
+  - Accepting a quotation creates the job **and** a `DRAFT` work order in the same transaction. The order snapshots the lines (billing rate, headcount, duty hours from the shift), the contract period, payment terms and a tax summary. `QuotationAcceptResult` now also returns `workOrderId` and `workOrderNo`.
+  - Admin: edit terms while `DRAFT` (`If-Match` on `rev`), issue (🔁, renders the PDF), amend (version n+1 supersedes the current one, which becomes `AMENDED`), cancel. `POST /admin/jobs/:jobId/work-order` creates a draft from the job for manual jobs and jobs accepted before Phase 5.
+  - Company: list and view (drafts hidden), PDF, and sign (🔁, `work_order.sign`, Company Admin), which records the signer's name, designation, user, time, IP and user agent.
+  - BR-WO-01: proposal approval requires the job's current work order to be `CLIENT_SIGNED` or `ACTIVE` (`WORK_ORDER_NOT_SIGNED`). The first approval moves it to `ACTIVE`; job completion moves it to `COMPLETED`.
+  - Version semantics follow quotations: `version` is the amendment number and `rev` the concurrency token (DATABASE §15.4 left this ambiguous).
+- **5.1 Commitments and assignments** (`modules/allocation`).
+  - `commitments` (`HELD → CONFIRMED → RELEASED`) with a pure `overlaps()` that handles weekdays, excluded dates and shifts crossing midnight. Every hold or confirmation first bumps `persons.scheduleVersion` (`PersonsService.lockSchedules`), so concurrent scheduling of one person conflicts and is retried.
+  - `assignments` with a partial unique index (one live assignment per person per job). Admin cancel, complete and no-show release the commitment and (except completion) free the position place, moving a staffed job back to `PARTIALLY_STAFFED`.
+  - `assignment_change_requests`: providers ask to cancel (FR-ASG-05); an admin approves (cancels the assignment, audited with a reliability flag for Phase 6) or declines.
+  - Views per audience (FR-ASG-03): providers get the site address and contact (mobile per `assignment.revealSiteContactToProvider`) and their pay rate; companies get name, skill, experience and a verified badge (mobile per `assignment.revealMobileToCompany`), never rates.
+  - FR-VWK-06: a vendor worker with a live assignment that has not ended cannot be deactivated (`WORKER_HAS_FUTURE_ASSIGNMENTS`).
+- **5.2 Matching** (FR-MAT-01..06). `$geoNear` over professionals' service locations and vendors' operating locations, filtered by status, matchability and verified skill; then distance against the provider's own radius, experience, required certificates valid through the job end, the `availableForWork` flag, the weekly calendar and blocked dates, overlapping commitments and the company's block list. A pure `score()` uses `matching.weights`. Vendors are ranked by their best eligible worker and show the eligible worker count. Runs are stored in `match_runs` with inputs, the weights' config version, candidates with breakdowns and exclusions with reasons. Overrides need a justification and are allowed only for the rules in `matching.overridableRules` (never calendar, availability, commitment, block or documents). The first run moves an `OPEN` job to `MATCHING`.
+- **5.3 Invitations** (FR-INV-01..10). Bulk send from a match run (🔁, one active invitation per provider per position by partial unique index, skipped ones reported). Messages carry a signed deep link (`/api/v1/i/:token`, HMAC, expires at the deadline). The provider view hides the company's rates and exact address. Responses are `PUT` with an Idempotency-Key, append a version (an identical answer is a no-op), record an availability snapshot, and are conditional on the deadline, status and `lockedByProposal`. Vendors offer a headcount (at most their eligible, free workers) and may name workers. Withdraw, and a 5-minute expiry job for unanswered invitations past their deadline. **The invitations service has no path to assignments or commitments**; a unit test checks the imports.
+- **5.4 Allocation proposals** (FR-ALC-01..09, BR-ALC-01..07). Draft from interested responses (vendor lines name a worker); validation (a)–(f) as blocking errors plus `LOW_RATING`, `PARTIAL_AVAILABILITY` and `MATCH_OVERRIDE` warnings that must be acknowledged. Submit (🔁) reserves position places, vendor places and `HELD` commitments in one transaction. Approve (🔁) follows the nine steps of ARCHITECTURE §6.3, including separation of duties (`SELF_APPROVAL_FORBIDDEN`), work order check, full revalidation, commitment confirmation, counters, invitation locking, assignment creation, job status and outbox events. Reject and cancel release every hold; rejected or cancelled proposals can be cloned. Replacement proposals (FR-ASG-04) mark the old assignment `REPLACED` and release its time in the approval transaction. Inviting moves the job to `ALLOCATING`; approval to `PARTIALLY_STAFFED` or `STAFFED`.
+- **FR-JOB-06:** a `job.cancelled` event withdraws open invitations, cancels open proposals (releasing holds) and cancels live assignments in one transaction.
+- **Notifications:** templates for `work_order.issued/signed`, `invitation.sent/withdrawn/responded`, `allocation.submitted/rejected`, `assignment.confirmed/staffed/cancelled/change_requested/change_rejected`.
+- **New business settings:** `workOrder.prefix`, `proposal.prefix`, `assignment.prefix`, `matching.maxCandidates`, `allocation.lowRatingThreshold`, `assignment.revealMobileToCompany`, `assignment.revealSiteContactToProvider`. **New permissions:** `work_order.read/manage/sign`, `allocation.override_offer` (reserved for FR-OFR-03, no endpoint yet).
+- **Web.**
+  - Admin job page: Work order, Matching (ranked table with score breakdown, exclusions and overrides, bulk invite with a deadline), Invitations (response history, withdraw), Proposals (builder from interested responses, vendor worker picker) and Assignments (complete, no-show, cancel, replace) tabs.
+  - Admin pages: Work orders, Approvals (queue and proposal screen with per-line checks, acknowledge, submit, approve or reject, clone, and a reload offer on 409), Assignments with the cancellation request queue.
+  - Company: Work orders (view, PDF, sign), Assigned staff, and assigned people on the job page.
+  - Provider (mobile first): Offers inbox and detail with the interested/declined answer (vendors offer a headcount and name workers), My work with the site address, timings and a cancellation request.
+- **Tests:** contracts 111; API unit `allocation-units.spec.ts` (overlap incl. overnight shifts, scoring, validator rules, deep links, module boundaries); API integration `allocation.int-spec.ts` (15 scenarios: the full lifecycle, BR-WO-01, separation of duties, concurrent approvals → one 409, concurrent submits for one person → one `COMMITMENT_CONFLICT`, concurrent submits over capacity → one `ALLOCATION_CAPACITY_EXCEEDED`, rejection releases holds and clone, warnings, revalidation, replacement, change requests, job cancel cascade, expiry, RBAC/tenant scope, deep links); web `routes/allocation.test.tsx` (7). Totals at delivery: API 470 passed (3 todo), web 108, contracts 111.
+- **Test infrastructure:** the web Vitest `testTimeout` is now 15 s, because the first test in each file cold-loads lazy route chunks and exceeded the 5 s default under a full parallel run. Two cold-load waits in older tests got the 5 s timeout their siblings already used.
+- **Deviations and follow-ups:**
+  - Matching scores vendor workers without ratings (worker ratings arrive with Phase 6 performance) and uses neutral values for providers with no history.
+  - Vendor worker logins (T-10) are still not built, so vendor assignments notify the vendor admins.
+  - FR-OFR-03 (direct proposal lines without an offer) has its permission but no endpoint yet.
+  - `IN_PROGRESS` and `ACTIVE` assignments start with attendance check-in (Phase 6).
+  - Partial availability is entered as a list of dates; a calendar picker can come later.
+
+### Phase 5A delivery notes (2026-12-04)
+- **Technician wizard (FR-TEC-01..08).** The provider onboarding page now follows the requirement document's six steps: basic information, professional information, work availability, documents and verification (plan, payment and uploads), declaration, submission. Each step saves on its own, so it doubles as a draft.
+  - `professionals` gains `currentAddress`, `qualifications[]`, `experience`, `workPreferences`, `emergencyContact`, `declarations[]` and `employeeNo`. Vendor workers gain `qualifications[]`.
+  - `GET /public/policies/current` and `PUT /professionals/me/declaration` record each policy version with time, IP and user agent. Versions live in business config `policy.versions`. Raising a version asks for acceptance again.
+  - The Employee ID (`employee.prefix`, default `BWE`) is issued once, on first submission, inside the submit transaction. Resubmitting after a correction keeps it.
+  - Employee statuses are derived by `employeeStatusOf()` (contracts) and returned as `employeeStatus`.
+  - A plan whose total is zero skips payment. Readiness reports `paymentRequired: false`, submission goes straight to verification, and online payment is refused.
+  - Notifications: `registration.submitted` (Employee ID, to the employee, in-app and SMS) and `registration.awaiting_verification` (to Verification Officers, as HR, when the registration enters the queue).
+  - New document types: `RESUME`, `QUALIFICATION_CERT`, `EXPERIENCE_CERT`.
+- **Requirement form (FR-CLR-02, FR-CLR-03).** Enquiries take optional `project`, `manpower` and `commercial` sections, a `specialisation` per line, and `attachmentDocIds[]` of the company's own `REQUIREMENT_DOC` uploads. The company page is titled "Hire technical manpower" and the form opens the extra sections on demand. Views add `totalHeadcount`. A new `SALES_EXECUTIVE` role is notified with `OPS_ADMIN`, and the company user gets an `enquiry.submitted` confirmation.
+- **Quotation decisions (FR-CLR-05).** New status `REVISION_REQUESTED` and `POST /quotations/:id/revision-request`. The enquiry goes back to `IN_REVIEW` and Sales is notified. **Revise** supersedes the revision-requested version as version n+1. The clarification thread uses `POST /quotations/:id/comments` and `/admin/quotations/:id/comments`, and comments do not bump `rev`. Admins see a "Revision requests" queue on the enquiries inbox.
+- **Deviations:**
+  - The wizard fields reuse `PATCH /professionals/me` instead of the four separate PUTs designed in API §4.26.
+  - Preferred states and cities are free text until the geography masters (Phase 9).
+  - Email confirmation waits for a real email provider; in-app and SMS templates are seeded.
+  - `UNDER_REVIEW` and `ON_ASSIGNMENT` are defined but not yet fed: the review-started signal and assignments arrive with Phase 5.
+- **Tests:** contracts `contracts.spec.ts` (status mapping, declarations); API `onboarding.int-spec.ts` (wizard, declaration, Employee ID, zero fee), `demand.int-spec.ts` (requirement fields, attachments, revision request, thread), `phase3-units.spec.ts`; web `provider/onboarding.test.tsx`, `company/demand.test.tsx`.
+- **Follow-ups:** an Employee ID for vendor workers (Phase 5), and policy pages at `/legal/*` (CMS, Phase 9).
+
+### Ad packages delivery notes (2026-12-04)
+- **Delivered ahead of 8b (step 8.2, packages only):** the advertising price list ("subscription plans") managed by staff.
+  - `ad_packages` with FIXED_DAILY / FIXED_WEEKLY / FIXED_MONTHLY / CPC / CPM pricing, the placements each package covers, price in paise, GST (default `tax.defaultGstRateBp`), optional minimum budget and an on-sale window. Never deleted, only switched off.
+  - New permission `ad.package.manage` (Super Admin; can be granted to `AD_ADMIN`). Reading needs `ad.read`.
+  - Staff attach a package to a campaign: its terms are frozen in `ad_campaigns.packageSnapshot`, fixed-price packages show a cost estimate, and ads in the campaign must stay inside the package's placements.
+  - Admin screen **Advertising → Packages**, and a package picker with estimate on the campaign form and detail.
+- **Not included (still 8b):** advertiser accounts, self-serve purchase, Razorpay payment, invoices, slot inventory and budget enforcement for CPC/CPM.
+- **Tests:** contracts `ads.spec.ts` (package schema, estimate), API `domain/packages.spec.ts` and `ads-packages.int-spec.ts`, web `packages.test.tsx`.
 
 ### Phase 8a delivery notes (2026-11-29)
 - **Delivered:** the Advertisement Management Module in `apps/api/src/modules/ads` and `apps/web/src/routes/admin/ads`, built in the nine steps tracked in `docs/ad-management/progress.md`. It covers:

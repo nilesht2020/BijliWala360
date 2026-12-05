@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.3 (Phase 4 collections implemented; v2 collections designed in §15) |
+| Version | 0.5 (Phases 1–6 collections implemented, including work orders, the allocation core (§15.9) and execution (§15.10); other v2 collections designed in §15) |
 | Date | 2026-11-18 |
 | Source | `SRS.md` v2.0, `ARCHITECTURE.md` v0.2, `bijli wala .docx` §11 |
 
@@ -360,9 +360,13 @@ Indexes: `{companyId:1, isActive:1}`; `{location:'2dsphere'}`.
 { enquiryNo: string, source: 'COMPANY'|'PUBLIC_LEAD'|'ADMIN', companyId?: ObjectId,
   lead?: { name: string, companyName: string, mobile: string, email?: string, city: string },
   categoryId: ObjectId, siteId?: ObjectId,
-  lines: { skillId: ObjectId, headcount: number, minExperienceYears?: number, notes?: string }[],
+  lines: { skillId: ObjectId, headcount: number, minExperienceYears?: number, specialisation?: string, notes?: string }[],
   schedule: { startDate: string, endDate?: string, durationDays?: number, weekdays: number[], shift: { startMin: number, endMin: number } },
   description: string, attachmentDocIds: ObjectId[], budgetPaise?: number,
+  // FR-CLR-02 requirement form (Phase 5A); attachments are COMPANY documents of type REQUIREMENT_DOC
+  project?: { name, type: CONSTRUCTION|INDUSTRIAL|COMMERCIAL|RESIDENTIAL|INFRASTRUCTURE|MAINTENANCE|OTHER, expectedCompletion? },
+  manpower?: { qualification?, certificates[], dutyHoursPerDay?, shiftsPerDay?, nightShift, weeklyOff[], expectedJoiningDate?, contractDurationDays? },
+  commercial?: { billingPreference: DAILY|MONTHLY, accommodationProvided, foodProvided, transportProvided, safetyEquipmentProvided, specialConditions? },
   status: 'NEW'|'IN_REVIEW'|'QUOTED'|'ACCEPTED'|'REJECTED'|'EXPIRED'|'CANCELLED',
   assignedTo?: ObjectId, notes: { by: ObjectId, at: Date, text: string }[], version: number }
 ```
@@ -383,8 +387,10 @@ Indexes: U `{enquiryNo:1}`; `{companyId:1, createdAt:-1}`; `{status:1, assignedT
   pdf?: { key: string, rev: number, generatedAt: Date } /* Phase 4: private object under exports/, not a documents record */,
   isLatest: boolean /* partial unique {enquiryId} where isLatest */, supplierStateCode: string, placeOfSupplyStateCode: string,
   billingAddress: Address /* snapshot */,
-  status: 'DRAFT'|'SENT'|'ACCEPTED'|'REJECTED'|'EXPIRED'|'SUPERSEDED',
+  status: 'DRAFT'|'SENT'|'REVISION_REQUESTED'|'ACCEPTED'|'REJECTED'|'EXPIRED'|'SUPERSEDED',
   sentAt?: Date, decision?: { by: ObjectId, at: Date, ip: string, reason?: string },
+  revisionRequest?: { by: ObjectId, at: Date, reason: string },          // FR-CLR-05 (Phase 5A)
+  comments: [{ _id, side: 'COMPANY'|'ADMIN', by: ObjectId, at: Date, text }],  // clarification thread; does not bump rev
   supersedesId?: ObjectId, jobId?: ObjectId, rev: number /* optimistic lock */ }
 ```
 Indexes: U `{quotationNo:1, version:1}`; `{enquiryId:1, version:-1}`; `{companyId:1, status:1}`; `{status:1, validUntil:1}`.
@@ -738,15 +744,17 @@ Every important record has `createdAt`, `updatedAt`, `createdBy` and `updatedBy`
 `role_assignments` gains `departmentId?` and `scope` gains `{ type: 'STATE', stateIds[] }` and `{ type: 'CITY', cityIds[] }`. Address sub-documents across collections gain `stateId`, `districtId`, `cityId` and `pinCode`, with indexes on `{'address.stateId':1}` and `{'address.cityId':1}` wherever geo-scoped lists are queried.
 
 ### 15.3 Technician additions
+Built in Phase 5A (2026-12-04) as below. Where it differs from the original design, the built shape wins.
 - `professionals` gains:
-  - `employeeNo` (U, from `counters` key `employee`)
-  - `qualifications[] { level: ITI|DIPLOMA|DEGREE|OTHER, title, institute, passingYear, docId? }`
-  - `experience[] { company, role, from, to?, projectSummary }`
-  - `workPreferences { employmentStatus, availableFrom, preferredStateIds[], preferredCityIds[], willingToRelocate, willingToTravel, employmentType, expectedDailyWagePaise, expectedMonthlySalaryPaise, shiftPreference }`
+  - `employeeNo` (U P `{employeeNo:1}` where it is a string; from `counters` key `employee`, prefix `employee.prefix`, issued once on first submission)
+  - `currentAddress?` (address; the existing `address` is the permanent address)
+  - `qualifications[] { level: NONE|SCHOOL|ITI|DIPLOMA|DEGREE|POSTGRADUATE|OTHER, field?, institute?, passingYear? }`
+  - `experience { specialisation?, previousCompany?, previousProjects?, certifications[], portfolioUrl? }` (one object, not a list; `experienceYears` keeps the total)
+  - `workPreferences { employmentStatus, availableForWork, availableFrom?, preferredStates[], preferredCities[], willingToRelocate, willingToTravel, employmentType, expectedDailyWagePaise?, expectedMonthlySalaryPaise?, shiftPreference }` (state and city names until the geography masters of Phase 9 provide ids)
   - `emergencyContact { name, relation, mobile }`
-  - `declarations[] { code, policyVersion, acceptedAt, ip, userAgent }`
-  - `operationalStatus: AVAILABLE|TEMPORARILY_UNAVAILABLE|ON_ASSIGNMENT` (derived and maintained by assignment events)
-- `vendor_workers` gains `employeeNo` (U) and the same `qualifications` and `operationalStatus`.
+  - `declarations[] { code, version, acceptedAt, ip?, userAgent? }` (one entry per policy code; re-accepting replaces it)
+  - Employee status (FR-TEC-07) is **derived** by `employeeStatusOf()` in contracts, not stored. `ON_ASSIGNMENT` comes with Phase 5 assignments.
+- `vendor_workers` gains `qualifications[]` (same shape). `employeeNo` for workers is deferred to Phase 5.
 
 ### 15.4 Work orders and payroll
 
@@ -765,6 +773,7 @@ Every important record has `createdAt`, `updatedAt`, `createdBy` and `updatedBy`
 `attendance_records` gains `payrollRunId?` (P index `{payrollRunId:1}`) and `billedInvoiceId?`. Each is set once by a conditional update, which prevents paying or billing the same day twice.
 
 ### 15.5 Advertising
+> Design. What was built is in §15.8 (8a) and §15.12 (8b, 2026-12-05).
 
 #### `advertisers`
 `{ advertiserNo, companyName, brandName, contact { name, designation, mobile, email }, website, gstin?, address (with geo ids), productCategoryIds[], description, logoDocId?, status: PENDING|APPROVED|ACTIVE|REJECTED|SUSPENDED, statusReason?, version }` — Indexes: U `{advertiserNo:1}`, `{status:1}`, U P `{gstin:1}` (when present).
@@ -779,7 +788,7 @@ Every important record has `createdAt`, `updatedAt`, `createdBy` and `updatedBy`
 `{ slotId, day: 'YYYY-MM-DD', booked, capacity, exclusiveCampaignId? }` — Index: U `{slotId:1, day:1}`. A conditional `$inc` guards capacity, the same pattern as job positions.
 
 #### `ad_packages`
-`{ code (U), name, pricingModel: FIXED_DAILY|FIXED_WEEKLY|FIXED_MONTHLY|CPC|CPM, slotIds[], pricePaise, gstRateBp, minBudgetPaise?, isActive, effectiveFrom, effectiveTo? }` — Indexes: U `{code:1}`, `{isActive:1}`. **Prices live only here** (BR-ADV-02).
+`{ code (U), name, pricingModel: FIXED_DAILY|FIXED_WEEKLY|FIXED_MONTHLY|CPC|CPM, slotIds[], pricePaise, gstRateBp, minBudgetPaise?, isActive, effectiveFrom, effectiveTo? }` — Indexes: U `{code:1}`, `{isActive:1}`. **Prices live only here** (BR-ADV-02). **Built early (2026-12-04)** on the 8a placements: `placementIds[]` instead of `slotIds[]`, `status: ACTIVE|INACTIVE` instead of `isActive` (see §15.8).
 
 #### `ad_campaigns`
 `{ campaignNo, advertiserId, name, objective, packageSnapshot, slotIds[], pages[], targeting { allIndia, stateIds[], cityIds[], productCategoryIds[], devices[] }, startAt, endAt, budgetPaise, spentPaise, impressionCap?, frequencyCapPerDay?, priority, status, statusHistory[], reviewNotes?, paymentId?, version }` — Indexes: U `{campaignNo:1}`, `{advertiserId:1, createdAt:-1}`, `{status:1, startAt:1}`, `{status:1, endAt:1}`.
@@ -833,8 +842,100 @@ Phase 8a built an admin-managed version of §15.5. Full field and index lists: `
 | `ad_advertisements` | Replaces `ad_creatives` for 8a: one document per ad, with the creative embedded, `placementIds`, targeting, schedule, status and approval |
 | `ad_assets` | Uploaded creative images (bytes in object storage under `public/<id>` after checks) |
 | `ad_placements` | Replaces `ad_slots`: fixed by the site's integration points (`AD_PLACEMENT_REGISTRY`), configured by staff. No pricing or inventory |
-| `ad_campaigns` | Lightweight grouping (name, dates, status). `advertiserId` is reserved and null until Phase 8b adds the §15.5 fields |
+| `ad_campaigns` | Lightweight grouping (name, dates, status). `advertiserId` is reserved and null until Phase 8b adds the §15.5 fields. `packageSnapshot` (the §15.5 `packageSnapshot`) is set when staff attach a package |
+| `ad_packages` | Built ahead of 8b (2026-12-04): the price list, keyed to 8a placements (`placementIds`), `status` ACTIVE/INACTIVE, never deleted. Fields and indexes: `docs/ad-management/database-schema.md` |
 | `ad_events` | As §15.5, without `visitorHash`/`ipHash` (no personal data). Per-row `expiresAt` TTL (`ads.eventRetentionDays`). Not yet written: recording was skipped |
 | `ad_daily_stats` | Replaces `ad_stats_hourly` for 8a: daily totals per date, ad, placement and device, rolled up every 5 minutes in one transaction per batch |
 
 Transaction boundaries: ad create (counter + insert + audit); ad edit, status change and delete (conditional update on `version` + audit); campaign delete (soft delete + detach ads + audit); campaign ad assignment (bulk update + audit); event roll-up (stats `$inc` upserts + mark events aggregated).
+
+### 15.9 Allocation core and work orders (Phase 5, built 2026-12-05)
+The §9 collections (`match_runs`, `invitations`, `allocation_proposals`, `commitments`, `assignments`, `assignment_change_requests`) and §15.4 `work_orders` are implemented as designed, with these differences:
+
+- **`work_orders`:** `version` is the amendment number and `rev` the optimistic-concurrency counter (the quotation pattern). Adds `isLatest`, `siteId` (site-scoped company users), `issuedBy`, `clientSignature {userId, name, designation, at, ip, userAgent}` (replaces `clientSignedBy/At/Ip`), `cancellation`, `pdf {key, rev, generatedAt}` (replaces `pdfDocId`). `terms` holds `lines[{skillId, description, headcount, billRatePaise, unit, dutyHours}]`, `contractStart`, `contractEnd`, and text fields `paymentTerms`, `overtimeTerms`, `replacementTerms`, `responsibilities`, `taxes`, plus `signatories[{name, designation, side}]`. Extra index: U P `{jobId:1}` where `isLatest:true` (`one_latest_per_job`).
+- **`match_runs`:** `candidates[].overridden {rules[], justification, by, at}`; `excluded[].candidate` keeps the score of providers whose reasons are all overridable, so an override can rank them; `version` for concurrent overrides.
+- **`invitations`:** `recipient.name`; `offer.payUnit`, `offer.weekdays`, `offer.excludedDates`, `offer.allowPartialAvailability`. The partial unique indexes also filter on `recipient.kind` (`one_active_invitation_per_professional` / `_per_vendor`). Index `{'recipient.vendorId':1, status:1, deadlineAt:-1}` for the vendor inbox. Vendor invitations start with `vendorCapacity {0, 0, 0}`.
+- **`allocation_proposals`:** `lines[].name`, `note`, `cancelledBy`, `cancelledAt`. Extra index: U P `{replacesAssignmentId:1}` while `DRAFT` or `PENDING_APPROVAL` (`one_open_replacement`).
+- **`assignments`:** `workOrderId`, `assigneeName`. The unique index is named `one_live_assignment_per_person_per_job`. Extra indexes `{workerId:1, status:1}` (FR-VWK-06 check) and `{jobId:1, status:1}`.
+- **`assignment_change_requests`:** extra index U P `{assignmentId:1, status:1}` where `status:'OPEN'` (`one_open_request`).
+- **`commitments`:** as designed; the overlap query widens the date range by one day on each side for shifts crossing midnight.
+- **`counters`:** new sequences `work_order`, `allocation_proposal`, `assignment` (prefixes from `workOrder.prefix`, `proposal.prefix`, `assignment.prefix`).
+
+| Use case | Documents written in one transaction |
+|---|---|
+| Quotation accept (Phase 5) | `quotations`, `enquiries`, `jobs`, `work_orders` (DRAFT), `counters`, audit, outbox |
+| Work order sign | `work_orders` (conditional `ISSUED → CLIENT_SIGNED`), audit, outbox, notification request |
+| Match run | `match_runs`, `jobs` (`OPEN → MATCHING`), audit, outbox |
+| Invitations send | `invitations` (insertMany), `jobs` (`MATCHING → ALLOCATING`), audit, outbox, notification requests |
+| Proposal approve (Phase 5) | As §13, plus `work_orders` (`CLIENT_SIGNED → ACTIVE`) |
+| Assignment cancel, no-show | `assignments` (conditional), `commitments` (RELEASED), `jobs` (`confirmed −1`, status), audit, outbox |
+| Job cancellation cascade | `invitations` (WITHDRAWN), `allocation_proposals` (CANCELLED, holds released), `assignments` (CANCELLED), `commitments`, `jobs` counters, audit, outbox |
+
+### 15.11 Finance and payroll (Phase 7, built 2026-12-05)
+- **`invoices`:** `invoiceNo` and `financialYear` (set at issue), `companyId`, `jobId`, `siteId`, `basis: MILESTONE|ATTENDANCE`, `milestoneRef` or `period {from,to}`, seller/buyer snapshots, `placeOfSupply`, `supplyType`, `lines[]` (SAC, qty, unit, rate, amount, GST split), `subtotalPaise`, `taxPaise`, `roundOffPaise`, `totalPaise`, `creditedPaise`, `paidPaise`, `balancePaise`, `issueDate`, `dueDate`, `status`, `attendanceDays`, `quotationId`, `issuedBy`, `cancelledReason`, `lastReminderAt`, `version`. Billed days point back through `attendance_records.billedInvoiceId`. Indexes: `invoiceNo` unique (when set); `one_invoice_per_milestone` unique `{jobId, milestoneRef}` partial on active statuses; `{companyId, status, dueDate}`; `{jobId}`; `{status, dueDate}`.
+- **`credit_notes`:** `creditNoteNo` (unique), `invoiceId`, `taxablePaise`, `taxPaise`, `totalPaise`, `reason`, `issuedBy`.
+- **`business_payments`:** `paymentNo`, `companyId`, `mode`, `method`, `amountPaise`, `status`, `gateway {orderId, paymentId, method}` (unique sparse each), `offline {reference, referenceKey, bank, paidOn, proofDocId, cheque {date, status, history[]}}`, `capturedPaise`, `allocatedPaise`, `unappliedPaise`, `refundedPaise`, `intendedInvoiceIds[]`, `recordedBy`, `verifiedBy`, `reconciliation {status: UNRECONCILED|MATCHED|EXCEPTION, itemId}`, `version`. `unique_offline_reference` unique on `offline.referenceKey` (normalised reference + bank) while not rejected/failed.
+- **`payment_allocations`:** `paymentId`, `invoiceId`, `amountPaise`, `allocatedBy`, `reversedAt`, `reversedBy`, `reason`.
+- **`business_refunds`:** `paymentId`, `companyId`, `amountPaise`, `reason`, `mode`, `status`, `gatewayRefundId`, `offlineReference`, `requestedBy`, `approvedBy`. The payment's `refundedPaise + amount ≤ unapplied` is enforced by a conditional update.
+- **`reconciliation_runs`, `reconciliation_items`, `bank_statement_lines`:** runs (`runNo`, `source`, `period`, `counts`, `status`); items (`externalRef`, amounts, `local {domain, paymentId}`, `result`, `matchMethod`, `resolution`); statement lines (`hash` unique on the raw row and its occurrence number, `txnDate`, amounts, `status`, `matched`).
+- **`payroll_runs`:** `runNo` (unique), `periodFrom`, `periodTo`, `scope {companyId?, jobId?}`, `status`, `totals`, `preparedBy`, `approvedBy`, `version`. **`payroll_lines`:** `runId`, `payeeType: PROFESSIONAL|VENDOR`, `payeeId`, `personId`, `assignmentIds[]`, `attendanceIds[]`, days and minutes, `wagePaise`, `overtimePaise`, `allowances[]`, `deductions[]`, `grossPaise`, `netPaise`, `status: PENDING|PAID|ON_HOLD`, `paidOn`, `transactionRef`, `holdReason`.
+- **`attendance_records`:** new `billedInvoiceId` (sparse index); `payrollRunId` now set by payroll (sparse index).
+- **`assignments`:** new `payUnit` (copied from the position at creation); payroll reads assignments only through a projection without billing fields.
+- **`ledger_entries`:** new `PAYROLL` book; new accounts `WAGES_EXPENSE`, `WAGES_PAYABLE`, `PAYROLL_DEDUCTIONS`.
+- **`document_types`:** new `BANK_STATEMENT` (owner `PLATFORM`, CSV/XLSX); `PAYMENT_PROOF` also allows owner `PLATFORM`.
+- **`counters`:** `invoice:<FY>`, `credit_note:<FY>`, `business_payment`, `reconciliation_run`, `payroll_run`.
+
+| Use case | Documents written in one transaction |
+|---|---|
+| Generate invoice | `invoices` (DRAFT), `attendance_records.billedInvoiceId` (conditional on unset, count checked), audit |
+| Issue invoice | `invoices` (conditional on DRAFT + version), `counters`, `ledger_entries`, notification request, outbox, audit |
+| Payment success (webhook, verify, cheque cleared) | `business_payments` (conditional on status), `payment_allocations`, `invoices` (conditional balance decrement), `ledger_entries`, notification request, outbox, audit |
+| Refund request | `business_refunds`, `business_payments` (conditional `$expr` on unapplied), audit |
+| Payroll run | `payroll_runs`, `payroll_lines`, `attendance_records.payrollRunId` (conditional on unset, count checked), `counters`, audit |
+| Payroll approval / line paid | `payroll_runs` or `payroll_lines` (conditional), `ledger_entries` (PAYROLL), notification request, outbox, audit |
+
+### 15.10 Execution (Phase 6, built 2026-12-05)
+The §10 collections and §15.4 `leave_requests` are implemented as designed, with these differences:
+
+- **`attendance_records`:** `date` is the date the shift **starts** (site time zone). Adds `professionalId`, `workerId` (scoping), `late`, `noShowAlertedAt`, `correctionRequest {status: OPEN|RESOLVED, by, at, reason, checkInAt?, checkOutAt?}` and `payrollRunId` (set by Phase 7). Each event has `method: GPS|SITE_CODE|PROXY|ADMIN`. Extra indexes `{vendorId:1, date:-1}` S and `{'correctionRequest.status':1}` S. A no-show placeholder is a record with `noShow: true` and no `checkIn`; a later check-in fills it.
+- **`complaints`:** adds `raisedBy.name`, `ref.label`, `companyId` and `jobId` (tenant scoping), `againstParty.name`, `lastEscalatedAt`, and per comment `byName` and `side: RAISER|ADMIN`. Extra index `{companyId:1, createdAt:-1}` S. `category` is one of `COMPLAINT_CATEGORIES`.
+- **`ratings`:** as designed, plus `createdAt`.
+- **`performance_snapshots`:** `inputs` also holds `attendedDays` and `dueDays`; snapshots expire after a year (TTL on `computedAt`). Subjects: `PROFESSIONAL`, `VENDOR_WORKER`, `VENDOR`.
+- **`leave_requests`:** adds `personName`, `professionalId`, `vendorId`, `workerId`, `requestedBy`, `note`, `version`. Extra indexes `{personId:1, status:1, from:1, to:1}` and `{vendorId:1, createdAt:-1}` S.
+- **`vendor_workers`:** new `performance {score, ratingAvg, ratingCount, attendanceRate, noShowCount}`, written by the recompute and read by matching.
+- **`roles`:** new `seededPermissions[]` on system roles: the code-defined permissions already applied, so later releases add new ones exactly once.
+- **`counters`:** new sequence `complaint` (prefix `complaint.prefix`).
+
+| Use case | Documents written in one transaction |
+|---|---|
+| Check-in (first) | `attendance_records` (upsert on `{assignmentId, date}` without check-in), `assignments` (`CONFIRMED → ACTIVE`), `jobs` (`→ IN_PROGRESS`), audit, outbox |
+| Attendance dispute | `complaints` (+ `counters`), `attendance_records.companyReview`, audit, outbox, notification request |
+| Admin correction | `attendance_records` (conditional on `version`, corrections pushed), `assignments`/`jobs` when a check-in is added, audit |
+| No-show flag | `attendance_records` (insert, unique index makes it once), notification request, outbox |
+| Complaint escalation | `complaints` (conditional on `version` and `slaDueAt`), notification request, outbox |
+| Leave decision | `leave_requests` (conditional), notification request, outbox, audit |
+
+### 15.12 Advertiser marketplace (Phase 8b, built 2026-12-05)
+This is what was built for §15.5. The 8a collections (`ad_placements`, `ad_campaigns`, `ads`, `ad_assets`, `ad_packages`) stay the serving engine. A paid advertiser campaign becomes an `ad_campaigns` record (with `advertiserId` set) plus one `ads` record per creative. The designed `ad_slots` and `ad_creatives` were not built: placements carry the daily capacity, and creatives are `ad_assets`.
+
+| Collection | Key fields | Indexes |
+|---|---|---|
+| `advertisers` | `advertiserNo`, `primaryUserId`, `companyName`, `brandName`, contact fields, `gstin?`, `address` (GST state code), `categoryIds[]`, `description`, `logoAssetId?`, `status: PENDING|APPROVED|ACTIVE|REJECTED|SUSPENDED`, `statusReason?`, `reviewedBy/At?`, `version` | U `{advertiserNo}`, U `{primaryUserId}`, U P `{gstin}` (when a string), `{status, createdAt:-1}`, S `{logoAssetId}` |
+| `ad_product_categories` | `code`, `name`, `active`, `sortOrder` | U `{code}` |
+| `advertiser_campaigns` | `campaignNo`, `advertiserId`, `name`, `objective`, `placementIds[]`, `startDate`, `endDate`, `targeting {states[], devices[]}`, `creative {headline?, altText, desktopAssetId, mobileAssetId?, destinationUrl, callToAction?}`, `packageSnapshot`, `budgetPaise?`, `price {days, units, subtotalPaise, gstPaise, totalPaise}`, `status` (FR-CAMP-04), `history[]`, `reviewNote?`, `reserved[{placementId, date}]`, `reservedExclusive`, `paymentDueAt?`, `paidAt?`, `adCampaignId?`, `deletedAt`, `version` | U `{campaignNo}`, `{advertiserId, deletedAt, createdAt:-1}`, `{status, deletedAt, createdAt:-1}`, `{status, paymentDueAt}`, `{status, startDate}`, `{status, endDate}`, `{creative.desktopAssetId}`, S `{creative.mobileAssetId}` |
+| `ad_slot_inventory` | `placementId`, `date`, `reserved`, `exclusive` | U `{placementId, date}`. A conditional `$inc` guards capacity, and an exclusive booking needs an empty day. |
+| `ad_payments` | `paymentNo`, `advertiserId`, `campaignId`, `amountPaise`, `gateway {orderId, paymentId?}`, `status: CREATED|PENDING_CONFIRMATION|SUCCESS|FAILED|PARTIALLY_REFUNDED|REFUNDED`, `refundedPaise`, `needsRefund`, `invoiceId?`, `paidAt?` | U `{paymentNo}`, U `{gateway.orderId}`, U P `{gateway.paymentId}`, `{advertiserId, createdAt:-1}`, `{campaignId, createdAt:-1}`, `{status, createdAt:-1}`, U P `{campaignId}` where `status = SUCCESS` and `needsRefund = false` (one settled payment per campaign) |
+| `ad_invoices` | `invoiceNo`, `advertiserId`, `campaignId`, `paymentId`, `issueDate`, `supplyType`, CGST/SGST/IGST split, totals, `pdf {key}?` | U `{invoiceNo}`, U `{paymentId}`, `{advertiserId, createdAt:-1}` |
+| `ad_refunds` | `refundNo`, `paymentId`, `amountPaise`, `reason`, `status: REQUESTED|PROCESSING|PROCESSED|FAILED|REJECTED`, `requestedBy`, `approvedBy?`, `gatewayRefundId?` | U `{refundNo}`, `{paymentId, status}`, `{status, createdAt:-1}`, U P `{gatewayRefundId}` |
+
+`ad_placements` gains `dailyCapacity?` and `ad_packages` gains `exclusive?`. `webhook_events.domain` now also takes `ADVERTISING`.
+
+**Transactions (as built)**
+| Use case | Documents written in one transaction |
+|---|---|
+| Campaign approve | `advertiser_campaigns` (conditional on status and version), `ad_slot_inventory` (capacity guard on every day), audit, notification outbox |
+| Ad payment success (webhook) | `ad_payments`, `advertiser_campaigns` (→ `SCHEDULED`/`ACTIVE`), new `ad_campaigns` + `ads`, `ad_invoices` (+ `counters`), `ledger_entries` (book ADVERTISING, balanced), `advertisers` (`APPROVED` → `ACTIVE`), outbox. A payment for a campaign that is no longer payable is kept with `needsRefund = true`. |
+| Lapse, stop, expire, budget exhausted | `advertiser_campaigns` (conditional), `ad_slot_inventory` (release all days, or future days only), `ad_campaigns.status = ENDED`, outbox |
+| Refund approve | `ad_refunds` (conditional on `REQUESTED`), `ad_payments.refundedPaise`, `ledger_entries` (ADVERTISING reversal, split between revenue and GST), audit |
+
+Configuration (`business_config`): `ads.marketplace.paymentHoldHours` (72), `minLeadDays`, `maxDurationDays`, `defaultDailyCapacity`, `sacCode`, and the number prefixes for advertisers, campaigns, payments and invoices.

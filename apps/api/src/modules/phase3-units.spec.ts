@@ -136,6 +136,9 @@ describe('professional rules', () => {
       'Government ID',
       'Skills',
       'Languages',
+      'Qualification',
+      'Work availability',
+      'Emergency contact',
     ]);
   });
 

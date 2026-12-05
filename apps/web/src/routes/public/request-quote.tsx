@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/primitives';
 import { usePublicEnquiry } from '@/features/demand/api';
-import { EnquiryForm } from '@/features/demand/enquiry-form';
+import { EnquiryForm, requirementFieldsOf } from '@/features/demand/enquiry-form';
 
 /** Public lead intake (FR-ENQ-01/04). No account needed; we follow up and set up the company. */
 export default function RequestQuotePage() {
@@ -51,6 +51,7 @@ export default function RequestQuotePage() {
                   lead: v.lead as NonNullable<typeof v.lead>,
                   ...(v.budgetPaise !== undefined ? { budgetPaise: v.budgetPaise } : {}),
                   ...(v.website ? { website: v.website } : {}),
+                  ...requirementFieldsOf(v),
                 } as Parameters<typeof submit.mutate>[0],
                 { onError: setError },
               )

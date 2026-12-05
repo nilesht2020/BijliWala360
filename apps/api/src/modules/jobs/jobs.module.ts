@@ -17,6 +17,7 @@ import { Schema, Types, type ClientSession, type FilterQuery, type Model } from 
 import type { z } from 'zod';
 import {
   BILLING_BASES,
+  canTransitionJob,
   companyJobListQuerySchema,
   JOB_STATUSES,
   jobCreateSchema,
@@ -282,6 +283,149 @@ export class JobsService {
       : null;
     if (!doc) throw new NotFoundError('Job', String(id));
     return doc;
+  }
+
+  async numbersByIds(ids: Types.ObjectId[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const docs = await this.jobs
+      .find({ _id: { $in: ids } }, { jobNo: 1 })
+      .lean<Pick<JobDoc, '_id' | 'jobNo'>[]>()
+      .exec();
+    return new Map(docs.map((d) => [d._id.toHexString(), d.jobNo]));
+  }
+
+  async docsByIds(ids: Types.ObjectId[]): Promise<Map<string, JobDoc>> {
+    if (ids.length === 0) return new Map();
+    const docs = await this.jobs
+      .find({ _id: { $in: ids } })
+      .lean<JobDoc[]>()
+      .exec();
+    return new Map(docs.map((d) => [d._id.toHexString(), d]));
+  }
+
+  /* ---------------------------------------------------------------- capacity (ARCHITECTURE §6.3 guard 1) */
+
+  /**
+   * Reserves `n` places on a position for a submitted proposal. The filter only matches while
+   * `available >= n`, so two proposals can never hold more than the position requires (BR-ALC-05).
+   */
+  async reservePlaces(
+    jobId: Types.ObjectId,
+    positionId: Types.ObjectId,
+    n: number,
+    session: ClientSession,
+  ): Promise<void> {
+    const res = await this.jobs.updateOne(
+      { _id: jobId, positions: { $elemMatch: { _id: positionId, available: { $gte: n } } } },
+      { $inc: { 'positions.$.held': n, 'positions.$.available': -n } },
+      { session },
+    );
+    if (res.matchedCount === 0)
+      throw new DomainError(
+        'ALLOCATION_CAPACITY_EXCEEDED',
+        `The position does not have ${n} open place(s) left; other proposals hold or filled them.`,
+        [{ positionId: positionId.toHexString(), requested: n }],
+      );
+  }
+
+  /** Returns places held by a rejected or cancelled proposal. */
+  async releaseHeld(
+    jobId: Types.ObjectId,
+    positionId: Types.ObjectId,
+    n: number,
+    session: ClientSession,
+  ): Promise<void> {
+    const res = await this.jobs.updateOne(
+      { _id: jobId, positions: { $elemMatch: { _id: positionId, held: { $gte: n } } } },
+      { $inc: { 'positions.$.held': -n, 'positions.$.available': n } },
+      { session },
+    );
+    if (res.matchedCount === 0)
+      throw new DomainError('CONCURRENT_MODIFICATION', 'Position counters changed unexpectedly. Retry.');
+  }
+
+  /** Moves held places to confirmed when a proposal is approved. */
+  async confirmHeld(
+    jobId: Types.ObjectId,
+    positionId: Types.ObjectId,
+    n: number,
+    session: ClientSession,
+  ): Promise<void> {
+    const res = await this.jobs.updateOne(
+      { _id: jobId, positions: { $elemMatch: { _id: positionId, held: { $gte: n } } } },
+      { $inc: { 'positions.$.held': -n, 'positions.$.confirmed': n } },
+      { session },
+    );
+    if (res.matchedCount === 0)
+      throw new DomainError(
+        'ALLOCATION_CAPACITY_EXCEEDED',
+        'The places held by this proposal are no longer reserved. Reload the proposal.',
+        [{ positionId: positionId.toHexString() }],
+      );
+  }
+
+  /** Frees a confirmed place when an assignment is cancelled or ends as a no-show. */
+  async releaseConfirmed(
+    jobId: Types.ObjectId,
+    positionId: Types.ObjectId,
+    n: number,
+    session: ClientSession,
+  ): Promise<void> {
+    await this.jobs.updateOne(
+      { _id: jobId, positions: { $elemMatch: { _id: positionId, confirmed: { $gte: n } } } },
+      { $inc: { 'positions.$.confirmed': -n, 'positions.$.available': n } },
+      { session },
+    );
+  }
+
+  /**
+   * Moves a job to `to` as a consequence of allocation work (matching started, invitations sent,
+   * proposal approved, assignment cancelled). Does nothing when the job is already there or the
+   * state machine does not allow the move from its current status.
+   */
+  async advanceStatus(
+    jobId: Types.ObjectId,
+    to: JobStatus | ((job: JobDoc) => JobStatus),
+    reason: string,
+    by: string | undefined,
+    session: ClientSession,
+  ): Promise<JobDoc> {
+    const job = await this.getDoc(jobId, session);
+    const target = typeof to === 'function' ? to(job) : to;
+    if (job.status === target || !canTransitionJob(job.status, target)) return job;
+    const now = new Date();
+    const updated = await this.jobs
+      .findOneAndUpdate(
+        { _id: job._id, status: job.status, version: job.version },
+        {
+          $set: { status: target },
+          $push: {
+            statusHistory: {
+              from: job.status,
+              to: target,
+              at: now,
+              reason,
+              ...(by ? { by: new Types.ObjectId(by) } : {}),
+            },
+          },
+          $inc: { version: 1 },
+        },
+        { new: true, session },
+      )
+      .lean<JobDoc>()
+      .exec();
+    if (!updated)
+      throw new DomainError('CONCURRENT_MODIFICATION', 'The job changed at the same time. Retry.');
+    await this.outbox.add(
+      {
+        type: 'job.status_changed',
+        aggregateType: 'Job',
+        aggregateId: job._id.toHexString(),
+        payload: { jobId: job._id.toHexString(), from: job.status, to: target, reason },
+      },
+      session,
+    );
+    return updated;
   }
 
   /* ---------------------------------------------------------------- creation (FR-JOB-01/02) */

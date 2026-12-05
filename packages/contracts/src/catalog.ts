@@ -89,10 +89,19 @@ export const DOCUMENT_OWNER_TYPES = [
   'VENDOR_WORKER',
   'COMPANY',
   'REGISTRATION_PAYMENT',
+  /** Back-office uploads (bank statements); owner id is the uploading staff user. */
+  'PLATFORM',
 ] as const;
 export type DocumentOwnerType = (typeof DOCUMENT_OWNER_TYPES)[number];
 
-export const ALLOWED_UPLOAD_MIME = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'] as const;
+export const ALLOWED_UPLOAD_MIME = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'text/csv',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+] as const;
 
 export const documentTypeSchema = z
   .object({

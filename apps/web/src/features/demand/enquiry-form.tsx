@@ -1,19 +1,37 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Plus, Trash2 } from 'lucide-react';
+import { FileText, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { useFieldArray, useForm, type Resolver } from 'react-hook-form';
-import { enquiryCreateSchema, publicEnquirySchema, type SiteView } from '@bijliwala/contracts';
+import {
+  BILLING_PREFERENCES,
+  enquiryCreateSchema,
+  PROJECT_TYPES,
+  publicEnquirySchema,
+  QUALIFICATION_LEVELS,
+  type ManpowerTerms,
+  type ProjectInfo,
+  type RequirementCommercial,
+  type SiteView,
+} from '@bijliwala/contracts';
+import { FileUpload } from '@/components/forms/file-upload';
 import { applyServerErrors, FormField } from '@/components/forms/form-field';
 import { MoneyInput, PhoneInput } from '@/components/forms/inputs';
 import { Button } from '@/components/ui/button';
-import { Alert, Input, Label, Select, Textarea } from '@/components/ui/primitives';
-import { useCategories, useSkills } from '@/features/providers/api';
+import { Alert, Checkbox, Input, Label, Select, Textarea } from '@/components/ui/primitives';
+import { documentUploadApi, useCategories, useSkills } from '@/features/providers/api';
 import { toApiError } from '@/lib/api-client';
+import { humanize } from '@/lib/format';
 import { TimeInput, WeekdayPicker } from './components';
 
 export interface EnquiryFormValues {
   categoryId: string;
   siteId?: string;
-  lines: Array<{ skillId: string; headcount: number; minExperienceYears?: number | undefined }>;
+  lines: Array<{
+    skillId: string;
+    headcount: number;
+    minExperienceYears?: number | undefined;
+    specialisation?: string | undefined;
+  }>;
   schedule: {
     startDate: string;
     endDate?: string | undefined;
@@ -22,6 +40,11 @@ export interface EnquiryFormValues {
   };
   description: string;
   budgetPaise?: number | undefined;
+  /** FR-CLR-02 requirement sections, present only when the detailed form is open. */
+  project?: ProjectInfo | undefined;
+  manpower?: ManpowerTerms | undefined;
+  commercial?: RequirementCommercial | undefined;
+  attachmentDocIds?: string[] | undefined;
   lead?: { name: string; companyName: string; mobile: string; email?: string | undefined; city: string };
   website?: string;
 }
@@ -30,9 +53,29 @@ export interface EnquiryFormValues {
  * Enquiry form (FR-ENQ-01). `company` mode asks for one of the company's sites; `public` mode asks
  * for the visitor's contact details instead and carries a hidden honeypot field.
  */
+/** The optional requirement-form fields to forward to the API (FR-CLR-02). */
+export function requirementFieldsOf(v: EnquiryFormValues) {
+  return {
+    ...(v.project ? { project: v.project } : {}),
+    ...(v.manpower ? { manpower: v.manpower } : {}),
+    ...(v.commercial ? { commercial: v.commercial } : {}),
+    ...(v.attachmentDocIds?.length ? { attachmentDocIds: v.attachmentDocIds } : {}),
+  };
+}
+
+const DEFAULT_MANPOWER: ManpowerTerms = { certificates: [], nightShift: false, weeklyOff: [0] };
+const DEFAULT_COMMERCIAL: RequirementCommercial = {
+  billingPreference: 'MONTHLY',
+  accommodationProvided: false,
+  foodProvided: false,
+  transportProvided: false,
+  safetyEquipmentProvided: false,
+};
+
 export function EnquiryForm({
   mode,
   sites = [],
+  companyId,
   submitLabel = 'Send enquiry',
   pending,
   error,
@@ -40,6 +83,8 @@ export function EnquiryForm({
 }: {
   mode: 'company' | 'public';
   sites?: SiteView[];
+  /** Needed to upload requirement documents (company mode only). */
+  companyId?: string | undefined;
   submitLabel?: string;
   pending?: boolean;
   error?: unknown;
@@ -64,6 +109,23 @@ export function EnquiryForm({
   const lines = useFieldArray({ control: form.control, name: 'lines' });
   const allCategories = categories.data ?? [];
   const apiError = error ? toApiError(error) : null;
+  const [detailed, setDetailed] = useState(false);
+  const [attachments, setAttachments] = useState<Array<{ id: string; name: string }>>([]);
+  const [certText, setCertText] = useState('');
+
+  const toggleDetailed = (on: boolean) => {
+    setDetailed(on);
+    if (on) {
+      form.setValue('project', { name: '', type: 'INDUSTRIAL' });
+      form.setValue('manpower', DEFAULT_MANPOWER);
+      form.setValue('commercial', DEFAULT_COMMERCIAL);
+    } else {
+      form.setValue('project', undefined);
+      form.setValue('manpower', undefined);
+      form.setValue('commercial', undefined);
+    }
+  };
+  const numberOrUndefined = (n: number) => (Number.isNaN(n) ? undefined : n);
 
   return (
     <form
@@ -224,6 +286,22 @@ export function EnquiryForm({
                 />
               )}
             />
+            {detailed && (
+              <FormField
+                control={form.control}
+                name={`lines.${i}.specialisation`}
+                label="Specialisation"
+                className="col-span-2 sm:col-span-3"
+                render={(f, a) => (
+                  <Input
+                    {...a}
+                    value={f.value ?? ''}
+                    onChange={(e) => f.onChange(e.target.value || undefined)}
+                    placeholder="e.g. HT panel wiring"
+                  />
+                )}
+              />
+            )}
             <Button
               type="button"
               variant="ghost"
@@ -325,6 +403,274 @@ export function EnquiryForm({
           />
         )}
       />
+      <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
+        <Checkbox checked={detailed} onChange={(e) => toggleDetailed(e.target.checked)} />
+        Add project, manpower and commercial details (helps us quote faster)
+      </label>
+      {detailed && (
+        <>
+          <fieldset className="grid gap-4 rounded-xl border p-4 sm:col-span-2 sm:grid-cols-3">
+            <legend className="px-1 text-sm font-medium">Project</legend>
+            <FormField
+              control={form.control}
+              name="project.name"
+              label="Project name"
+              required
+              render={(f, a) => <Input {...a} {...f} value={f.value ?? ''} />}
+            />
+            <FormField
+              control={form.control}
+              name="project.type"
+              label="Project type"
+              required
+              render={(f, a) => (
+                <Select {...a} value={f.value ?? ''} onChange={f.onChange}>
+                  {PROJECT_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {humanize(t)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="project.expectedCompletion"
+              label="Expected completion"
+              render={(f, a) => (
+                <Input
+                  {...a}
+                  type="date"
+                  value={f.value ?? ''}
+                  onChange={(e) => f.onChange(e.target.value || undefined)}
+                />
+              )}
+            />
+          </fieldset>
+
+          <fieldset className="grid gap-4 rounded-xl border p-4 sm:col-span-2 sm:grid-cols-3">
+            <legend className="px-1 text-sm font-medium">Manpower</legend>
+            <FormField
+              control={form.control}
+              name="manpower.qualification"
+              label="Qualification"
+              render={(f, a) => (
+                <Select
+                  {...a}
+                  value={f.value ?? ''}
+                  onChange={(e) => f.onChange(e.target.value || undefined)}
+                >
+                  <option value="">Any</option>
+                  {QUALIFICATION_LEVELS.filter((q) => q !== 'NONE').map((q) => (
+                    <option key={q} value={q}>
+                      {q === 'ITI' ? 'ITI' : humanize(q)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="manpower.dutyHoursPerDay"
+              label="Duty hours a day"
+              render={(f, a) => (
+                <Input
+                  {...a}
+                  type="number"
+                  min={1}
+                  max={24}
+                  value={f.value ?? ''}
+                  onChange={(e) => f.onChange(numberOrUndefined(e.target.valueAsNumber))}
+                />
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="manpower.shiftsPerDay"
+              label="Shifts a day"
+              render={(f, a) => (
+                <Input
+                  {...a}
+                  type="number"
+                  min={1}
+                  max={3}
+                  value={f.value ?? ''}
+                  onChange={(e) => f.onChange(numberOrUndefined(e.target.valueAsNumber))}
+                />
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="manpower.expectedJoiningDate"
+              label="Expected joining date"
+              render={(f, a) => (
+                <Input
+                  {...a}
+                  type="date"
+                  value={f.value ?? ''}
+                  onChange={(e) => f.onChange(e.target.value || undefined)}
+                />
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="manpower.contractDurationDays"
+              label="Contract duration (days)"
+              render={(f, a) => (
+                <Input
+                  {...a}
+                  type="number"
+                  min={1}
+                  value={f.value ?? ''}
+                  onChange={(e) => f.onChange(numberOrUndefined(e.target.valueAsNumber))}
+                />
+              )}
+            />
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="req-certs">Certificates needed (comma separated)</Label>
+              <Input
+                id="req-certs"
+                value={certText}
+                onChange={(e) => {
+                  setCertText(e.target.value);
+                  form.setValue(
+                    'manpower.certificates',
+                    e.target.value
+                      .split(',')
+                      .map((x) => x.trim())
+                      .filter((x) => x.length >= 2),
+                  );
+                }}
+              />
+            </div>
+            <FormField
+              control={form.control}
+              name="manpower.weeklyOff"
+              label="Weekly off"
+              className="sm:col-span-2"
+              render={(f, a) => <WeekdayPicker id={a.id} value={f.value ?? []} onChange={f.onChange} />}
+            />
+            <FormField
+              control={form.control}
+              name="manpower.nightShift"
+              label="Night shift"
+              render={(f) => (
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox checked={!!f.value} onChange={(e) => f.onChange(e.target.checked)} />
+                  Night shift needed
+                </label>
+              )}
+            />
+          </fieldset>
+
+          <fieldset className="grid gap-4 rounded-xl border p-4 sm:col-span-2 sm:grid-cols-2">
+            <legend className="px-1 text-sm font-medium">Commercial</legend>
+            <FormField
+              control={form.control}
+              name="commercial.billingPreference"
+              label="Billing preference"
+              required
+              render={(f, a) => (
+                <Select {...a} value={f.value ?? 'MONTHLY'} onChange={f.onChange}>
+                  {BILLING_PREFERENCES.map((b) => (
+                    <option key={b} value={b}>
+                      {humanize(b)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            />
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium">You will provide</span>
+              {(
+                [
+                  ['commercial.accommodationProvided', 'Accommodation'],
+                  ['commercial.foodProvided', 'Food'],
+                  ['commercial.transportProvided', 'Transport'],
+                  ['commercial.safetyEquipmentProvided', 'Safety equipment'],
+                ] as const
+              ).map(([name, label]) => (
+                <label key={name} className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={!!form.watch(name)}
+                    onChange={(e) => form.setValue(name, e.target.checked)}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+            <FormField
+              control={form.control}
+              name="commercial.specialConditions"
+              label="Special conditions"
+              className="sm:col-span-2"
+              render={(f, a) => (
+                <Textarea
+                  {...a}
+                  rows={2}
+                  value={f.value ?? ''}
+                  onChange={(e) => f.onChange(e.target.value || undefined)}
+                />
+              )}
+            />
+          </fieldset>
+
+          {mode === 'company' && companyId && (
+            <fieldset className="flex flex-col gap-3 rounded-xl border p-4 sm:col-span-2">
+              <legend className="px-1 text-sm font-medium">Documents</legend>
+              <p className="text-sm text-muted-foreground">
+                Requirement document, BOQ, site details or other attachments (up to 10).
+              </p>
+              {attachments.length > 0 && (
+                <ul className="flex flex-col gap-1 text-sm">
+                  {attachments.map((d) => (
+                    <li key={d.id} className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2">
+                        <FileText className="size-4" aria-hidden /> {d.name}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Remove ${d.name}`}
+                        onClick={() => {
+                          const next = attachments.filter((x) => x.id !== d.id);
+                          setAttachments(next);
+                          form.setValue(
+                            'attachmentDocIds',
+                            next.map((x) => x.id),
+                          );
+                        }}
+                      >
+                        <Trash2 aria-hidden />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {attachments.length < 10 && (
+                <FileUpload
+                  accept={['application/pdf', 'image/jpeg', 'image/png']}
+                  maxSizeBytes={10 * 1024 * 1024}
+                  label="Attach a document"
+                  api={documentUploadApi({
+                    typeCode: 'REQUIREMENT_DOC',
+                    owner: { type: 'COMPANY', id: companyId },
+                  })}
+                  onUploaded={(id, file) => {
+                    const next = [...attachments, { id, name: file.name }];
+                    setAttachments(next);
+                    form.setValue(
+                      'attachmentDocIds',
+                      next.map((x) => x.id),
+                    );
+                  }}
+                />
+              )}
+            </fieldset>
+          )}
+        </>
+      )}
       {apiError && !(apiError.status === 400 && apiError.details.length > 0) && (
         <Alert className="sm:col-span-2">{apiError.message}</Alert>
       )}

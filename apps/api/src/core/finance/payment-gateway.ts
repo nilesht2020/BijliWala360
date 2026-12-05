@@ -3,12 +3,22 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { AppConfig } from '../config/app-config';
 import { DomainError } from '../errors/domain-error';
 
-export type PaymentDomain = 'REGISTRATION' | 'BUSINESS';
+export type PaymentDomain = 'REGISTRATION' | 'BUSINESS' | 'ADVERTISING';
 
 export interface CreateOrderInput {
   amountPaise: number;
   receipt: string;
   notes: { domain: PaymentDomain; paymentId: string; [key: string]: string };
+}
+
+/** A payment as the gateway reports it (gateway reconciliation, FR-REC-01). */
+export interface GatewayPayment {
+  id: string;
+  orderId: string;
+  amountPaise: number;
+  status: string;
+  createdAt: Date;
+  notes?: Record<string, string>;
 }
 
 export interface RefundResult {
@@ -30,6 +40,8 @@ export abstract class PaymentGateway {
     amountPaise: number,
     notes: Record<string, string>,
   ): Promise<RefundResult>;
+  /** Payments created in [from, to) (paginated by the implementation). */
+  abstract listPayments(from: Date, to: Date): Promise<GatewayPayment[]>;
   protected abstract readonly keySecret: string;
   protected abstract readonly webhookSecret: string;
 
@@ -109,6 +121,35 @@ export class RazorpayGateway extends PaymentGateway {
     );
     return { refundId: refund.id, status: refund.status === 'processed' ? 'processed' : 'pending' };
   }
+
+  async listPayments(from: Date, to: Date): Promise<GatewayPayment[]> {
+    const out: GatewayPayment[] = [];
+    const fromSec = Math.floor(from.getTime() / 1000);
+    const toSec = Math.floor(to.getTime() / 1000);
+    for (let skip = 0; skip < 10_000; skip += 100) {
+      const page = await this.request<{
+        items: Array<{
+          id: string;
+          order_id: string;
+          amount: number;
+          status: string;
+          created_at: number;
+          notes?: Record<string, string>;
+        }>;
+      }>('GET', `/payments?from=${fromSec}&to=${toSec}&count=100&skip=${skip}`);
+      for (const p of page.items)
+        out.push({
+          id: p.id,
+          orderId: p.order_id,
+          amountPaise: p.amount,
+          status: p.status,
+          createdAt: new Date(p.created_at * 1000),
+          ...(p.notes ? { notes: p.notes } : {}),
+        });
+      if (page.items.length < 100) break;
+    }
+    return out;
+  }
 }
 
 export interface FakeOrder {
@@ -124,6 +165,12 @@ export class FakePaymentGateway extends PaymentGateway {
   protected readonly keySecret = 'fake-key-secret';
   protected readonly webhookSecret = 'fake-webhook-secret';
   readonly orders = new Map<string, FakeOrder>();
+  /** Payments the fake gateway has reported (for reconciliation). Tests may add or alter entries. */
+  readonly payments = new Map<string, GatewayPayment>();
+
+  async listPayments(from: Date, to: Date): Promise<GatewayPayment[]> {
+    return [...this.payments.values()].filter((p) => p.createdAt >= from && p.createdAt < to);
+  }
 
   async createOrder(input: CreateOrderInput): Promise<{ orderId: string }> {
     const orderId = `order_fake_${randomBytes(7).toString('hex')}`;
@@ -176,6 +223,14 @@ export class FakePaymentGateway extends PaymentGateway {
         },
       }),
     );
+    this.payments.set(paymentId, {
+      id: paymentId,
+      orderId: order.orderId,
+      amountPaise: order.amountPaise,
+      status: event === 'payment.captured' ? 'captured' : 'failed',
+      createdAt: new Date(),
+      notes: order.notes,
+    });
     return {
       body,
       signature: hmacHex(this.webhookSecret, body),

@@ -25,6 +25,9 @@ import {
   adCampaignInputSchema,
   adCampaignListQuerySchema,
   adCampaignStatusSchema,
+  adPackageInputSchema,
+  adPackageListQuerySchema,
+  adPackageStatusSchema,
   adPlacementStatusSchema,
   adPlacementUpdateSchema,
   adServeQuerySchema,
@@ -38,6 +41,7 @@ import {
   type AdAssetView,
   type AdBulkStatusResult,
   type AdCampaignView,
+  type AdPackageView,
   type AdPlacementId,
   type AdPerformanceRow,
   type AdPlacementView,
@@ -65,6 +69,7 @@ import { AdAnalyticsService } from './analytics.service';
 import { AdsService } from './ads.service';
 import { AdAssetsService } from './assets.service';
 import { AdCampaignsService } from './campaigns.service';
+import { AdPackagesService } from './packages.service';
 import { AdServingService, CLICK_FALLBACK_URL } from './serving.service';
 import { AdPlacementsService } from './placements.service';
 
@@ -80,6 +85,9 @@ class CampaignInputDto extends createZodDto(adCampaignInputSchema) {}
 class CampaignListQueryDto extends createZodDto(adCampaignListQuerySchema) {}
 class CampaignStatusDto extends createZodDto(adCampaignStatusSchema) {}
 class CampaignAdsDto extends createZodDto(adCampaignAdsSchema) {}
+class PackageInputDto extends createZodDto(adPackageInputSchema) {}
+class PackageListQueryDto extends createZodDto(adPackageListQuerySchema) {}
+class PackageStatusDto extends createZodDto(adPackageStatusSchema) {}
 class ServeQueryDto extends createZodDto(adServeQuerySchema) {}
 class AnalyticsQueryDto extends createZodDto(adAnalyticsQuerySchema) {}
 class AnalyticsExportDto extends createZodDto(adAnalyticsExportQuerySchema) {}
@@ -236,6 +244,69 @@ export class AdCampaignsAdminController {
     @ReqContext() ctx: AuditContext,
   ): Promise<AdCampaignView> {
     return this.campaigns.unassignAds(id, dto.adIds, user, ctx);
+  }
+}
+
+/**
+ * Ad packages (subscription plans): the advertising price list. Anyone with `ad.read` can see it
+ * (campaign forms pick from it); only `ad.package.manage` (Super Admin by default) sets prices.
+ */
+@ApiTags('Advertisements (admin)')
+@ApiBearerAuth()
+@PlatformOnly()
+@Controller('admin/ad-packages')
+export class AdPackagesAdminController {
+  constructor(private readonly packages: AdPackagesService) {}
+
+  @Get()
+  @RequirePermissions('ad.read')
+  @ApiZodQuery(PackageListQueryDto)
+  async list(@Query() q: PackageListQueryDto): Promise<PagedResult<AdPackageView>> {
+    const { items, meta } = await this.packages.list(q);
+    return new PagedResult(items, meta);
+  }
+
+  @Post()
+  @RequirePermissions('ad.package.manage')
+  @ApiZodBody(PackageInputDto)
+  create(
+    @Body() dto: PackageInputDto,
+    @CurrentUser() user: AuthUser,
+    @ReqContext() ctx: AuditContext,
+  ): Promise<AdPackageView> {
+    return this.packages.create(dto, user, ctx);
+  }
+
+  @Get(':id')
+  @RequirePermissions('ad.read')
+  get(@Param('id') id: string): Promise<AdPackageView> {
+    return this.packages.get(id);
+  }
+
+  @Put(':id')
+  @RequirePermissions('ad.package.manage')
+  @ApiZodBody(PackageInputDto)
+  update(
+    @Param('id') id: string,
+    @Body() dto: PackageInputDto,
+    @Headers('if-match') ifMatch: string | undefined,
+    @CurrentUser() user: AuthUser,
+    @ReqContext() ctx: AuditContext,
+  ): Promise<AdPackageView> {
+    return this.packages.update(id, dto, parseIfMatch(ifMatch), user, ctx);
+  }
+
+  @Patch(':id/status')
+  @RequirePermissions('ad.package.manage')
+  @ApiZodBody(PackageStatusDto)
+  setStatus(
+    @Param('id') id: string,
+    @Body() dto: PackageStatusDto,
+    @Headers('if-match') ifMatch: string | undefined,
+    @CurrentUser() user: AuthUser,
+    @ReqContext() ctx: AuditContext,
+  ): Promise<AdPackageView> {
+    return this.packages.setStatus(id, dto.status, parseIfMatch(ifMatch), user, ctx);
   }
 }
 
@@ -517,6 +588,7 @@ export const AD_ADMIN_CONTROLLERS = [
   AdAssetsAdminController,
   AdPlacementsAdminController,
   AdCampaignsAdminController,
+  AdPackagesAdminController,
   AdAnalyticsAdminController,
   AdSettingsController,
 ];

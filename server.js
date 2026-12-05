@@ -64,9 +64,16 @@ async function start() {
     console.warn('Web build not found in apps/web/dist; serving the API only.');
   }
 
-  const port = app.get(AppConfig).env.PORT;
+  const config = app.get(AppConfig);
+  const port = config.env.PORT;
   await app.listen(port);
   console.log(`Bijli Wala running on http://localhost:${port}`);
+  const devAuth = ['DEV_FIXED_OTP', 'DEV_FIXED_TOTP', 'DEV_SKIP_ADMIN_MFA'].filter((k) => config.env[k]);
+  if (config.devAuthAllowed && devAuth.length) {
+    console.warn(
+      `WARNING: test sign-in shortcuts are ON (${devAuth.join(', ')}). Anyone can sign in with the fixed codes. Remove them before real users arrive.`,
+    );
+  }
 }
 
 start().catch((err) => {

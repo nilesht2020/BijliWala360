@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import {
   emailSchema,
@@ -47,6 +47,7 @@ const USER_TYPE_OPTIONS: Record<SelfSignupUserType, { title: string; text: strin
   COMPANY: { title: 'A business', text: 'I want to hire skilled people for my company or sites.' },
   PROFESSIONAL: { title: 'A professional', text: 'I work in my own name and want job invitations.' },
   VENDOR: { title: 'A vendor or contractor', text: 'I manage a team of workers.' },
+  ADVERTISER: { title: 'An advertiser', text: 'I want to advertise my products or services.' },
 };
 
 type Step =
@@ -61,6 +62,10 @@ export default function LoginPage() {
   const { signIn } = useAuth();
   const [step, setStep] = useState<Step>({ kind: 'mobile' });
   const [code, setCode] = useState('');
+  // `/login?as=ADVERTISER` (from "Advertise with us") preselects the account type for new users.
+  const [search] = useSearchParams();
+  const asParam = search.get('as')?.toUpperCase();
+  const presetType: SelfSignupUserType = SELF_SIGNUP_USER_TYPES.find((t) => t === asParam) ?? 'COMPANY';
 
   const finish = async (accessToken: string, user: SessionUser) => {
     await signIn(accessToken, user);
@@ -96,7 +101,7 @@ export default function LoginPage() {
 
   const signupForm = useForm<SignupForm>({
     resolver: zodResolver(signupFormSchema),
-    defaultValues: { name: '', userType: 'COMPANY', email: '', acceptTerms: false },
+    defaultValues: { name: '', userType: presetType, email: '', acceptTerms: false },
   });
   const signup = useMutation({
     mutationFn: (values: SignupForm) =>

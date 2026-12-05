@@ -4,12 +4,23 @@ import { useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { type z } from 'zod';
 import {
+  addressSchema,
+  EMPLOYMENT_STATUSES,
+  EMPLOYMENT_TYPES,
+  emergencyContactSchema,
   ENTITY_TYPES,
   ID_TYPES,
+  missingDeclarations,
   OFFLINE_METHODS,
   PROFICIENCIES,
   professionalProfileSchema,
+  QUALIFICATION_LEVELS,
+  qualificationSchema,
+  SHIFT_PREFERENCES,
   vendorCreateSchema,
+  workExperienceSchema,
+  workPreferencesSchema,
+  type PolicyCode,
   type DocumentTypeView,
   type ProfessionalUpdateInput,
   type ProfessionalView,
@@ -34,8 +45,10 @@ import {
   CardTitle,
   Input,
   Label,
+  Checkbox,
   Select,
   Skeleton,
+  Textarea,
 } from '@/components/ui/primitives';
 import {
   documentUploadApi,
@@ -49,6 +62,7 @@ import {
   useMyProfessional,
   useMyVendor,
   usePlans,
+  usePolicies,
   useProfessionalMutations,
   useReadiness,
   useRegistration,
@@ -148,6 +162,15 @@ function StatusBanner({
 }
 
 const EDITABLE: ProviderStatus[] = ['DRAFT', 'PENDING_PAYMENT', 'CHANGES_REQUESTED'];
+
+/** Completion gaps that belong to wizard step 1 (see `professionalGaps` in the API). */
+const BASIC_GAPS = [
+  'Date of birth',
+  'Address',
+  'Work location and travel radius',
+  'Government ID',
+  'Languages',
+];
 
 /* =============================================================== profile photo (after approval) */
 
@@ -400,7 +423,8 @@ function PlanAndPayment({
   const [bank, setBank] = useState('');
   const [paidOn, setPaidOn] = useState('');
   const [proofId, setProofId] = useState<string | null>(null);
-  const paid = registration?.payment.status === 'PAID' || registration?.payment.status === 'WAIVED';
+  const free = registration?.plan?.totalPaise === 0;
+  const paid = free || registration?.payment.status === 'PAID' || registration?.payment.status === 'WAIVED';
   const pendingOffline = payments.data?.find((p) => p.status === 'PENDING_VERIFICATION');
   const error = (m.selectPlan.error ?? m.payOnline.error ?? m.offline.error) as ApiError | null;
 
@@ -532,7 +556,8 @@ function PlanAndPayment({
           )}
         </div>
       )}
-      {paid && (
+      {paid && free && <Alert tone="success">This plan has no registration fee. No payment is needed.</Alert>}
+      {paid && !free && (
         <Alert tone="success">
           Registration fee{' '}
           {registration?.payment.status === 'WAIVED'
@@ -546,10 +571,30 @@ function PlanAndPayment({
   );
 }
 
-function SubmitPanel({ readiness, status }: { readiness?: ReadinessView | null; status: ProviderStatus }) {
+function SubmitPanel({
+  readiness,
+  status,
+  employeeNo,
+}: {
+  readiness?: ReadinessView | null;
+  status: ProviderStatus;
+  employeeNo?: string;
+}) {
   const m = useRegistrationMutations();
   const err = m.submit.error as ApiError | null;
-  if (!['DRAFT', 'CHANGES_REQUESTED'].includes(status)) return <Alert tone="success">Submitted.</Alert>;
+  if (!['DRAFT', 'CHANGES_REQUESTED'].includes(status))
+    return (
+      <Alert tone="success">
+        Submitted.
+        {employeeNo && (
+          <>
+            {' '}
+            Your Employee ID is <strong className="tabular">{employeeNo}</strong>. Quote it when you contact
+            us.
+          </>
+        )}
+      </Alert>
+    );
   return (
     <div className="flex flex-col gap-3">
       {readiness && !readiness.canSubmit && (
@@ -591,7 +636,21 @@ function SubmitPanel({ readiness, status }: { readiness?: ReadinessView | null; 
 
 /* =============================================================== professional */
 
-const proFormSchema = professionalProfileSchema;
+/** Step 1 (basic information) fields only; later steps save their own sections. */
+const proFormSchema = professionalProfileSchema
+  .pick({
+    fullName: true,
+    dob: true,
+    gender: true,
+    address: true,
+    serviceLocation: true,
+    radiusKm: true,
+    languages: true,
+    experienceYears: true,
+    categoryIds: true,
+    identity: true,
+  })
+  .extend({ currentAddress: addressSchema.optional() });
 type ProForm = z.input<typeof proFormSchema>;
 
 function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; disabled: boolean }) {
@@ -610,16 +669,24 @@ function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; dis
       experienceYears: pro.experienceYears ?? 0,
       categoryIds: pro.categoryIds,
       identity: { idType: pro.identity?.idType ?? 'PAN', idNumber: '' },
+      ...(pro.currentAddress ? { currentAddress: pro.currentAddress } : {}),
     },
   });
   const [langText, setLangText] = useState(pro.languages.join(', ') || 'Hindi');
+  const [sameAddress, setSameAddress] = useState(!pro.currentAddress);
   const locked = !!pro.identity && pro.status !== 'DRAFT';
 
-  const submit = form.handleSubmit((values) =>
-    update.mutate((locked ? { ...values, identity: undefined } : values) as ProfessionalUpdateInput, {
+  const submit = form.handleSubmit((values) => {
+    const { currentAddress, ...rest } = values;
+    const body = {
+      ...rest,
+      ...(locked ? { identity: undefined } : {}),
+      ...(!sameAddress && currentAddress ? { currentAddress } : {}),
+    };
+    update.mutate(body as ProfessionalUpdateInput, {
       onError: (e) => applyServerErrors(e, form.setError),
-    }),
-  );
+    });
+  });
 
   const locate = () =>
     navigator.geolocation?.getCurrentPosition((pos) => {
@@ -674,10 +741,57 @@ function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; dis
         required
         render={(f, a) => <Input {...a} {...f} inputMode="numeric" disabled={disabled} />}
       />
+      <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <Checkbox
+          checked={sameAddress}
+          disabled={disabled}
+          onChange={(e) => {
+            setSameAddress(e.target.checked);
+            if (!e.target.checked && !form.getValues('currentAddress'))
+              form.setValue('currentAddress', { line1: '', city: '', state: '', pincode: '', country: 'IN' });
+          }}
+        />
+        My current address is the same as my permanent address
+      </label>
+      {!sameAddress && (
+        <>
+          <FormField
+            control={form.control}
+            name="currentAddress.line1"
+            label="Current address"
+            required
+            className="sm:col-span-2"
+            render={(f, a) => <Input {...a} {...f} value={f.value ?? ''} disabled={disabled} />}
+          />
+          <FormField
+            control={form.control}
+            name="currentAddress.city"
+            label="Current city"
+            required
+            render={(f, a) => <Input {...a} {...f} value={f.value ?? ''} disabled={disabled} />}
+          />
+          <FormField
+            control={form.control}
+            name="currentAddress.state"
+            label="Current state"
+            required
+            render={(f, a) => <Input {...a} {...f} value={f.value ?? ''} disabled={disabled} />}
+          />
+          <FormField
+            control={form.control}
+            name="currentAddress.pincode"
+            label="Current pincode"
+            required
+            render={(f, a) => (
+              <Input {...a} {...f} value={f.value ?? ''} inputMode="numeric" disabled={disabled} />
+            )}
+          />
+        </>
+      )}
       <FormField
         control={form.control}
         name="experienceYears"
-        label="Years of experience"
+        label="Total years of experience"
         required
         render={(f, a) => (
           <Input
@@ -921,6 +1035,419 @@ function SkillsEditor({ pro, disabled }: { pro: ProfessionalView; disabled: bool
   );
 }
 
+/* ---------------------------------------------------------------- wizard steps 2, 3 and 5 */
+
+const splitList = (text: string) =>
+  text
+    .split(',')
+    .map((x) => x.trim())
+    .filter((x) => x.length >= 2);
+
+/** Indian 10-digit numbers are accepted and stored in E.164. */
+const toE164 = (mobile: string) => {
+  const digits = mobile.replace(/\D/g, '');
+  if (/^\d{10}$/.test(digits)) return `+91${digits}`;
+  if (/^91\d{10}$/.test(digits)) return `+${digits}`;
+  return mobile.trim();
+};
+
+const rupeesToPaise = (v: string) => (v.trim() === '' ? undefined : Math.round(Number(v) * 100));
+const paiseToRupees = (v?: number) => (v === undefined ? '' : String(v / 100));
+
+function IssueList({ issues }: { issues: string[] }) {
+  if (issues.length === 0) return null;
+  return (
+    <Alert>
+      <ul className="list-disc pl-4">
+        {issues.map((i) => (
+          <li key={i}>{i}</li>
+        ))}
+      </ul>
+    </Alert>
+  );
+}
+
+function zodIssues(error: z.ZodError, labels: Record<string, string> = {}): string[] {
+  return error.issues.map((i) => {
+    const path = i.path.join('.');
+    const label = labels[path] ?? labels[String(i.path[0])] ?? humanize(String(i.path.at(-1) ?? 'value'));
+    return `${label}: ${i.message}`;
+  });
+}
+
+/** Step 2 (FR-TEC-02): qualifications and previous experience. Skills are edited alongside. */
+function ProfessionalInfoForm({ pro, disabled }: { pro: ProfessionalView; disabled: boolean }) {
+  const { update } = useProfessionalMutations();
+  const [rows, setRows] = useState(
+    pro.qualifications.length
+      ? pro.qualifications.map((q) => ({
+          level: q.level as string,
+          field: q.field ?? '',
+          institute: q.institute ?? '',
+          passingYear: q.passingYear ? String(q.passingYear) : '',
+        }))
+      : [{ level: 'ITI', field: '', institute: '', passingYear: '' }],
+  );
+  const [exp, setExp] = useState({
+    specialisation: pro.experience?.specialisation ?? '',
+    previousCompany: pro.experience?.previousCompany ?? '',
+    previousProjects: pro.experience?.previousProjects ?? '',
+    certifications: (pro.experience?.certifications ?? []).join(', '),
+    portfolioUrl: pro.experience?.portfolioUrl ?? '',
+  });
+  const [issues, setIssues] = useState<string[]>([]);
+
+  const save = () => {
+    const qualifications = rows.map((r) => ({
+      level: r.level,
+      ...(r.field.trim() ? { field: r.field.trim() } : {}),
+      ...(r.institute.trim() ? { institute: r.institute.trim() } : {}),
+      ...(r.passingYear ? { passingYear: Number(r.passingYear) } : {}),
+    }));
+    const experience = {
+      ...(exp.specialisation.trim() ? { specialisation: exp.specialisation.trim() } : {}),
+      ...(exp.previousCompany.trim() ? { previousCompany: exp.previousCompany.trim() } : {}),
+      ...(exp.previousProjects.trim() ? { previousProjects: exp.previousProjects.trim() } : {}),
+      certifications: splitList(exp.certifications),
+      ...(exp.portfolioUrl.trim() ? { portfolioUrl: exp.portfolioUrl.trim() } : {}),
+    };
+    const q = qualificationSchema.array().min(1).safeParse(qualifications);
+    const e = workExperienceSchema.safeParse(experience);
+    const found = [
+      ...(q.success ? [] : zodIssues(q.error, { passingYear: 'Passing year' })),
+      ...(e.success ? [] : zodIssues(e.error, { portfolioUrl: 'Portfolio link' })),
+    ];
+    setIssues(found);
+    if (q.success && e.success) update.mutate({ qualifications: q.data, experience: e.data });
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
+        <Label>Qualifications</Label>
+        {rows.map((r, i) => (
+          <div key={i} className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[10rem_1fr_1fr_6rem_auto]">
+            <Select
+              aria-label="Qualification"
+              value={r.level}
+              disabled={disabled}
+              onChange={(ev) => setRows(rows.map((x, j) => (j === i ? { ...x, level: ev.target.value } : x)))}
+            >
+              {QUALIFICATION_LEVELS.map((l) => (
+                <option key={l} value={l}>
+                  {l === 'ITI' ? 'ITI' : humanize(l)}
+                </option>
+              ))}
+            </Select>
+            <Input
+              aria-label="Trade or stream"
+              placeholder="Trade or stream, e.g. Electrician"
+              value={r.field}
+              disabled={disabled}
+              onChange={(ev) => setRows(rows.map((x, j) => (j === i ? { ...x, field: ev.target.value } : x)))}
+            />
+            <Input
+              aria-label="Institute"
+              placeholder="Institute"
+              value={r.institute}
+              disabled={disabled}
+              onChange={(ev) =>
+                setRows(rows.map((x, j) => (j === i ? { ...x, institute: ev.target.value } : x)))
+              }
+            />
+            <Input
+              aria-label="Passing year"
+              placeholder="Year"
+              inputMode="numeric"
+              value={r.passingYear}
+              disabled={disabled}
+              onChange={(ev) =>
+                setRows(rows.map((x, j) => (j === i ? { ...x, passingYear: ev.target.value } : x)))
+              }
+            />
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Remove qualification"
+              disabled={disabled || rows.length === 1}
+              onClick={() => setRows(rows.filter((_, j) => j !== i))}
+            >
+              <Trash2 />
+            </Button>
+          </div>
+        ))}
+        {!disabled && rows.length < 10 && (
+          <Button
+            variant="outline"
+            className="self-start"
+            onClick={() =>
+              setRows([...rows, { level: 'DIPLOMA', field: '', institute: '', passingYear: '' }])
+            }
+          >
+            <Plus /> Add qualification
+          </Button>
+        )}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="exp-spec">Specialisation</Label>
+          <Input
+            id="exp-spec"
+            value={exp.specialisation}
+            disabled={disabled}
+            onChange={(e) => setExp({ ...exp, specialisation: e.target.value })}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="exp-company">Previous company</Label>
+          <Input
+            id="exp-company"
+            value={exp.previousCompany}
+            disabled={disabled}
+            onChange={(e) => setExp({ ...exp, previousCompany: e.target.value })}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <Label htmlFor="exp-projects">Previous project experience</Label>
+          <Textarea
+            id="exp-projects"
+            rows={3}
+            value={exp.previousProjects}
+            disabled={disabled}
+            onChange={(e) => setExp({ ...exp, previousProjects: e.target.value })}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="exp-certs">Technical certificates (comma separated)</Label>
+          <Input
+            id="exp-certs"
+            value={exp.certifications}
+            disabled={disabled}
+            onChange={(e) => setExp({ ...exp, certifications: e.target.value })}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="exp-portfolio">Work portfolio link</Label>
+          <Input
+            id="exp-portfolio"
+            type="url"
+            value={exp.portfolioUrl}
+            disabled={disabled}
+            onChange={(e) => setExp({ ...exp, portfolioUrl: e.target.value })}
+          />
+        </div>
+      </div>
+      <IssueList issues={issues} />
+      {update.error && <Alert>{(update.error as ApiError).message}</Alert>}
+      {!disabled && (
+        <Button className="self-start" loading={update.isPending} onClick={save}>
+          Save professional information
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Step 3 (FR-TEC-03): availability, preferences, expected pay and an emergency contact. */
+function WorkAvailabilityForm({ pro, disabled }: { pro: ProfessionalView; disabled: boolean }) {
+  const { update } = useProfessionalMutations();
+  const w = pro.workPreferences;
+  const [v, setV] = useState({
+    employmentStatus: (w?.employmentStatus ?? 'UNEMPLOYED') as string,
+    availableForWork: w?.availableForWork ?? true,
+    availableFrom: w?.availableFrom ?? '',
+    preferredStates: (w?.preferredStates ?? []).join(', '),
+    preferredCities: (w?.preferredCities ?? []).join(', '),
+    willingToRelocate: w?.willingToRelocate ?? false,
+    willingToTravel: w?.willingToTravel ?? true,
+    employmentType: (w?.employmentType ?? 'ANY') as string,
+    dailyWage: paiseToRupees(w?.expectedDailyWagePaise),
+    monthlySalary: paiseToRupees(w?.expectedMonthlySalaryPaise),
+    shiftPreference: (w?.shiftPreference ?? 'ANY') as string,
+    ecName: pro.emergencyContact?.name ?? '',
+    ecRelation: pro.emergencyContact?.relation ?? '',
+    ecMobile: pro.emergencyContact?.mobile ?? '',
+  });
+  const [issues, setIssues] = useState<string[]>([]);
+  const set = <K extends keyof typeof v>(k: K, value: (typeof v)[K]) => setV({ ...v, [k]: value });
+
+  const save = () => {
+    const daily = rupeesToPaise(v.dailyWage);
+    const monthly = rupeesToPaise(v.monthlySalary);
+    const prefs = workPreferencesSchema.safeParse({
+      employmentStatus: v.employmentStatus,
+      availableForWork: v.availableForWork,
+      ...(v.availableFrom ? { availableFrom: v.availableFrom } : {}),
+      preferredStates: splitList(v.preferredStates),
+      preferredCities: splitList(v.preferredCities),
+      willingToRelocate: v.willingToRelocate,
+      willingToTravel: v.willingToTravel,
+      employmentType: v.employmentType,
+      ...(daily !== undefined ? { expectedDailyWagePaise: daily } : {}),
+      ...(monthly !== undefined ? { expectedMonthlySalaryPaise: monthly } : {}),
+      shiftPreference: v.shiftPreference,
+    });
+    const contact = emergencyContactSchema.safeParse({
+      name: v.ecName,
+      relation: v.ecRelation,
+      mobile: toE164(v.ecMobile),
+    });
+    setIssues([
+      ...(prefs.success
+        ? []
+        : zodIssues(prefs.error, {
+            expectedDailyWagePaise: 'Expected daily wage',
+            expectedMonthlySalaryPaise: 'Expected monthly salary',
+          })),
+      ...(contact.success
+        ? []
+        : zodIssues(contact.error, {
+            name: 'Emergency contact name',
+            relation: 'Relation',
+            mobile: 'Emergency contact mobile',
+          })),
+    ]);
+    if (prefs.success && contact.success)
+      update.mutate({ workPreferences: prefs.data, emergencyContact: contact.data });
+  };
+
+  const select = (
+    id: string,
+    label: string,
+    key: 'employmentStatus' | 'employmentType' | 'shiftPreference',
+    options: readonly string[],
+  ) => (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Select id={id} value={v[key]} disabled={disabled} onChange={(e) => set(key, e.target.value)}>
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {humanize(o)}
+          </option>
+        ))}
+      </Select>
+    </div>
+  );
+  const text = (id: string, label: string, key: keyof typeof v, props: Record<string, unknown> = {}) => (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        value={String(v[key])}
+        disabled={disabled}
+        onChange={(e) => set(key, e.target.value as never)}
+        {...props}
+      />
+    </div>
+  );
+  const check = (key: 'availableForWork' | 'willingToRelocate' | 'willingToTravel', label: string) => (
+    <label className="flex items-center gap-2 text-sm">
+      <Checkbox checked={v[key]} disabled={disabled} onChange={(e) => set(key, e.target.checked)} />
+      {label}
+    </label>
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-3 sm:grid-cols-2">
+        {select('wp-status', 'Current employment status', 'employmentStatus', EMPLOYMENT_STATUSES)}
+        {select('wp-type', 'Preferred employment type', 'employmentType', EMPLOYMENT_TYPES)}
+        <div className="flex flex-col gap-2 sm:col-span-2">
+          {check('availableForWork', 'I am available for work')}
+          {check('willingToRelocate', 'I am willing to relocate')}
+          {check('willingToTravel', 'I am willing to travel for work')}
+        </div>
+        {text('wp-from', 'Available from', 'availableFrom', { type: 'date' })}
+        {select('wp-shift', 'Shift preference', 'shiftPreference', SHIFT_PREFERENCES)}
+        {text('wp-states', 'Preferred states (comma separated)', 'preferredStates')}
+        {text('wp-cities', 'Preferred cities (comma separated)', 'preferredCities')}
+        {text('wp-daily', 'Expected daily wage (₹)', 'dailyWage', { inputMode: 'decimal' })}
+        {text('wp-monthly', 'Expected monthly salary (₹)', 'monthlySalary', { inputMode: 'decimal' })}
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label>Emergency contact</Label>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {text('ec-name', 'Name', 'ecName')}
+          {text('ec-relation', 'Relation', 'ecRelation')}
+          {text('ec-mobile', 'Mobile number', 'ecMobile', { inputMode: 'tel' })}
+        </div>
+      </div>
+      <IssueList issues={issues} />
+      {update.error && <Alert>{(update.error as ApiError).message}</Alert>}
+      {!disabled && (
+        <Button className="self-start" loading={update.isPending} onClick={save}>
+          Save work availability
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Step 5 (FR-TEC-05): each acceptance is recorded with the policy version, time, IP and browser. */
+function DeclarationPanel({ pro, disabled }: { pro: ProfessionalView; disabled: boolean }) {
+  const policies = usePolicies();
+  const { declaration } = useProfessionalMutations();
+  const current = Object.fromEntries((policies.data ?? []).map((p) => [p.code, p.version])) as Record<
+    PolicyCode,
+    string
+  >;
+  const missing = policies.data ? missingDeclarations(pro.declarations, current) : [];
+  const [ticked, setTicked] = useState<Set<PolicyCode>>(new Set());
+  if (policies.isLoading) return <Skeleton className="h-32" />;
+  if (!policies.data) return <Alert>Could not load the policies. Reload the page.</Alert>;
+  if (missing.length === 0)
+    return (
+      <Alert tone="success">
+        You accepted all policies on{' '}
+        {new Date(pro.declarations.at(-1)?.acceptedAt ?? Date.now()).toLocaleDateString('en-IN')}.
+      </Alert>
+    );
+  const pending = policies.data.filter((p) => missing.includes(p.code));
+  return (
+    <div className="flex flex-col gap-3">
+      {pending.map((p) => (
+        <label key={p.code} className="flex items-start gap-2 text-sm">
+          <Checkbox
+            className="mt-0.5"
+            checked={ticked.has(p.code)}
+            disabled={disabled}
+            onChange={(e) => {
+              const next = new Set(ticked);
+              if (e.target.checked) next.add(p.code);
+              else next.delete(p.code);
+              setTicked(next);
+            }}
+          />
+          <span>
+            {p.title}
+            {p.url && (
+              <>
+                {' '}
+                (
+                <a className="text-primary underline" href={p.url} target="_blank" rel="noreferrer">
+                  read, version {p.version}
+                </a>
+                )
+              </>
+            )}
+          </span>
+        </label>
+      ))}
+      {declaration.error && <Alert>{(declaration.error as ApiError).message}</Alert>}
+      {!disabled && (
+        <Button
+          className="self-start"
+          disabled={pending.some((p) => !ticked.has(p.code))}
+          loading={declaration.isPending}
+          onClick={() => declaration.mutate(pending.map((p) => ({ code: p.code, version: p.version })))}
+        >
+          I agree
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function ProfessionalOnboarding() {
   const pro = useMyProfessional();
   const registration = useRegistration(!!pro.data);
@@ -942,59 +1469,77 @@ function ProfessionalOnboarding() {
   }
   const p = pro.data;
   const editable = EDITABLE.includes(p.status);
+  const canEdit = editable || p.status === 'APPROVED';
   return (
     <div className="flex flex-col gap-6">
       {p.status === 'APPROVED' && <ProfilePhotoCard pro={p} />}
       <StatusBanner status={p.status} registration={registration.data} />
+      {p.employeeNo && (
+        <p className="text-sm text-muted-foreground">
+          Employee ID <strong className="tabular text-foreground">{p.employeeNo}</strong>
+        </p>
+      )}
       <Section
         step={1}
-        title="Your details"
-        done={p.completion.missing.filter((m) => m !== 'Skills').length === 0}
+        title="Basic information"
+        description="Saved separately for each step, so you can finish later."
+        done={!p.completion.missing.some((m) => BASIC_GAPS.includes(m))}
       >
-        <ProfessionalProfileForm
-          key={p.id + p.status}
-          pro={p}
-          disabled={!editable && p.status !== 'APPROVED'}
-        />
+        <ProfessionalProfileForm key={p.id + p.status} pro={p} disabled={!canEdit} />
       </Section>
       <Section
         step={2}
-        title="Skills"
-        description="Add each skill you want to be invited for."
-        done={p.skills.length > 0}
+        title="Professional information"
+        description="Qualifications, experience and the skills you want to be invited for."
+        done={p.qualifications.length > 0 && p.skills.length > 0}
       >
-        <SkillsEditor pro={p} disabled={!editable && p.status !== 'APPROVED'} />
+        <div className="flex flex-col gap-6">
+          <ProfessionalInfoForm key={`${p.id}-info-${p.status}`} pro={p} disabled={!canEdit} />
+          <div className="flex flex-col gap-2">
+            <Label>Skills</Label>
+            <SkillsEditor pro={p} disabled={!canEdit} />
+          </div>
+        </div>
       </Section>
-      <Section
-        step={3}
-        title="Plan and registration fee"
-        done={registration.data?.payment.status === 'PAID' || registration.data?.payment.status === 'WAIVED'}
-      >
-        <PlanAndPayment
-          providerType="PROFESSIONAL"
-          registration={registration.data}
-          ownerId={p.id}
-          editable={editable}
-        />
+      <Section step={3} title="Work availability" done={!!p.workPreferences && !!p.emergencyContact}>
+        <WorkAvailabilityForm key={`${p.id}-work-${p.status}`} pro={p} disabled={!canEdit} />
       </Section>
       <Section
         step={4}
-        title="Documents"
-        done={!!readiness.data?.planSelected && readiness.data.missingDocuments.length === 0}
+        title="Documents and verification"
+        description="Choose a plan first: it decides which documents are required."
+        done={
+          !!readiness.data?.planSelected &&
+          readiness.data.missingDocuments.length === 0 &&
+          (!readiness.data.paymentRequired ||
+            registration.data?.payment.status === 'PAID' ||
+            registration.data?.payment.status === 'WAIVED')
+        }
       >
-        <DocumentChecklist
-          ownerType="PROFESSIONAL"
-          ownerId={p.id}
-          readiness={readiness.data}
-          disabled={!editable && p.status !== 'APPROVED'}
-        />
+        <div className="flex flex-col gap-6">
+          <PlanAndPayment
+            providerType="PROFESSIONAL"
+            registration={registration.data}
+            ownerId={p.id}
+            editable={editable}
+          />
+          <DocumentChecklist
+            ownerType="PROFESSIONAL"
+            ownerId={p.id}
+            readiness={readiness.data}
+            disabled={!canEdit}
+          />
+        </div>
+      </Section>
+      <Section step={5} title="Declaration" done={!readiness.data?.missingProfile.includes('Declaration')}>
+        <DeclarationPanel pro={p} disabled={!editable} />
       </Section>
       <Section
-        step={5}
+        step={6}
         title="Submit for verification"
         done={!EDITABLE.includes(p.status) || p.status === 'PENDING_PAYMENT'}
       >
-        <SubmitPanel readiness={readiness.data} status={p.status} />
+        <SubmitPanel readiness={readiness.data} status={p.status} employeeNo={p.employeeNo} />
       </Section>
     </div>
   );

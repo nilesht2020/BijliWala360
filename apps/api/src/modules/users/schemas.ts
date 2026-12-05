@@ -101,6 +101,8 @@ export interface RoleDoc {
   scopeType: ScopeType;
   permissions: string[];
   isSystem: boolean;
+  /** System roles: the code-defined permissions already applied, so new ones are added exactly once. */
+  seededPermissions?: string[];
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -114,6 +116,7 @@ export const roleSchema = new Schema<RoleDoc>(
     scopeType: { type: String, enum: SCOPE_TYPES, required: true },
     permissions: { type: [String], default: [] },
     isSystem: { type: Boolean, required: true, default: false },
+    seededPermissions: { type: [String], default: undefined },
     version: { type: Number, required: true, default: 0 },
   },
   { collection: 'roles', timestamps: true, versionKey: false },
@@ -133,9 +136,10 @@ export interface RoleAssignmentDoc {
     type: ScopeType;
     companyId?: Types.ObjectId;
     vendorId?: Types.ObjectId;
+    advertiserId?: Types.ObjectId;
     siteIds?: Types.ObjectId[];
   };
-  /** Normalised scope key used for uniqueness: "PLATFORM" | "COMPANY:<id>" | "VENDOR:<id>". */
+  /** Normalised scope key: "PLATFORM" | "COMPANY:<id>" | "VENDOR:<id>" | "ADVERTISER:<id>". */
   scopeKey: string;
   grantedBy: string;
   /** true until revoked; partial indexes cannot filter on `$exists: false`, so this flag is explicit. */
@@ -156,6 +160,7 @@ export const roleAssignmentSchema = new Schema<RoleAssignmentDoc>(
           type: { type: String, enum: SCOPE_TYPES, required: true },
           companyId: Schema.Types.ObjectId,
           vendorId: Schema.Types.ObjectId,
+          advertiserId: Schema.Types.ObjectId,
           siteIds: { type: [Schema.Types.ObjectId], default: undefined },
         },
         { _id: false },
@@ -175,6 +180,7 @@ roleAssignmentSchema.index({ roleId: 1, active: 1 });
 roleAssignmentSchema.index({ roleCode: 1, active: 1 });
 roleAssignmentSchema.index({ 'scope.companyId': 1 }, { sparse: true });
 roleAssignmentSchema.index({ 'scope.vendorId': 1 }, { sparse: true });
+roleAssignmentSchema.index({ 'scope.advertiserId': 1 }, { sparse: true });
 // One active grant of a role per user per scope.
 roleAssignmentSchema.index(
   { userId: 1, roleId: 1, scopeKey: 1 },

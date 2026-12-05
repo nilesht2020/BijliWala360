@@ -200,6 +200,8 @@ export interface ReadinessView {
   missingProfile: string[];
   missingDocuments: Array<{ code: string; name: string }>;
   requiredDocuments: Array<{ code: string; name: string }>;
+  /** False for a zero-fee plan: the payment step is skipped (FR-TEC-08). */
+  paymentRequired: boolean;
   canSubmit: boolean;
 }
 

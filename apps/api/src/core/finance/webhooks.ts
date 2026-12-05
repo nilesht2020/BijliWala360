@@ -60,7 +60,7 @@ export interface RazorpayWebhook {
 function domainOf(body: RazorpayWebhook): PaymentDomain | null {
   const notes = body.payload.payment?.entity.notes ?? body.payload.refund?.entity.notes;
   const domain = notes?.domain;
-  return domain === 'REGISTRATION' || domain === 'BUSINESS' ? domain : null;
+  return domain === 'REGISTRATION' || domain === 'BUSINESS' || domain === 'ADVERTISING' ? domain : null;
 }
 
 /**

@@ -76,6 +76,7 @@ export class AdServingService {
       now,
       ...(q.pageCategory ? { pageCategory: q.pageCategory } : {}),
       ...(q.lang ? { language: q.lang } : {}),
+      ...(q.state ? { state: q.state } : {}),
     };
     const excluded = new Set(q.exclude ? q.exclude.split(',') : []);
     const eligible = (snap.adsByPlacement.get(placementId) ?? []).filter((ad) => {

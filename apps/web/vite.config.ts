@@ -23,5 +23,12 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // The first test in each file cold-loads lazy route chunks; under a full parallel run that
+    // alone can exceed Vitest's 5 s default. Assertions keep their own explicit findBy timeouts.
+    testTimeout: 15_000,
+    // jsdom route tests are CPU-heavy (each file transforms the router graph). Capping the
+    // workers keeps cold loads within their waits instead of starving each other.
+    maxWorkers: 4,
+    minWorkers: 1,
   },
 });

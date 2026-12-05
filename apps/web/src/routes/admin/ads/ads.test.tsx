@@ -86,6 +86,7 @@ const placements: AdPlacementView[] = AD_PLACEMENT_REGISTRY.map((p, i) => ({
   supportedDevices: [...p.defaults.supportedDevices],
   maxAds: p.defaults.maxAds,
   rotationStrategy: p.defaults.rotationStrategy,
+  dailyCapacity: null,
   status: 'ACTIVE',
   adCounts: { total: 0, active: 0 },
   createdAt: '2026-11-29T00:00:00.000Z',

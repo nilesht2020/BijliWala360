@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { ColumnDef } from '@tanstack/react-table';
 import { ArrowLeft, Eye, Plus, Send, Trash2 } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useFieldArray, useForm, useWatch, type Resolver } from 'react-hook-form';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -73,6 +73,8 @@ import {
   GstAddressFields,
   PositionsTable,
   QuotationDocument,
+  QuotationThread,
+  RequirementDetails,
   StaffingBar,
   TimeInput,
   UNIT_LABELS,
@@ -466,9 +468,35 @@ export function EnquiriesInboxPage() {
     'q',
   ] as const);
   const list = useAdminEnquiries({ page, pageSize, ...filters });
+  // FR-CLR-05: quotations the client sent back for revision wait here for Sales.
+  const revisions = useAdminQuotations({ status: 'REVISION_REQUESTED', page: 1, pageSize: 20 });
   return (
     <>
       <PageHeader title="Enquiries" description="Incoming demand from companies and public leads." />
+      {(revisions.data?.items.length ?? 0) > 0 && (
+        <Card className="mb-4">
+          <CardHeader>
+            <CardTitle className="text-base">Revision requests ({revisions.data?.meta.total})</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y">
+              {revisions.data?.items.map((q) => (
+                <li key={q.id}>
+                  <Link
+                    to={`/admin/quotations/${q.id}`}
+                    className="flex flex-col gap-0.5 py-2 hover:underline sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <span className="font-medium">
+                      {q.quotationNo} v{q.version} · {q.companyName}
+                    </span>
+                    <span className="text-sm text-muted-foreground">{q.revisionRequest?.reason}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
       <DataTable
         columns={enquiryColumns}
         data={list.data?.items}
@@ -757,10 +785,12 @@ export function AdminEnquiryPage() {
                   {e.lines.map((l) => (
                     <li key={l.skillId}>
                       {l.headcount} × {l.skillName}
+                      {l.specialisation ? `, ${l.specialisation}` : ''}
                       {l.minExperienceYears ? ` (${l.minExperienceYears}+ yrs)` : ''}
                     </li>
                   ))}
                 </ul>
+                <div className="text-xs text-muted-foreground">{e.totalHeadcount} people in total</div>
               </Detail>
               <Detail label="Budget">{e.budgetPaise === undefined ? '—' : formatMoney(e.budgetPaise)}</Detail>
               <div className="sm:col-span-2">
@@ -769,6 +799,9 @@ export function AdminEnquiryPage() {
                 </Detail>
               </div>
               {e.statusReason && <Detail label="Status note">{e.statusReason}</Detail>}
+              <div className="sm:col-span-2">
+                <RequirementDetails e={e} />
+              </div>
             </CardContent>
           </Card>
           <Card>
@@ -1414,7 +1447,7 @@ export function QuotationBuilderPage() {
                 <Send aria-hidden /> Send to company
               </Button>
             )}
-            {q.isLatest && ['SENT', 'REJECTED', 'EXPIRED'].includes(q.status) && (
+            {q.isLatest && ['SENT', 'REVISION_REQUESTED', 'REJECTED', 'EXPIRED'].includes(q.status) && (
               <Button
                 size="sm"
                 variant="outline"
@@ -1432,6 +1465,12 @@ export function QuotationBuilderPage() {
         }
       />
       <ErrorAlert error={actions.send.error ?? actions.revise.error} />
+      {q.status === 'REVISION_REQUESTED' && q.revisionRequest && (
+        <Alert tone="warning" className="mb-4">
+          {q.revisionRequest.byName || 'The client'} asked for a revision on{' '}
+          {formatDateTime(q.revisionRequest.at)}: {q.revisionRequest.reason}
+        </Alert>
+      )}
       {q.decision && (
         <Alert tone={q.status === 'ACCEPTED' ? 'success' : 'warning'} className="mb-4">
           {humanize(q.status)} by {q.decision.byName} on {formatDateTime(q.decision.at)}
@@ -1461,6 +1500,22 @@ export function QuotationBuilderPage() {
         <Card>
           <CardContent className="pt-6">
             <QuotationDocument q={q} showPayRate />
+          </CardContent>
+        </Card>
+      )}
+      {!draft && (
+        <Card className="mt-4">
+          <CardHeader>
+            <CardTitle className="text-base">Client questions</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <QuotationThread
+              comments={q.comments}
+              me="ADMIN"
+              pending={actions.comment.isPending}
+              error={actions.comment.error ? toApiError(actions.comment.error).message : undefined}
+              onPost={(text, done) => actions.comment.mutate(text, { onSuccess: done })}
+            />
           </CardContent>
         </Card>
       )}
@@ -1875,14 +1930,30 @@ export function NewJobPage() {
   );
 }
 
+/** Phase 5 job workspace tabs, loaded on first use to keep this chunk small. */
+const JobAllocationTab = lazy(() =>
+  import('@/routes/admin/allocation').then((m) => ({ default: m.JobAllocationTab })),
+);
+
+const JobAttendanceTab = lazy(() =>
+  import('@/routes/admin/execution').then((m) => ({ default: m.JobAttendanceTab })),
+);
+
+const JobInvoicesTab = lazy(() =>
+  import('@/routes/admin/finance-ops').then((m) => ({ default: m.JobInvoicesTab })),
+);
+
+const PHASE5_TABS: string[] = ['workOrder', 'matching', 'invitations', 'proposals', 'assignments'];
+
 const JOB_TABS = [
   ['overview', 'Overview', ''],
-  ['matching', 'Matching', 'Phase 5'],
-  ['invitations', 'Invitations', 'Phase 5'],
-  ['proposals', 'Proposals', 'Phase 5'],
-  ['assignments', 'Assignments', 'Phase 5'],
-  ['attendance', 'Attendance', 'Phase 6'],
-  ['invoices', 'Invoices', 'Phase 7'],
+  ['workOrder', 'Work order', ''],
+  ['matching', 'Matching', ''],
+  ['invitations', 'Invitations', ''],
+  ['proposals', 'Proposals', ''],
+  ['assignments', 'Assignments', ''],
+  ['attendance', 'Attendance', ''],
+  ['invoices', 'Invoices', ''],
 ] as const;
 
 function EditHeadcountDialog({
@@ -2154,6 +2225,18 @@ export function AdminJobPage() {
             </CardContent>
           </Card>
         </div>
+      ) : tab === 'attendance' ? (
+        <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+          <JobAttendanceTab job={j} />
+        </Suspense>
+      ) : tab === 'invoices' ? (
+        <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+          <JobInvoicesTab job={j} />
+        </Suspense>
+      ) : PHASE5_TABS.includes(tab) ? (
+        <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+          <JobAllocationTab tab={tab} job={j} />
+        </Suspense>
       ) : (
         <EmptyState
           title={`${JOB_TABS.find(([k]) => k === tab)?.[1]} arrives in ${JOB_TABS.find(([k]) => k === tab)?.[2]}`}

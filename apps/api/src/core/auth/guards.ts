@@ -98,6 +98,10 @@ export function vendorIdsOf(user: AuthUser): string[] {
   return user.scopes.flatMap((s) => (s.type === 'VENDOR' ? [s.vendorId] : []));
 }
 
+export function advertiserIdsOf(user: AuthUser): string[] {
+  return user.scopes.flatMap((s) => (s.type === 'ADVERTISER' ? [s.advertiserId] : []));
+}
+
 export function isPlatformUser(user: AuthUser): boolean {
   return user.scopes.some((s) => s.type === 'PLATFORM') && user.userType === 'ADMIN';
 }

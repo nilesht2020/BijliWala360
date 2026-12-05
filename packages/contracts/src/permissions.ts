@@ -51,6 +51,11 @@ export const PERMISSIONS = [
   'assignment.read',
   'assignment.manage',
   'assignment.request_change',
+  'allocation.override_offer',
+  // work orders (v2)
+  'work_order.read',
+  'work_order.manage',
+  'work_order.sign',
   // execution
   'attendance.mark',
   'attendance.proxy',
@@ -70,6 +75,11 @@ export const PERMISSIONS = [
   'refund.approve',
   'reconciliation.manage',
   'ledger.read',
+  // payroll (v2)
+  'payroll.read',
+  'payroll.prepare',
+  'payroll.approve',
+  'payroll.pay',
   // reports
   'report.read',
   'report.export',
@@ -83,6 +93,14 @@ export const PERMISSIONS = [
   'ad.analytics.read',
   'ad.analytics.export',
   'ad.settings.manage',
+  'ad.package.manage',
+  // advertiser marketplace (SRS §17, Phase 8b): staff side
+  'advertiser.read',
+  'advertiser.review',
+  // advertiser marketplace: advertiser side
+  'advertiser.manage',
+  'advertiser.campaign.manage',
+  'advertiser.billing',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

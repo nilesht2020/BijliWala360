@@ -12,6 +12,8 @@ import { documentUploadApi } from '@/features/providers/api';
 import { tokenStore } from '@/lib/api-client';
 
 const base = '/api/v1';
+/** The onboarding page is lazy-loaded; its first render can exceed the 1 s default wait. */
+const slow = { timeout: 5000 };
 const ok = (data: unknown) => HttpResponse.json({ success: true, data });
 const user = (userType: SessionUser['userType']): SessionUser => ({
   id: 'u1',
@@ -67,7 +69,7 @@ describe('provider onboarding', () => {
   it('lets a new professional start their profile', async () => {
     me = user('PROFESSIONAL');
     renderAt('/provider/onboarding');
-    await userEvent.click(await screen.findByRole('button', { name: 'Start' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Start' }, slow));
     await waitFor(() => expect(calls).toContain('create-professional'));
   });
 
@@ -87,8 +89,12 @@ describe('provider onboarding', () => {
       languages: [],
       categoryIds: [],
       skills: [],
+      qualifications: [],
+      declarations: [],
+      ...(status === 'PENDING_VERIFICATION' ? { employeeNo: 'BWE-000042' } : {}),
       availability: {},
       status,
+      employeeStatus: status === 'APPROVED' ? 'ACTIVE' : status,
       completion: { percent: 100, missing: [] },
       isMatchable: status === 'APPROVED',
       createdAt: '2026-11-01T00:00:00.000Z',
@@ -118,7 +124,7 @@ describe('provider onboarding', () => {
         { id: 'ph1', typeCode: 'PHOTO', status: 'VERIFIED', fileName: 'me.jpg', mime: 'image/jpeg' },
       ]);
       renderAt('/provider/onboarding');
-      const img = await screen.findByRole('img', { name: 'Asha Kumar profile photo' });
+      const img = await screen.findByRole('img', { name: 'Asha Kumar profile photo' }, slow);
       expect(img).toHaveAttribute('src', '/files/ph1.jpg?sig=1');
       const card = img.closest('button')?.parentElement as HTMLElement;
       expect(within(card).getByText('Verified')).toBeInTheDocument();
@@ -131,6 +137,55 @@ describe('provider onboarding', () => {
       renderAt('/provider/onboarding');
       expect(await screen.findByRole('button', { name: /Add profile photo/ })).toBeInTheDocument();
       expect(screen.getByText('AK')).toBeInTheDocument();
+    });
+
+    it('walks a draft through the six steps and records the declaration with policy versions', async () => {
+      me = user('PROFESSIONAL');
+      useProfessional('DRAFT', []);
+      let accepted: unknown = null;
+      server.use(
+        mswHttp.get(`${base}/public/policies/current`, () =>
+          ok([
+            { code: 'TERMS', title: 'I accept the terms and conditions', version: '2.0' },
+            { code: 'PRIVACY', title: 'I accept the privacy policy', version: '1.0' },
+          ]),
+        ),
+        mswHttp.put(`${base}/professionals/me/declaration`, async ({ request }) => {
+          accepted = await request.json();
+          return ok(professional('DRAFT'));
+        }),
+      );
+      renderAt('/provider/onboarding');
+      for (const title of [
+        'Basic information',
+        'Professional information',
+        'Work availability',
+        'Documents and verification',
+        'Declaration',
+      ])
+        expect(await screen.findByText(title, {}, slow)).toBeInTheDocument();
+      expect(screen.getAllByText('Submit for verification').length).toBeGreaterThan(0);
+      const agree = await screen.findByRole('button', { name: 'I agree' });
+      expect(agree).toBeDisabled();
+      await userEvent.click(screen.getByRole('checkbox', { name: /terms and conditions/ }));
+      expect(agree).toBeDisabled();
+      await userEvent.click(screen.getByRole('checkbox', { name: /privacy policy/ }));
+      await userEvent.click(agree);
+      await waitFor(() =>
+        expect(accepted).toEqual({
+          accepted: [
+            { code: 'TERMS', version: '2.0' },
+            { code: 'PRIVACY', version: '1.0' },
+          ],
+        }),
+      );
+    });
+
+    it('shows the Employee ID once submitted', async () => {
+      me = user('PROFESSIONAL');
+      useProfessional('PENDING_VERIFICATION', []);
+      renderAt('/provider/onboarding');
+      expect((await screen.findAllByText('BWE-000042')).length).toBeGreaterThan(0);
     });
 
     it('does not show the photo card before approval', async () => {

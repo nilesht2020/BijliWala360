@@ -9,6 +9,11 @@ export class AppConfig {
     return this.env.NODE_ENV === 'production';
   }
 
+  /** Dev sign-in shortcuts (fixed OTP/TOTP, MFA skip) apply outside production, or when explicitly allowed for a test server. */
+  get devAuthAllowed(): boolean {
+    return !this.isProduction || this.env.ALLOW_DEV_AUTH_IN_PRODUCTION;
+  }
+
   get isTest(): boolean {
     return this.env.NODE_ENV === 'test';
   }

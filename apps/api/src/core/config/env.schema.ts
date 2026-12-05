@@ -63,6 +63,18 @@ export const envSchema = z.object({
     .string()
     .regex(/^\d{6}$/, 'DEV_FIXED_OTP must be 6 digits')
     .optional(),
+  /** Development only: admin sign-in skips the authenticator (TOTP) step. Refused in production. */
+  DEV_SKIP_ADMIN_MFA: bool.default(false),
+  /**
+   * Testing servers only: lets DEV_FIXED_OTP, DEV_FIXED_TOTP and DEV_SKIP_ADMIN_MFA work with NODE_ENV=production.
+   * Anyone who knows a mobile number can then sign in as that user. Remove before real users arrive.
+   */
+  ALLOW_DEV_AUTH_IN_PRODUCTION: bool.default(false),
+  /** Development only: this 6-digit code is accepted as the admin authenticator code (setup and sign-in). Refused in production. */
+  DEV_FIXED_TOTP: z
+    .string()
+    .regex(/^\d{6}$/, 'DEV_FIXED_TOTP must be 6 digits')
+    .optional(),
   CLAMAV_HOST: z.string().default('localhost'),
   CLAMAV_PORT: z.coerce.number().int().default(3310),
 
@@ -94,7 +106,11 @@ function productionGuards(env: Env): string[] {
   if (env.STORAGE_DRIVER === 'local')
     problems.push('STORAGE_DRIVER must be "s3" or "mongo" in production (local disk is wiped on redeploy)');
   if (env.SCANNER !== 'clamav') problems.push('SCANNER must be "clamav" in production');
-  if (env.DEV_FIXED_OTP) problems.push('DEV_FIXED_OTP must not be set in production');
+  if (!env.ALLOW_DEV_AUTH_IN_PRODUCTION) {
+    if (env.DEV_FIXED_OTP) problems.push('DEV_FIXED_OTP must not be set in production');
+    if (env.DEV_SKIP_ADMIN_MFA) problems.push('DEV_SKIP_ADMIN_MFA must not be set in production');
+    if (env.DEV_FIXED_TOTP) problems.push('DEV_FIXED_TOTP must not be set in production');
+  }
   if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET || !env.RAZORPAY_WEBHOOK_SECRET) {
     problems.push(
       'RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET are required in production',

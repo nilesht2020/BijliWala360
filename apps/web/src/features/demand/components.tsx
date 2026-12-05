@@ -4,14 +4,18 @@ import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 import {
   INDIAN_STATES,
   type BillUnit,
+  type EnquiryView,
   type JobPositionView,
+  type QuotationCommentView,
   type QuotationView,
   type Shift,
 } from '@bijliwala/contracts';
 import { FormField } from '@/components/forms/form-field';
+import { openDocument } from '@/features/providers/api';
 import { PhoneInput } from '@/components/forms/inputs';
 import { Button } from '@/components/ui/button';
 import {
+  Alert,
   Input,
   Select,
   Table,
@@ -20,8 +24,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Textarea,
 } from '@/components/ui/primitives';
-import { formatDate, formatMinuteOfDay, formatMoney } from '@/lib/format';
+import { formatDate, formatDateTime, formatMinuteOfDay, formatMoney, humanize } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 export const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -437,6 +442,145 @@ export function StaffingBar({ confirmed, required }: { confirmed: number; requir
       <span className="tabular text-xs text-muted-foreground">
         {confirmed}/{required}
       </span>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- clarification thread (FR-CLR-05) */
+
+export function QuotationThread({
+  comments,
+  me,
+  onPost,
+  pending,
+  error,
+  disabled,
+}: {
+  comments: QuotationCommentView[];
+  /** Which side the viewer is on, to align their own messages. */
+  me: 'COMPANY' | 'ADMIN';
+  onPost: (text: string, done: () => void) => void;
+  pending: boolean;
+  error?: string | undefined;
+  disabled?: boolean;
+}) {
+  const [text, setText] = useState('');
+  return (
+    <div className="flex flex-col gap-3">
+      {comments.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No questions yet.</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {comments.map((c) => (
+            <li
+              key={c.id}
+              className={cn(
+                'max-w-[90%] rounded-xl px-3 py-2 text-sm',
+                c.side === me ? 'self-end bg-accent' : 'self-start bg-muted',
+              )}
+            >
+              <p className="whitespace-pre-line">{c.text}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {c.byName || (c.side === 'ADMIN' ? 'BijliWala360' : 'Client')} · {formatDateTime(c.at)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!disabled && (
+        <>
+          <Textarea
+            aria-label={me === 'COMPANY' ? 'Your question' : 'Your reply'}
+            rows={2}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={me === 'COMPANY' ? 'Ask a question about this quotation' : 'Reply to the client'}
+          />
+          <Button
+            size="sm"
+            className="self-end"
+            disabled={text.trim().length === 0}
+            loading={pending}
+            onClick={() => onPost(text.trim(), () => setText(''))}
+          >
+            {me === 'COMPANY' ? 'Ask' : 'Reply'}
+          </Button>
+        </>
+      )}
+      {error && <Alert>{error}</Alert>}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- requirement details (FR-CLR-02) */
+
+const yesNo = (v: boolean | undefined) => (v ? 'Yes' : 'No');
+
+/** The extended requirement sections of an enquiry, for the company and admin detail pages. */
+export function RequirementDetails({ e }: { e: EnquiryView }) {
+  if (!e.project && !e.manpower && !e.commercial && e.attachmentDocIds.length === 0) return null;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {e.project && (
+        <Detail label="Project">
+          {e.project.name} · {humanize(e.project.type)}
+          {e.project.expectedCompletion && (
+            <div className="text-xs text-muted-foreground">
+              Expected completion {formatDate(e.project.expectedCompletion)}
+            </div>
+          )}
+        </Detail>
+      )}
+      {e.manpower && (
+        <Detail label="Manpower terms">
+          <ul className="space-y-0.5">
+            {e.manpower.qualification && <li>Qualification: {humanize(e.manpower.qualification)}</li>}
+            {e.manpower.dutyHoursPerDay && <li>{e.manpower.dutyHoursPerDay} duty hours a day</li>}
+            {e.manpower.shiftsPerDay && <li>{e.manpower.shiftsPerDay} shift(s) a day</li>}
+            <li>Night shift: {yesNo(e.manpower.nightShift)}</li>
+            {e.manpower.weeklyOff.length > 0 && (
+              <li>Weekly off: {e.manpower.weeklyOff.map((d) => WEEKDAY_LABELS[d]).join(', ')}</li>
+            )}
+            {e.manpower.expectedJoiningDate && <li>Joining {formatDate(e.manpower.expectedJoiningDate)}</li>}
+            {e.manpower.contractDurationDays && <li>Contract of {e.manpower.contractDurationDays} days</li>}
+            {e.manpower.certificates.length > 0 && (
+              <li>Certificates: {e.manpower.certificates.join(', ')}</li>
+            )}
+          </ul>
+        </Detail>
+      )}
+      {e.commercial && (
+        <Detail label="Commercial">
+          <ul className="space-y-0.5">
+            <li>Billing: {humanize(e.commercial.billingPreference)}</li>
+            <li>Accommodation provided: {yesNo(e.commercial.accommodationProvided)}</li>
+            <li>Food provided: {yesNo(e.commercial.foodProvided)}</li>
+            <li>Transport provided: {yesNo(e.commercial.transportProvided)}</li>
+            <li>Safety equipment provided: {yesNo(e.commercial.safetyEquipmentProvided)}</li>
+          </ul>
+          {e.commercial.specialConditions && (
+            <p className="mt-1 whitespace-pre-line text-xs text-muted-foreground">
+              {e.commercial.specialConditions}
+            </p>
+          )}
+        </Detail>
+      )}
+      {e.attachmentDocIds.length > 0 && (
+        <Detail label="Attachments">
+          <div className="flex flex-wrap gap-2">
+            {e.attachmentDocIds.map((docId, i) => (
+              <Button
+                key={docId}
+                variant="outline"
+                size="sm"
+                onClick={() => openDocument(docId, `Requirement document ${i + 1}`)}
+              >
+                Document {i + 1}
+              </Button>
+            ))}
+          </div>
+        </Detail>
+      )}
     </div>
   );
 }

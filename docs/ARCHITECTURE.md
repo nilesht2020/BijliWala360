@@ -398,6 +398,8 @@ apps/web/src/
 | T-17 | Stack vs. requirement document | The Bijli Wala requirement document (§12) recommends Next.js, PostgreSQL and Prisma. | **Keep React (Vite), NestJS and MongoDB** (SRS §2.3). Public SEO is handled by prerendering CMS pages (§11.6). |
 | T-18 | Payroll payee for vendor workers | Pay the worker directly or the vendor? | Pay the **vendor**, with a per-worker breakdown (SRS FR-PAY-04). |
 | T-20 | Advertising delivery order (2026-11-29) | The requirement document's advertiser marketplace vs an admin-managed module first. | **Phase 8a first:** staff-managed ads, placements and campaigns, the serving engine and reports (`docs/ad-management/`). The marketplace (8b) builds on the same collections. Impression/click recording was deferred. |
+| T-22 | Business refunds and unapplied money (2026-12-05) | Refunding money already applied to invoices would leave balances inconsistent. | Refunds come only out of a payment's **unapplied** amount; to refund applied money, finance first reverses the allocation (the invoice reopens). |
+| T-23 | Invoice and payslip PDFs (2026-12-05) | T-12 chose Playwright. | Phase 7 uses the in-house `SimplePdf` writer already used for quotations and work orders; no headless browser in the worker. |
 | T-21 | Ad module dependencies (2026-11-29) | Image processing, charts and spreadsheet export. | No image library (types and dimensions read from file headers; no WebP conversion). Charts are small hand-written SVG/HTML components. `exceljs` on the API for Excel export. |
 | T-19 | Ad event volume | Impression writes may far exceed business writes. | Raw events go to a TTL `ad_events` collection through a Redis-buffered batch writer, and are rolled up hourly into `ad_stats_hourly`. Spend is debited from the hourly roll-up, never per event inside a transaction. |
 
@@ -421,6 +423,13 @@ This section designs the modules that SRS v2.0 adds (Sections 14–19). They fol
 - Issuing the work order renders a PDF through `core/pdf`. Client sign-off (`CLIENT_SIGNED`) moves the job to allow deployment.
 - An amendment creates version n+1 and supersedes the previous version, the same pattern as quotations.
 - Allocation approval (§6.3, step 3) also checks that the work order status is `CLIENT_SIGNED` or `ACTIVE` (BR-WO-01).
+- **As built (Phase 5, 2026-12-05):** the allocation core is one Nest module (`modules/allocation`) owning the six §9 collections. The "no path from invitations to assignments" rule of §6.4 is enforced at the service level: only `AllocationProposalsService` writes `assignments`, `InvitationsService` never imports the assignment model or the proposals service, and a unit test checks both. Dependencies run Allocation → Work Orders → Jobs and Allocation → Vendors/Professionals; the one reverse need (a vendor worker cannot be deactivated while assigned, FR-VWK-06) reads the `assignments` collection directly instead of importing the Allocation module.
+
+### 11.2a Execution as built (Phase 6, 2026-12-05)
+- `modules/execution` depends on Allocation (assignments, provider directory). The reverse needs (approved leave blocks matching and allocation) read the `leave_requests` collection directly in `ProviderDirectory.onLeave`, keeping the module dependency one way.
+- **Shift date (T-14):** attendance is keyed by the date the shift starts in the site's time zone; a pure `shiftDateFor()` decides which shift a check-in belongs to, including night shifts after midnight.
+- **Site QR attendance:** a 6-digit code = HMAC(`HASH_PEPPER`-derived key, `siteId:window`), rotating every `attendance.siteCodeRotateSeconds`; the current and previous windows are accepted. The QR carries a web deep link, so no camera library is needed in the app.
+- **System role permissions:** seeding records `seededPermissions` per system role and adds permissions introduced by later releases once (bumping holders' `permVersion`), without re-adding ones a Super Admin removed.
 
 ### 11.3 Payroll and client billing separation
 - **Rates:** `billRate` lives on the work order or position and is visible to finance and the client. `payRate` lives on the assignment and is visible to HR and payroll. Payroll services take an assignment and attendance read model that **excludes** billing fields; this is enforced by the query service DTO.

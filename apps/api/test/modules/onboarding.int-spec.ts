@@ -74,6 +74,41 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
 
   let skillId: string;
 
+  /** Requirement-document wizard steps 2-3 (FR-TEC-02/03). */
+  const WIZARD_FIELDS = {
+    qualifications: [{ level: 'ITI', field: 'Electrician', institute: 'ITI Pune', passingYear: 2010 }],
+    experience: { specialisation: 'Industrial wiring', previousCompany: 'Acme Infra', certifications: [] },
+    workPreferences: {
+      employmentStatus: 'UNEMPLOYED',
+      availableForWork: true,
+      preferredStates: ['Maharashtra'],
+      preferredCities: ['Pune'],
+      willingToRelocate: false,
+      willingToTravel: true,
+      employmentType: 'CONTRACT',
+      expectedDailyWagePaise: 80_000,
+      shiftPreference: 'DAY',
+    },
+    emergencyContact: { name: 'Sunita Kumar', relation: 'Spouse', mobile: '+919876500011' },
+  };
+
+  /** Step 5: accept every current policy version (FR-TEC-05). */
+  async function acceptDeclaration(token: string) {
+    const policies = await t.http().get('/api/v1/public/policies/current').expect(200);
+    await t
+      .http()
+      .put('/api/v1/professionals/me/declaration')
+      .set(bearer(token))
+      .set('User-Agent', 'jest-wizard')
+      .send({
+        accepted: (policies.body.data as Array<{ code: string; version: string }>).map((p) => ({
+          code: p.code,
+          version: p.version,
+        })),
+      })
+      .expect(200);
+  }
+
   beforeAll(async () => {
     t = await createTestApp({
       realAuth: true,
@@ -126,6 +161,21 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
       .post('/api/v1/admin/registration-plans')
       .set(bearer(superToken))
       .send({
+        code: 'PRO_FREE',
+        name: 'Free',
+        providerType: 'PROFESSIONAL',
+        feePaise: 0,
+        gstRateBp: 1800,
+        sacCode: '998519',
+        mandatoryDocTypeCodes: ['PHOTO', 'PAN_CARD'],
+        refundPolicy: { onRejection: 'NONE' },
+      })
+      .expect(201);
+    await t
+      .http()
+      .post('/api/v1/admin/registration-plans')
+      .set(bearer(superToken))
+      .send({
         code: 'VENDOR_TINY',
         name: 'Tiny vendor',
         providerType: 'VENDOR',
@@ -164,8 +214,10 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
         languages: ['Hindi', 'Marathi'],
         experienceYears: 6,
         identity: { idType: 'PAN', idNumber },
+        ...WIZARD_FIELDS,
       })
       .expect(200);
+    await acceptDeclaration(user.accessToken);
     await t
       .http()
       .put('/api/v1/professionals/me/skills')
@@ -645,6 +697,120 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
       });
       const ledger = await t.connection.collection('ledger_entries').find({ refType: 'REFUND' }).toArray();
       expect(ledger.reduce((a, e) => a + (e.debitPaise as number) - (e.creditPaise as number), 0)).toBe(0);
+    });
+  });
+
+  describe('employee wizard (Phase 5A, FR-TEC-01..08)', () => {
+    it('lists current policies and refuses a declaration for an outdated version', async () => {
+      const policies = await t.http().get('/api/v1/public/policies/current').expect(200);
+      expect(policies.body.data.map((p: { code: string }) => p.code)).toEqual([
+        'TERMS',
+        'PRIVACY',
+        'VERIFICATION_CONSENT',
+        'INFORMATION_ACCURACY',
+        'EMPLOYMENT_POLICY',
+      ]);
+      const user = await signUpViaOtp(t, t.agent(), { userType: 'PROFESSIONAL' });
+      await t.http().post('/api/v1/professionals/me').set(bearer(user.accessToken)).expect(201);
+      const res = await t
+        .http()
+        .put('/api/v1/professionals/me/declaration')
+        .set(bearer(user.accessToken))
+        .send({ accepted: [{ code: 'TERMS', version: '0.9' }] })
+        .expect(400);
+      expect(res.body.error.details).toEqual([expect.objectContaining({ field: 'TERMS' })]);
+    });
+
+    it('needs the declaration and wizard sections before submission', async () => {
+      const user = await signUpViaOtp(t, t.agent(), { userType: 'PROFESSIONAL' });
+      await t.http().post('/api/v1/professionals/me').set(bearer(user.accessToken)).expect(201);
+      await t
+        .http()
+        .put('/api/v1/registrations/me/plan')
+        .set(bearer(user.accessToken))
+        .send({ planCode: 'PRO_TEST' })
+        .expect(200);
+      const ready = await t
+        .http()
+        .get('/api/v1/registrations/me/readiness')
+        .set(bearer(user.accessToken))
+        .expect(200);
+      expect(ready.body.data.missingProfile).toEqual(
+        expect.arrayContaining(['Qualification', 'Work availability', 'Emergency contact', 'Declaration']),
+      );
+      expect(ready.body.data.paymentRequired).toBe(true);
+    });
+
+    it('issues an Employee ID once and skips payment on a zero-fee plan', async () => {
+      const pro = await readyProfessional('FFFFF6666F');
+      await t
+        .http()
+        .put('/api/v1/registrations/me/plan')
+        .set(bearer(pro.accessToken))
+        .send({ planCode: 'PRO_FREE' })
+        .expect(200);
+      const ready = await t
+        .http()
+        .get('/api/v1/registrations/me/readiness')
+        .set(bearer(pro.accessToken))
+        .expect(200);
+      expect(ready.body.data).toMatchObject({ paymentRequired: false, canSubmit: true });
+      const pay = await t
+        .http()
+        .post('/api/v1/registrations/me/payments/online')
+        .set(bearer(pro.accessToken))
+        .set('Idempotency-Key', `free-${Date.now()}`)
+        .expect(422);
+      expect(pay.body.error.code).toBe('REGISTRATION_ALREADY_PAID');
+
+      const submitted = await t
+        .http()
+        .post('/api/v1/registrations/me/submit')
+        .set(bearer(pro.accessToken))
+        .expect(200);
+      expect(submitted.body.data).toMatchObject({
+        providerStatus: 'PENDING_VERIFICATION',
+        verification: { status: 'PENDING' },
+      });
+      const me = await t.http().get('/api/v1/professionals/me').set(bearer(pro.accessToken)).expect(200);
+      expect(me.body.data.employeeNo).toMatch(/^BWE-\d{6}$/);
+      expect(me.body.data).toMatchObject({
+        employeeStatus: 'PENDING_VERIFICATION',
+        qualifications: [{ level: 'ITI' }],
+        workPreferences: { availableForWork: true },
+        emergencyContact: { relation: 'Spouse' },
+      });
+      expect(me.body.data.declarations).toHaveLength(5);
+
+      // HR asks for corrections; resubmitting keeps the same Employee ID.
+      const regId = submitted.body.data.id as string;
+      await t
+        .http()
+        .post(`/api/v1/admin/registrations/${regId}/request-changes`)
+        .set(bearer(superToken))
+        .send({ comment: 'Upload a clearer photo', items: ['PHOTO'] })
+        .expect(200);
+      const changes = await t.http().get('/api/v1/professionals/me').set(bearer(pro.accessToken)).expect(200);
+      expect(changes.body.data.employeeStatus).toBe('DOCUMENTS_REQUIRED');
+      await t.http().post('/api/v1/registrations/me/submit').set(bearer(pro.accessToken)).expect(200);
+      const again = await t.http().get('/api/v1/professionals/me').set(bearer(pro.accessToken)).expect(200);
+      expect(again.body.data.employeeNo).toBe(me.body.data.employeeNo);
+
+      for (const docId of pro.docIds) {
+        await t
+          .http()
+          .post(`/api/v1/admin/documents/${docId}/review`)
+          .set(bearer(superToken))
+          .send({ decision: 'VERIFIED' })
+          .expect(200);
+      }
+      await t.http().post(`/api/v1/admin/registrations/${regId}/approve`).set(bearer(superToken)).expect(200);
+      const approved = await t
+        .http()
+        .get('/api/v1/professionals/me')
+        .set(bearer(pro.accessToken))
+        .expect(200);
+      expect(approved.body.data.employeeStatus).toBe('ACTIVE');
     });
   });
 

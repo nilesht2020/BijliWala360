@@ -205,7 +205,9 @@ export class AdAssetsService {
       .lean<AdAssetDoc[]>()
       .exec();
     for (const a of ready) {
-      const used = await this.ads.exists({ 'creative.assetId': a._id, deletedAt: null });
+      const used =
+        (await this.ads.exists({ 'creative.assetId': a._id, deletedAt: null })) ||
+        (await this.usedByMarketplace(a._id));
       if (used) {
         if (a.orphanedAt) await this.assets.updateOne({ _id: a._id }, { $set: { orphanedAt: null } });
         continue;
@@ -220,6 +222,21 @@ export class AdAssetsService {
     }
     if (deleted > 0) this.logger.log(`Ad creative cleanup removed ${deleted} file(s)`);
     return { deleted };
+  }
+
+  /** Advertiser campaign creatives and advertiser logos (marketplace collections, Phase 8b). */
+  private async usedByMarketplace(id: Types.ObjectId): Promise<boolean> {
+    const db = this.assets.db;
+    const [campaign, logo] = await Promise.all([
+      db
+        .collection('advertiser_campaigns')
+        .findOne(
+          { $or: [{ 'creative.desktopAssetId': id }, { 'creative.mobileAssetId': id }], deletedAt: null },
+          { projection: { _id: 1 } },
+        ),
+      db.collection('advertisers').findOne({ logoAssetId: id }, { projection: { _id: 1 } }),
+    ]);
+    return !!campaign || !!logo;
   }
 
   private async getDoc(id: string): Promise<AdAssetDoc> {
