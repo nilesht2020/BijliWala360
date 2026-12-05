@@ -5,7 +5,9 @@ import { Skeleton } from '@/components/ui/primitives';
 import { BecomeProviderPage, NotFoundPage } from '@/routes/public/simple-pages';
 import {
   ADMIN_NAV,
+  ADVERTISER_NAV,
   AdminPortal,
+  AdvertiserPortal,
   AppHomeRedirect,
   COMPANY_NAV,
   CompanyPortal,
@@ -77,6 +79,36 @@ const QuotationBuilderPage = lazy(() => demand().then((m) => ({ default: m.Quota
 const AdminJobsPage = lazy(() => demand().then((m) => ({ default: m.AdminJobsPage })));
 const NewJobPage = lazy(() => demand().then((m) => ({ default: m.NewJobPage })));
 const AdminJobPage = lazy(() => demand().then((m) => ({ default: m.AdminJobPage })));
+const allocation = () => import('@/routes/admin/allocation');
+const WorkOrdersPage = lazy(() => allocation().then((m) => ({ default: m.WorkOrdersPage })));
+const WorkOrderPage = lazy(() => allocation().then((m) => ({ default: m.WorkOrderPage })));
+const ProposalsQueuePage = lazy(() => allocation().then((m) => ({ default: m.ProposalsQueuePage })));
+const ProposalPage = lazy(() => allocation().then((m) => ({ default: m.ProposalPage })));
+const AssignmentsAdminPage = lazy(() => allocation().then((m) => ({ default: m.AssignmentsAdminPage })));
+const companyWork = () => import('@/routes/company/work');
+const CompanyWorkOrdersPage = lazy(() => companyWork().then((m) => ({ default: m.CompanyWorkOrdersPage })));
+const CompanyWorkOrderPage = lazy(() => companyWork().then((m) => ({ default: m.CompanyWorkOrderPage })));
+const CompanyAssignmentsPage = lazy(() => companyWork().then((m) => ({ default: m.CompanyAssignmentsPage })));
+const providerWork = () => import('@/routes/provider/work');
+const InvitationsPage = lazy(() => providerWork().then((m) => ({ default: m.InvitationsPage })));
+const InvitationPage = lazy(() => providerWork().then((m) => ({ default: m.InvitationPage })));
+const MyAssignmentsPage = lazy(() => providerWork().then((m) => ({ default: m.MyAssignmentsPage })));
+const MyAssignmentPage = lazy(() => providerWork().then((m) => ({ default: m.MyAssignmentPage })));
+const adminExec = () => import('@/routes/admin/execution');
+const ComplaintsQueuePage = lazy(() => adminExec().then((m) => ({ default: m.ComplaintsQueuePage })));
+const AdminComplaintPage = lazy(() => adminExec().then((m) => ({ default: m.AdminComplaintPage })));
+const AttendanceAdminPage = lazy(() => adminExec().then((m) => ({ default: m.AttendanceAdminPage })));
+const LeaveQueuePage = lazy(() => adminExec().then((m) => ({ default: m.LeaveQueuePage })));
+const execShared = () => import('@/features/execution/components');
+const ComplaintsListPage = lazy(() => execShared().then((m) => ({ default: m.ComplaintsListPage })));
+const ComplaintDetailPage = lazy(() => execShared().then((m) => ({ default: m.ComplaintDetailPage })));
+const NewComplaintPage = lazy(() => execShared().then((m) => ({ default: m.NewComplaintPage })));
+const OperationsPage = lazy(() =>
+  import('@/routes/company/execution').then((m) => ({ default: m.OperationsPage })),
+);
+const providerExec = () => import('@/routes/provider/execution');
+const LeavePage = lazy(() => providerExec().then((m) => ({ default: m.LeavePage })));
+const SiteCheckInPage = lazy(() => providerExec().then((m) => ({ default: m.SiteCheckInPage })));
 const ads = () => import('@/routes/admin/ads/pages');
 const AdsListPage = lazy(() => ads().then((m) => ({ default: m.AdsListPage })));
 const NewAdPage = lazy(() => ads().then((m) => ({ default: m.NewAdPage })));
@@ -92,6 +124,43 @@ const PlacementDetailPage = lazy(() => adPlacements().then((m) => ({ default: m.
 const adCampaigns = () => import('@/routes/admin/ads/campaigns');
 const CampaignsPage = lazy(() => adCampaigns().then((m) => ({ default: m.CampaignsPage })));
 const CampaignDetailPage = lazy(() => adCampaigns().then((m) => ({ default: m.CampaignDetailPage })));
+const PackagesPage = lazy(() =>
+  import('@/routes/admin/ads/packages').then((m) => ({ default: m.PackagesPage })),
+);
+const market = () => import('@/routes/admin/ads/marketplace');
+const AdvertisersPage = lazy(() => market().then((m) => ({ default: m.AdvertisersPage })));
+const AdvertiserDetailPage = lazy(() => market().then((m) => ({ default: m.AdvertiserDetailPage })));
+const AdProductCategoriesPage = lazy(() => market().then((m) => ({ default: m.AdProductCategoriesPage })));
+const AdvBookingsPage = lazy(() => market().then((m) => ({ default: m.AdvBookingsPage })));
+const AdvBookingPage = lazy(() => market().then((m) => ({ default: m.AdvBookingPage })));
+const AdInventoryPage = lazy(() => market().then((m) => ({ default: m.AdInventoryPage })));
+const AdPaymentsPage = lazy(() => market().then((m) => ({ default: m.AdPaymentsPage })));
+const advertiser = () => import('@/routes/advertiser/pages');
+const AdvertiserHomePage = lazy(() => advertiser().then((m) => ({ default: m.AdvertiserHomePage })));
+const AdvertiserProfilePage = lazy(() => advertiser().then((m) => ({ default: m.AdvertiserProfilePage })));
+const AdvCampaignsPage = lazy(() => advertiser().then((m) => ({ default: m.AdvCampaignsPage })));
+const AdvCampaignPage = lazy(() => advertiser().then((m) => ({ default: m.AdvCampaignPage })));
+const AdvCampaignFormPage = lazy(() => advertiser().then((m) => ({ default: m.AdvCampaignFormPage })));
+const AdvBillingPage = lazy(() => advertiser().then((m) => ({ default: m.AdvBillingPage })));
+const AdvertisePage = lazy(() => import('@/routes/public/advertise'));
+const financeOps = () => import('@/routes/admin/finance-ops');
+const AdminInvoicesPage = lazy(() => financeOps().then((m) => ({ default: m.AdminInvoicesPage })));
+const AdminInvoicePage = lazy(() => financeOps().then((m) => ({ default: m.AdminInvoicePage })));
+const ReceivablesPage = lazy(() => financeOps().then((m) => ({ default: m.ReceivablesPage })));
+const BusinessPaymentsPage = lazy(() => financeOps().then((m) => ({ default: m.BusinessPaymentsPage })));
+const BusinessPaymentPage = lazy(() => financeOps().then((m) => ({ default: m.BusinessPaymentPage })));
+const ReconciliationPage = lazy(() => financeOps().then((m) => ({ default: m.ReconciliationPage })));
+const ReconRunPage = lazy(() => financeOps().then((m) => ({ default: m.ReconRunPage })));
+const payroll = () => import('@/routes/admin/payroll');
+const PayrollRunsPage = lazy(() => payroll().then((m) => ({ default: m.PayrollRunsPage })));
+const PayrollRunPage = lazy(() => payroll().then((m) => ({ default: m.PayrollRunPage })));
+const companyFinance = () => import('@/routes/company/finance');
+const CompanyInvoicesPage = lazy(() => companyFinance().then((m) => ({ default: m.CompanyInvoicesPage })));
+const CompanyInvoicePage = lazy(() => companyFinance().then((m) => ({ default: m.CompanyInvoicePage })));
+const CompanyPaymentsPage = lazy(() => companyFinance().then((m) => ({ default: m.CompanyPaymentsPage })));
+const EarningsPage = lazy(() =>
+  import('@/routes/provider/earnings').then((m) => ({ default: m.EarningsPage })),
+);
 const NotificationsPage = lazy(() =>
   import('@/routes/shared/notifications').then((m) => ({ default: m.NotificationsPage })),
 );
@@ -137,6 +206,7 @@ export const routes: RouteObject[] = [
       { path: 'reset-password', element: withSuspense(<ResetPasswordPage />) },
       { path: 'become-a-provider', element: <BecomeProviderPage /> },
       { path: 'request-a-quote', element: withSuspense(<RequestQuotePage />) },
+      { path: 'advertise', element: withSuspense(<AdvertisePage />) },
       { path: 'services/:slug', element: withSuspense(<CategoryPage />) },
       { path: '*', element: <NotFoundPage /> },
     ],
@@ -156,15 +226,31 @@ export const routes: RouteObject[] = [
         '/admin/verification',
         '/admin/catalogue',
         '/admin/finance',
+        '/admin/invoices',
+        '/admin/business-payments',
+        '/admin/receivables',
+        '/admin/reconciliation',
+        '/admin/payroll',
         '/admin/enquiries',
         '/admin/companies',
         '/admin/jobs',
+        '/admin/work-orders',
+        '/admin/allocation-proposals',
+        '/admin/assignments',
+        '/admin/complaints',
+        '/admin/attendance',
+        '/admin/leave',
         '/admin/advertising',
         '/admin/advertising/analytics',
         '/admin/advertising/ads',
         '/admin/advertising/campaigns',
+        '/admin/advertising/packages',
         '/admin/advertising/placements',
         '/admin/advertising/settings',
+        '/admin/advertising/advertisers',
+        '/admin/advertising/bookings',
+        '/admin/advertising/inventory',
+        '/admin/advertising/payments',
       ]),
       { index: true, element: withSuspense(<AdminDashboardPage />) },
       { path: 'companies', element: withSuspense(<CompaniesPage />) },
@@ -176,10 +262,28 @@ export const routes: RouteObject[] = [
       { path: 'jobs', element: withSuspense(<AdminJobsPage />) },
       { path: 'jobs/new', element: withSuspense(<NewJobPage />) },
       { path: 'jobs/:id', element: withSuspense(<AdminJobPage />) },
+      { path: 'work-orders', element: withSuspense(<WorkOrdersPage />) },
+      { path: 'work-orders/:id', element: withSuspense(<WorkOrderPage />) },
+      { path: 'allocation-proposals', element: withSuspense(<ProposalsQueuePage />) },
+      { path: 'allocation-proposals/:id', element: withSuspense(<ProposalPage />) },
+      { path: 'assignments', element: withSuspense(<AssignmentsAdminPage />) },
+      { path: 'complaints', element: withSuspense(<ComplaintsQueuePage />) },
+      { path: 'complaints/:id', element: withSuspense(<AdminComplaintPage />) },
+      { path: 'attendance', element: withSuspense(<AttendanceAdminPage />) },
+      { path: 'leave', element: withSuspense(<LeaveQueuePage />) },
       { path: 'verification', element: withSuspense(<VerificationPage />) },
       { path: 'verification/:id', element: withSuspense(<RegistrationReviewPage />) },
       { path: 'catalogue', element: withSuspense(<CatalogAdminPage />) },
       { path: 'finance', element: withSuspense(<FinancePage />) },
+      { path: 'invoices', element: withSuspense(<AdminInvoicesPage />) },
+      { path: 'invoices/:id', element: withSuspense(<AdminInvoicePage />) },
+      { path: 'business-payments', element: withSuspense(<BusinessPaymentsPage />) },
+      { path: 'business-payments/:id', element: withSuspense(<BusinessPaymentPage />) },
+      { path: 'receivables', element: withSuspense(<ReceivablesPage />) },
+      { path: 'reconciliation', element: withSuspense(<ReconciliationPage />) },
+      { path: 'reconciliation/:id', element: withSuspense(<ReconRunPage />) },
+      { path: 'payroll', element: withSuspense(<PayrollRunsPage />) },
+      { path: 'payroll/:id', element: withSuspense(<PayrollRunPage />) },
       { path: 'users', element: withSuspense(<UsersPage />) },
       { path: 'users/:id', element: withSuspense(<UserDetailPage />) },
       { path: 'roles', element: withSuspense(<RolesPage />) },
@@ -194,9 +298,17 @@ export const routes: RouteObject[] = [
       { path: 'advertising/ads/:id/edit', element: withSuspense(<EditAdPage />) },
       { path: 'advertising/campaigns', element: withSuspense(<CampaignsPage />) },
       { path: 'advertising/campaigns/:id', element: withSuspense(<CampaignDetailPage />) },
+      { path: 'advertising/packages', element: withSuspense(<PackagesPage />) },
       { path: 'advertising/placements', element: withSuspense(<PlacementsPage />) },
       { path: 'advertising/placements/:placementId', element: withSuspense(<PlacementDetailPage />) },
       { path: 'advertising/settings', element: withSuspense(<AdSettingsPage />) },
+      { path: 'advertising/advertisers', element: withSuspense(<AdvertisersPage />) },
+      { path: 'advertising/advertisers/:id', element: withSuspense(<AdvertiserDetailPage />) },
+      { path: 'advertising/product-categories', element: withSuspense(<AdProductCategoriesPage />) },
+      { path: 'advertising/bookings', element: withSuspense(<AdvBookingsPage />) },
+      { path: 'advertising/bookings/:id', element: withSuspense(<AdvBookingPage />) },
+      { path: 'advertising/inventory', element: withSuspense(<AdInventoryPage />) },
+      { path: 'advertising/payments', element: withSuspense(<AdPaymentsPage />) },
       notificationsRoute,
     ],
   },
@@ -209,6 +321,12 @@ export const routes: RouteObject[] = [
         '/company/enquiries',
         '/company/quotations',
         '/company/jobs',
+        '/company/work-orders',
+        '/company/assignments',
+        '/company/operations',
+        '/company/complaints',
+        '/company/invoices',
+        '/company/payments',
         '/company/sites',
         '/company/users',
       ]),
@@ -220,8 +338,38 @@ export const routes: RouteObject[] = [
       { path: 'quotations/:id', element: withSuspense(<CompanyQuotationPage />) },
       { path: 'jobs', element: withSuspense(<CompanyJobsPage />) },
       { path: 'jobs/:id', element: withSuspense(<CompanyJobPage />) },
+      { path: 'work-orders', element: withSuspense(<CompanyWorkOrdersPage />) },
+      { path: 'work-orders/:id', element: withSuspense(<CompanyWorkOrderPage />) },
+      { path: 'assignments', element: withSuspense(<CompanyAssignmentsPage />) },
+      { path: 'operations', element: withSuspense(<OperationsPage />) },
+      { path: 'complaints', element: withSuspense(<ComplaintsListPage base="/company/complaints" />) },
+      { path: 'complaints/new', element: withSuspense(<NewComplaintPage base="/company/complaints" />) },
+      { path: 'complaints/:id', element: withSuspense(<ComplaintDetailPage base="/company/complaints" />) },
+      { path: 'invoices', element: withSuspense(<CompanyInvoicesPage />) },
+      { path: 'invoices/:id', element: withSuspense(<CompanyInvoicePage />) },
+      { path: 'payments', element: withSuspense(<CompanyPaymentsPage />) },
       { path: 'sites', element: withSuspense(<SitesPage />) },
       { path: 'users', element: withSuspense(<TeamPage />) },
+      notificationsRoute,
+    ],
+  },
+  {
+    path: 'advertiser',
+    element: <AdvertiserPortal />,
+    children: [
+      ...placeholders(ADVERTISER_NAV, [
+        '/advertiser',
+        '/advertiser/campaigns',
+        '/advertiser/billing',
+        '/advertiser/profile',
+      ]),
+      { index: true, element: withSuspense(<AdvertiserHomePage />) },
+      { path: 'campaigns', element: withSuspense(<AdvCampaignsPage />) },
+      { path: 'campaigns/new', element: withSuspense(<AdvCampaignFormPage />) },
+      { path: 'campaigns/:id', element: withSuspense(<AdvCampaignPage />) },
+      { path: 'campaigns/:id/edit', element: withSuspense(<AdvCampaignFormPage />) },
+      { path: 'billing', element: withSuspense(<AdvBillingPage />) },
+      { path: 'profile', element: withSuspense(<AdvertiserProfilePage />) },
       notificationsRoute,
     ],
   },
@@ -229,10 +377,28 @@ export const routes: RouteObject[] = [
     path: 'provider',
     element: <ProviderPortal />,
     children: [
-      ...placeholders(PROVIDER_NAV, ['/provider', '/provider/onboarding', '/provider/workers']),
+      ...placeholders(PROVIDER_NAV, [
+        '/provider',
+        '/provider/onboarding',
+        '/provider/workers',
+        '/provider/invitations',
+        '/provider/assignments',
+        '/provider/leave',
+        '/provider/earnings',
+      ]),
       { index: true, element: withSuspense(<ProviderHomePage />) },
       { path: 'onboarding', element: withSuspense(<OnboardingPage />) },
       { path: 'workers', element: withSuspense(<WorkersPage />) },
+      { path: 'invitations', element: withSuspense(<InvitationsPage />) },
+      { path: 'invitations/:id', element: withSuspense(<InvitationPage />) },
+      { path: 'assignments', element: withSuspense(<MyAssignmentsPage />) },
+      { path: 'assignments/:id', element: withSuspense(<MyAssignmentPage />) },
+      { path: 'check-in', element: withSuspense(<SiteCheckInPage />) },
+      { path: 'leave', element: withSuspense(<LeavePage />) },
+      { path: 'earnings', element: withSuspense(<EarningsPage />) },
+      { path: 'complaints', element: withSuspense(<ComplaintsListPage base="/provider/complaints" />) },
+      { path: 'complaints/new', element: withSuspense(<NewComplaintPage base="/provider/complaints" />) },
+      { path: 'complaints/:id', element: withSuspense(<ComplaintDetailPage base="/provider/complaints" />) },
       notificationsRoute,
     ],
   },

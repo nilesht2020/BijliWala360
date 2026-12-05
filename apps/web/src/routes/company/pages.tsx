@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ArrowLeft, ClipboardList, Eye, MapPin, Plus, Trash2, UserPlus } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeft, Eye, MapPin, Plus, Trash2, UserPlus } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -70,9 +70,11 @@ import {
   LocationFields,
   PositionsTable,
   QuotationDocument,
+  QuotationThread,
+  RequirementDetails,
   StaffingBar,
 } from '@/features/demand/components';
-import { EnquiryForm } from '@/features/demand/enquiry-form';
+import { EnquiryForm, requirementFieldsOf } from '@/features/demand/enquiry-form';
 import { toApiError } from '@/lib/api-client';
 import { formatDate, formatDateTime, formatMobile, formatMoney, humanize } from '@/lib/format';
 
@@ -727,14 +729,15 @@ export function EnquiriesPage() {
 export function NewEnquiryPage() {
   const navigate = useNavigate();
   const sites = useMySites();
+  const company = useMyCompany();
   const { create } = useEnquiryMutations();
   if (sites.isLoading) return <Skeleton className="h-96 w-full" />;
   const active = (sites.data ?? []).filter((s) => s.isActive);
   return (
     <>
       <PageHeader
-        title="New enquiry"
-        description="Describe the people you need. We usually reply with a quotation within one working day."
+        title="Hire technical manpower"
+        description="Describe the people you need, from one technician to hundreds. We usually reply with a quotation within one working day."
       />
       {active.length === 0 ? (
         <EmptyState
@@ -749,6 +752,7 @@ export function NewEnquiryPage() {
             <EnquiryForm
               mode="company"
               sites={active}
+              companyId={company.data?.id}
               pending={create.isPending}
               error={create.error}
               onSubmit={(v, setError) =>
@@ -760,6 +764,7 @@ export function NewEnquiryPage() {
                     schedule: v.schedule,
                     description: v.description,
                     ...(v.budgetPaise !== undefined ? { budgetPaise: v.budgetPaise } : {}),
+                    ...requirementFieldsOf(v),
                   } as Parameters<typeof create.mutate>[0],
                   { onSuccess: (e) => navigate(`/company/enquiries/${e.id}`), onError: setError },
                 )
@@ -821,6 +826,7 @@ export function CompanyEnquiryPage() {
               {e.lines.map((l) => (
                 <li key={l.skillId}>
                   {l.headcount} × {l.skillName}
+                  {l.specialisation ? `, ${l.specialisation}` : ''}
                   {l.minExperienceYears ? ` (${l.minExperienceYears}+ yrs)` : ''}
                 </li>
               ))}
@@ -836,6 +842,9 @@ export function CompanyEnquiryPage() {
           </div>
           {e.statusReason && <Detail label="Note">{e.statusReason}</Detail>}
           <Detail label="Raised">{formatDateTime(e.createdAt)}</Detail>
+          <div className="sm:col-span-2">
+            <RequirementDetails e={e} />
+          </div>
         </CardContent>
       </Card>
       <ConfirmDialog
@@ -905,7 +914,7 @@ export function QuotationsPage() {
             onChange={(e) => setFilter('status', e.target.value || undefined)}
           >
             <option value="">All statuses</option>
-            {['SENT', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'SUPERSEDED'].map((s) => (
+            {['SENT', 'REVISION_REQUESTED', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'SUPERSEDED'].map((s) => (
               <option key={s} value={s}>
                 {humanize(s)}
               </option>
@@ -922,10 +931,12 @@ export function CompanyQuotationPage() {
   const navigate = useNavigate();
   const quotation = useCompanyQuotation(id);
   const company = useMyCompany();
-  const { accept, reject } = useQuotationDecision(id);
+  const { accept, reject, requestRevision, comment } = useQuotationDecision(id);
   const [accepting, setAccepting] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const [revising, setRevising] = useState(false);
   const [reason, setReason] = useState('');
+  const [revisionReason, setRevisionReason] = useState('');
   // A fresh key per confirmation dialog: retries of the same click replay, a new decision does not.
   const [acceptKey, setAcceptKey] = useState(newIdempotencyKey);
   if (quotation.isLoading) return <Skeleton className="h-96 w-full" />;
@@ -933,7 +944,8 @@ export function CompanyQuotationPage() {
   if (!q) return <EmptyState title="Quotation not found" />;
   const decidable = q.status === 'SENT' && q.isLatest;
   const verified = company.data?.status === 'ACTIVE';
-  const error = accept.error ? toApiError(accept.error) : reject.error ? toApiError(reject.error) : null;
+  const failed = accept.error ?? reject.error ?? requestRevision.error;
+  const error = failed ? toApiError(failed) : null;
   return (
     <>
       <Link
@@ -975,6 +987,12 @@ export function CompanyQuotationPage() {
           Rejected on {formatDateTime(q.decision.at)}: {q.decision.reason}
         </Alert>
       )}
+      {q.status === 'REVISION_REQUESTED' && q.revisionRequest && (
+        <Alert tone="info" className="mb-4">
+          You asked for a revision on {formatDateTime(q.revisionRequest.at)}: {q.revisionRequest.reason}. We
+          will send a revised version.
+        </Alert>
+      )}
       <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
         <Card>
           <CardContent className="pt-6">
@@ -1010,11 +1028,29 @@ export function CompanyQuotationPage() {
                   >
                     Accept quotation
                   </Button>
+                  <Button variant="outline" onClick={() => setRevising(true)}>
+                    Request revision
+                  </Button>
                   <Button variant="outline" onClick={() => setRejecting(true)}>
                     Reject
                   </Button>
                 </div>
               )}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Questions</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <QuotationThread
+                comments={q.comments}
+                me="COMPANY"
+                pending={comment.isPending}
+                error={comment.error ? toApiError(comment.error).message : undefined}
+                disabled={!q.isLatest || q.status === 'ACCEPTED'}
+                onPost={(text, done) => comment.mutate(text, { onSuccess: done })}
+              />
             </CardContent>
           </Card>
           {q.terms && (
@@ -1054,6 +1090,25 @@ export function CompanyQuotationPage() {
       >
         <Label htmlFor="reject-reason">Tell us why, so we can revise it</Label>
         <Textarea id="reject-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={revising}
+        onOpenChange={setRevising}
+        title="Ask for a revised quotation?"
+        description="Our sales team will prepare a new version. This one can no longer be accepted."
+        confirmLabel="Request revision"
+        onConfirm={async () => {
+          await requestRevision.mutateAsync(revisionReason);
+          setRevising(false);
+        }}
+      >
+        <Label htmlFor="revision-reason">What should change?</Label>
+        <Textarea
+          id="revision-reason"
+          value={revisionReason}
+          onChange={(e) => setRevisionReason(e.target.value)}
+          rows={3}
+        />
       </ConfirmDialog>
     </>
   );
@@ -1098,6 +1153,9 @@ export function CompanyJobsPage() {
   );
 }
 
+/** Loaded on first use to keep the company pages chunk small. */
+const AssignedStaff = lazy(() => import('@/routes/company/work').then((m) => ({ default: m.AssignedStaff })));
+
 export function CompanyJobPage() {
   const { id = '' } = useParams();
   const job = useCompanyJob(id);
@@ -1135,10 +1193,20 @@ export function CompanyJobPage() {
         </CardContent>
       </Card>
       <PositionsTable positions={j.positions} />
-      <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
-        <ClipboardList className="size-4" aria-hidden />
-        The names of assigned people appear here once allocations are approved.
-      </p>
+      <Suspense fallback={<Skeleton className="mt-4 h-24 w-full" />}>
+        <AssignedStaff jobId={j.id} />
+      </Suspense>
+      <div className="mt-4 flex flex-wrap gap-3 text-sm">
+        <Link className="underline" to="/company/operations">
+          Today&apos;s attendance
+        </Link>
+        <Link
+          className="underline"
+          to={`/company/complaints/new?type=JOB&id=${j.id}&label=${encodeURIComponent(j.jobNo)}`}
+        >
+          Report a problem with this job
+        </Link>
+      </div>
     </>
   );
 }

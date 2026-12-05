@@ -2,13 +2,20 @@
  * Shared status enums. Kept as `as const` tuples so they can feed both Zod (`z.enum`) and
  * Mongoose (`enum:`) without duplication.
  */
-export const USER_TYPES = ['ADMIN', 'COMPANY', 'PROFESSIONAL', 'VENDOR', 'VENDOR_WORKER'] as const;
+export const USER_TYPES = [
+  'ADMIN',
+  'COMPANY',
+  'PROFESSIONAL',
+  'VENDOR',
+  'VENDOR_WORKER',
+  'ADVERTISER',
+] as const;
 export type UserType = (typeof USER_TYPES)[number];
 
 export const USER_STATUSES = ['ACTIVE', 'SUSPENDED', 'DEACTIVATED'] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 
-export const SCOPE_TYPES = ['PLATFORM', 'COMPANY', 'VENDOR'] as const;
+export const SCOPE_TYPES = ['PLATFORM', 'COMPANY', 'VENDOR', 'ADVERTISER'] as const;
 export type ScopeType = (typeof SCOPE_TYPES)[number];
 
 export const PROVIDER_TYPES = ['PROFESSIONAL', 'VENDOR'] as const;
@@ -56,7 +63,15 @@ export const ENQUIRY_STATUSES = [
 ] as const;
 export type EnquiryStatus = (typeof ENQUIRY_STATUSES)[number];
 
-export const QUOTATION_STATUSES = ['DRAFT', 'SENT', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'SUPERSEDED'] as const;
+export const QUOTATION_STATUSES = [
+  'DRAFT',
+  'SENT',
+  'REVISION_REQUESTED',
+  'ACCEPTED',
+  'REJECTED',
+  'EXPIRED',
+  'SUPERSEDED',
+] as const;
 export type QuotationStatus = (typeof QUOTATION_STATUSES)[number];
 
 export const JOB_STATUSES = [
@@ -156,7 +171,7 @@ export type ComplaintStatus = (typeof COMPLAINT_STATUSES)[number];
 export const COMPLAINT_SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
 export type ComplaintSeverity = (typeof COMPLAINT_SEVERITIES)[number];
 
-export const LEDGER_BOOKS = ['REGISTRATION', 'BUSINESS'] as const;
+export const LEDGER_BOOKS = ['REGISTRATION', 'BUSINESS', 'PAYROLL', 'ADVERTISING'] as const;
 export type LedgerBook = (typeof LEDGER_BOOKS)[number];
 
 export const NOTIFICATION_CHANNELS = ['WHATSAPP', 'SMS', 'EMAIL', 'IN_APP'] as const;

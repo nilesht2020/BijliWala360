@@ -10,7 +10,8 @@ export interface AccessTokenClaims {
 export type RoleScope =
   | { type: Extract<ScopeType, 'PLATFORM'> }
   | { type: Extract<ScopeType, 'COMPANY'>; companyId: string; siteIds?: string[] }
-  | { type: Extract<ScopeType, 'VENDOR'>; vendorId: string };
+  | { type: Extract<ScopeType, 'VENDOR'>; vendorId: string }
+  | { type: Extract<ScopeType, 'ADVERTISER'>; advertiserId: string };
 
 export interface ResolvedAccess {
   roleCodes: string[];

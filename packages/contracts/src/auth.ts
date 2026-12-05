@@ -4,7 +4,7 @@ import type { UserType } from './enums';
 import type { Permission } from './permissions';
 
 /** User types that can self-register through mobile OTP (FR-AUTH-01). Admins are created by admins. */
-export const SELF_SIGNUP_USER_TYPES = ['PROFESSIONAL', 'VENDOR', 'COMPANY'] as const;
+export const SELF_SIGNUP_USER_TYPES = ['PROFESSIONAL', 'VENDOR', 'COMPANY', 'ADVERTISER'] as const;
 export type SelfSignupUserType = (typeof SELF_SIGNUP_USER_TYPES)[number];
 
 export const otpCodeSchema = z.string().regex(/^\d{6}$/, 'Enter the 6-digit code');
@@ -65,9 +65,10 @@ export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
 /** Session principal returned by GET /auth/me. */
 export interface SessionScope {
-  type: 'PLATFORM' | 'COMPANY' | 'VENDOR';
+  type: 'PLATFORM' | 'COMPANY' | 'VENDOR' | 'ADVERTISER';
   companyId?: string;
   vendorId?: string;
+  advertiserId?: string;
   siteIds?: string[];
 }
 

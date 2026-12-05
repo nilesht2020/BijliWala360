@@ -673,6 +673,184 @@ describe('Phase 4: companies, enquiries, quotations and jobs', () => {
     expect(file.headers['content-disposition']).toMatch(/^inline; filename=".*\.pdf"$/);
   });
 
+  describe('Phase 5A: requirement form and quotation decisions', () => {
+    const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(300, 0x20), Buffer.from('\n%%EOF')]);
+
+    async function uploadRequirementDoc(token: string, companyId: string) {
+      const intent = await t
+        .http()
+        .post(api('/documents/upload-intent'))
+        .set(bearer(token))
+        .send({
+          typeCode: 'REQUIREMENT_DOC',
+          owner: { type: 'COMPANY', id: companyId },
+          fileName: 'boq.pdf',
+          mime: 'application/pdf',
+          sizeBytes: PDF.length,
+        })
+        .expect(201);
+      await t
+        .http()
+        .put(intent.body.data.uploadUrl)
+        .set('Content-Type', 'application/pdf')
+        .send(PDF)
+        .expect(200);
+      const done = await t
+        .http()
+        .post(api(`/documents/${intent.body.data.documentId}/complete`))
+        .set(bearer(token))
+        .expect(200);
+      return done.body.data.id as string;
+    }
+
+    it('stores the extended requirement fields and only accepts the company’s own documents', async () => {
+      const c = await companyWithSite();
+      const other = await companyWithSite();
+      const own = await uploadRequirementDoc(c.token, c.companyId);
+      const foreign = await uploadRequirementDoc(other.token, other.companyId);
+      const body = {
+        ...enquiryBody(c.siteId),
+        lines: [
+          { skillId, headcount: 120, minExperienceYears: 2, specialisation: 'Clean-room housekeeping' },
+        ],
+        project: { name: 'Pune plant expansion', type: 'INDUSTRIAL', expectedCompletion: '2030-12-31' },
+        manpower: {
+          qualification: 'ITI',
+          certificates: ['Safety induction'],
+          dutyHoursPerDay: 8,
+          shiftsPerDay: 2,
+          nightShift: true,
+          weeklyOff: [0],
+          expectedJoiningDate: '2030-01-05',
+          contractDurationDays: 180,
+        },
+        commercial: {
+          billingPreference: 'MONTHLY',
+          accommodationProvided: true,
+          foodProvided: false,
+          transportProvided: true,
+          safetyEquipmentProvided: true,
+          specialConditions: 'Workers must carry ID at the gate.',
+        },
+      };
+      await t
+        .http()
+        .post(api('/enquiries'))
+        .set(bearer(c.token))
+        .send({ ...body, attachmentDocIds: [foreign] })
+        .expect(400);
+      const created = await t
+        .http()
+        .post(api('/enquiries'))
+        .set(bearer(c.token))
+        .send({ ...body, attachmentDocIds: [own] })
+        .expect(201);
+      expect(created.body.data).toMatchObject({
+        enquiryNo: expect.stringMatching(/^ENQ-\d{6}$/),
+        status: 'NEW',
+        totalHeadcount: 120,
+        project: { name: 'Pune plant expansion', type: 'INDUSTRIAL' },
+        manpower: { nightShift: true, shiftsPerDay: 2 },
+        commercial: { billingPreference: 'MONTHLY', accommodationProvided: true },
+        attachmentDocIds: [own],
+        lines: [{ specialisation: 'Clean-room housekeeping' }],
+      });
+      const outbox = await t.connection
+        .collection('outbox_events')
+        .find({ 'payload.eventType': 'enquiry.submitted' })
+        .toArray();
+      expect(outbox.length).toBeGreaterThan(0);
+    });
+
+    it('revision request moves the quotation to REVISION_REQUESTED and v2 supersedes it', async () => {
+      const c = await companyWithSite();
+      const { enquiryId, quotationId } = await quotedEnquiry(c);
+
+      // Clarification thread: company asks, Sales answers; both see it.
+      await t
+        .http()
+        .post(api(`/quotations/${quotationId}/comments`))
+        .set(bearer(c.token))
+        .send({ text: 'Does the rate include uniforms?' })
+        .expect(201);
+      await t
+        .http()
+        .post(api(`/admin/quotations/${quotationId}/comments`))
+        .set(bearer(opsToken))
+        .send({ text: 'Yes, two sets per person.' })
+        .expect(201);
+      const seen = await t
+        .http()
+        .get(api(`/quotations/${quotationId}`))
+        .set(bearer(c.token))
+        .expect(200);
+      expect(seen.body.data.comments.map((x: { side: string }) => x.side)).toEqual(['COMPANY', 'ADMIN']);
+      expect(seen.body.data.status).toBe('SENT');
+
+      const requested = await t
+        .http()
+        .post(api(`/quotations/${quotationId}/revision-request`))
+        .set(bearer(c.token))
+        .send({ reason: 'Please quote monthly rates for housekeeping.' })
+        .expect(200);
+      expect(requested.body.data).toMatchObject({
+        status: 'REVISION_REQUESTED',
+        revisionRequest: { reason: 'Please quote monthly rates for housekeeping.' },
+      });
+      let enquiry = await t
+        .http()
+        .get(api(`/admin/enquiries/${enquiryId}`))
+        .set(bearer(opsToken))
+        .expect(200);
+      expect(enquiry.body.data.status).toBe('IN_REVIEW');
+
+      // It can no longer be accepted, and a second request is refused.
+      await t
+        .http()
+        .post(api(`/quotations/${quotationId}/accept`))
+        .set(bearer(c.token))
+        .set('Idempotency-Key', `rr-${Date.now()}`)
+        .expect(422);
+      await t
+        .http()
+        .post(api(`/quotations/${quotationId}/revision-request`))
+        .set(bearer(c.token))
+        .send({ reason: 'Again' })
+        .expect(422);
+
+      const queue = await t
+        .http()
+        .get(api('/admin/quotations?status=REVISION_REQUESTED'))
+        .set(bearer(opsToken))
+        .expect(200);
+      expect(queue.body.data.map((q: { id: string }) => q.id)).toContain(quotationId);
+
+      const v2 = await t
+        .http()
+        .post(api(`/admin/quotations/${quotationId}/revise`))
+        .set(bearer(opsToken))
+        .expect(200);
+      expect(v2.body.data).toMatchObject({ version: 2, status: 'DRAFT' });
+      const v1 = await t
+        .http()
+        .get(api(`/admin/quotations/${quotationId}`))
+        .set(bearer(opsToken))
+        .expect(200);
+      expect(v1.body.data).toMatchObject({ status: 'SUPERSEDED', isLatest: false });
+      await t
+        .http()
+        .post(api(`/admin/quotations/${v2.body.data.id}/send`))
+        .set(bearer(opsToken))
+        .expect(200);
+      enquiry = await t
+        .http()
+        .get(api(`/admin/enquiries/${enquiryId}`))
+        .set(bearer(opsToken))
+        .expect(200);
+      expect(enquiry.body.data).toMatchObject({ status: 'QUOTED', latestQuotation: { version: 2 } });
+    });
+  });
+
   it('job lifecycle: hold/resume, headcount guard, schedule impact, cancellation event', async () => {
     const c = await companyWithSite();
     await activate(c.companyId);

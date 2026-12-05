@@ -16,13 +16,17 @@ export interface NavItem {
   end?: boolean;
   /** Hide the entry unless the user holds this permission (the API enforces it anyway). */
   permission?: Permission;
+  /** Show the entry when the user holds any of these permissions. */
+  permissions?: Permission[];
   /** Optional sidebar section heading; consecutive items with the same group are listed under it. */
   group?: string;
 }
 
 function useVisibleNav(items: NavItem[]): NavItem[] {
   const { can } = useAuth();
-  return items.filter((i) => !i.permission || can(i.permission));
+  return items.filter(
+    (i) => (!i.permission || can(i.permission)) && (!i.permissions || i.permissions.some((p) => can(p))),
+  );
 }
 
 /**
@@ -66,6 +70,7 @@ export function Logo({ className }: { className?: string }) {
 const PUBLIC_LINKS = [
   { to: '/request-a-quote', label: 'Hire Us' },
   { to: '/become-a-provider', label: 'Register' },
+  { to: '/advertise', label: 'Advertise' },
 ] as const;
 
 export function PublicLayout() {

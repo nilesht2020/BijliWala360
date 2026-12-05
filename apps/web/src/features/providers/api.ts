@@ -6,6 +6,8 @@ import type {
   DocumentView,
   OfflinePaymentInput,
   OnlineOrderResponse,
+  PolicyCode,
+  PolicyView,
   ProfessionalUpdateInput,
   ProfessionalView,
   PublicCategoryDetail,
@@ -119,7 +121,21 @@ export function useProfessionalMutations() {
         api.put<ProfessionalView>('/professionals/me/skills', { skills }),
       ...opts,
     }),
+    declaration: useMutation({
+      mutationFn: (accepted: Array<{ code: PolicyCode; version: string }>) =>
+        api.put<ProfessionalView>('/professionals/me/declaration', { accepted }),
+      ...opts,
+    }),
   };
+}
+
+/** Policies accepted in the employee declaration, with their current versions (FR-TEC-05). */
+export function usePolicies() {
+  return useQuery({
+    queryKey: ['public', 'policies'],
+    queryFn: () => api.get<PolicyView[]>('/public/policies/current'),
+    staleTime: 5 * 60_000,
+  });
 }
 
 export function useVendorMutations(onCreated?: () => Promise<void>) {

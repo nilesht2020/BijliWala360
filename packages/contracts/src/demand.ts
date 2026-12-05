@@ -9,6 +9,7 @@ import {
 } from './common';
 import { companyCreateSchema, siteInputSchema, type GstAddress } from './companies';
 import { ENQUIRY_STATUSES, QUOTATION_STATUSES, type EnquiryStatus, type QuotationStatus } from './enums';
+import { QUALIFICATION_LEVELS } from './providers';
 import type { SupplyType } from './tax';
 
 /* ================================================================ shared schedule parts */
@@ -35,9 +36,66 @@ export const enquiryLineSchema = z
     skillId: objectIdSchema,
     headcount: z.number().int().min(1).max(500),
     minExperienceYears: z.number().int().min(0).max(40).optional(),
+    specialisation: z.string().trim().max(100).optional(),
     notes: z.string().trim().max(300).optional(),
   })
   .strict();
+
+/* ---------------------------------------------------------------- requirement form (FR-CLR-02) */
+
+export const PROJECT_TYPES = [
+  'CONSTRUCTION',
+  'INDUSTRIAL',
+  'COMMERCIAL',
+  'RESIDENTIAL',
+  'INFRASTRUCTURE',
+  'MAINTENANCE',
+  'OTHER',
+] as const;
+export type ProjectType = (typeof PROJECT_TYPES)[number];
+
+export const projectInfoSchema = z
+  .object({
+    name: z.string().trim().min(2).max(150),
+    type: z.enum(PROJECT_TYPES),
+    expectedCompletion: localDateSchema.optional(),
+  })
+  .strict();
+export type ProjectInfo = z.infer<typeof projectInfoSchema>;
+
+export const manpowerTermsSchema = z
+  .object({
+    qualification: z.enum(QUALIFICATION_LEVELS).optional(),
+    certificates: z.array(z.string().trim().min(2).max(100)).max(20).default([]),
+    dutyHoursPerDay: z.number().int().min(1).max(24).optional(),
+    shiftsPerDay: z.number().int().min(1).max(3).optional(),
+    nightShift: z.boolean().default(false),
+    weeklyOff: z.array(z.number().int().min(0).max(6)).max(7).default([]),
+    expectedJoiningDate: localDateSchema.optional(),
+    contractDurationDays: z.number().int().min(1).max(1825).optional(),
+  })
+  .strict();
+export type ManpowerTerms = z.infer<typeof manpowerTermsSchema>;
+
+export const BILLING_PREFERENCES = ['DAILY', 'MONTHLY'] as const;
+
+export const requirementCommercialSchema = z
+  .object({
+    billingPreference: z.enum(BILLING_PREFERENCES),
+    accommodationProvided: z.boolean().default(false),
+    foodProvided: z.boolean().default(false),
+    transportProvided: z.boolean().default(false),
+    safetyEquipmentProvided: z.boolean().default(false),
+    specialConditions: z.string().trim().max(2000).optional(),
+  })
+  .strict();
+export type RequirementCommercial = z.infer<typeof requirementCommercialSchema>;
+
+/** Uploaded company documents of type REQUIREMENT_DOC (requirement, BOQ, site details). */
+const attachmentDocIdsSchema = z
+  .array(objectIdSchema)
+  .max(10)
+  .refine((ids) => new Set(ids).size === ids.length, 'Each document may be attached once');
 
 export const enquiryScheduleSchema = z
   .object({
@@ -64,9 +122,14 @@ const enquiryBody = {
   schedule: enquiryScheduleSchema,
   description: z.string().trim().min(10, 'Describe the work in a few words').max(2000),
   budgetPaise: paiseSchema.optional(),
+  project: projectInfoSchema.optional(),
+  manpower: manpowerTermsSchema.optional(),
+  commercial: requirementCommercialSchema.optional(),
 };
 
-export const enquiryCreateSchema = z.object({ ...enquiryBody, siteId: objectIdSchema }).strict();
+export const enquiryCreateSchema = z
+  .object({ ...enquiryBody, siteId: objectIdSchema, attachmentDocIds: attachmentDocIdsSchema.optional() })
+  .strict();
 export type EnquiryCreateInput = z.infer<typeof enquiryCreateSchema>;
 
 export const adminEnquiryCreateSchema = enquiryCreateSchema.extend({ companyId: objectIdSchema }).strict();
@@ -94,7 +157,7 @@ export const publicEnquirySchema = z
 export type PublicEnquiryInput = z.infer<typeof publicEnquirySchema>;
 
 export const enquiryUpdateSchema = z
-  .object({ ...enquiryBody, siteId: objectIdSchema })
+  .object({ ...enquiryBody, siteId: objectIdSchema, attachmentDocIds: attachmentDocIdsSchema })
   .partial()
   .strict();
 export type EnquiryUpdateInput = z.infer<typeof enquiryUpdateSchema>;
@@ -160,6 +223,12 @@ export interface EnquiryView {
   schedule: EnquirySchedule;
   description: string;
   budgetPaise?: number;
+  project?: ProjectInfo;
+  manpower?: ManpowerTerms;
+  commercial?: RequirementCommercial;
+  attachmentDocIds: string[];
+  /** Total heads asked for across all lines. */
+  totalHeadcount: number;
   status: EnquiryStatus;
   statusReason?: string;
   assignedTo?: { id: string; name: string };
@@ -275,9 +344,27 @@ export type QuotationInput = z.input<typeof quotationInputSchema>;
 
 export const quotationRejectSchema = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
 
+/** FR-CLR-05: the company asks for a revised version instead of accepting or rejecting. */
+export const quotationRevisionRequestSchema = z
+  .object({ reason: z.string().trim().min(3, 'Say what should change').max(2000) })
+  .strict();
+
+/** FR-CLR-05: clarification questions and answers, threaded on the quotation. */
+export const quotationCommentSchema = z.object({ text: z.string().trim().min(1).max(2000) }).strict();
+
+export interface QuotationCommentView {
+  id: string;
+  side: 'COMPANY' | 'ADMIN';
+  by: string;
+  byName?: string;
+  at: string;
+  text: string;
+}
+
 export const QUOTATION_TRANSITIONS: Record<QuotationStatus, readonly QuotationStatus[]> = {
   DRAFT: ['SENT'],
-  SENT: ['ACCEPTED', 'REJECTED', 'EXPIRED', 'SUPERSEDED'],
+  SENT: ['ACCEPTED', 'REJECTED', 'EXPIRED', 'SUPERSEDED', 'REVISION_REQUESTED'],
+  REVISION_REQUESTED: ['SUPERSEDED'],
   ACCEPTED: [],
   REJECTED: [],
   EXPIRED: [],
@@ -332,6 +419,8 @@ export interface QuotationView {
   status: QuotationStatus;
   sentAt?: string;
   decision?: { by: string; byName?: string; at: string; reason?: string };
+  revisionRequest?: { by: string; byName?: string; at: string; reason: string };
+  comments: QuotationCommentView[];
   jobId?: string;
   hasPdf: boolean;
   createdAt: string;
@@ -352,6 +441,9 @@ export interface QuotationAcceptResult {
   quotation: QuotationView;
   jobId: string;
   jobNo: string;
+  /** The draft work order created with the job (FR-WO-01). */
+  workOrderId: string;
+  workOrderNo: string;
 }
 
 export const quotationListQuerySchema = paginationQuerySchema

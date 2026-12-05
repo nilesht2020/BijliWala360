@@ -91,6 +91,7 @@ const FIELD_LABELS: Record<AdTargetingField, string> = {
   deviceType: 'Device',
   language: 'Language code',
   dayOfWeek: 'Day of week',
+  state: 'State (GST code)',
 };
 
 /** ISO instant -> value for <input type="datetime-local"> in the browser's time zone. */

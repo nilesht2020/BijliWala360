@@ -131,10 +131,48 @@ export function sniffMime(head: Buffer): string | null {
     return 'image/png';
   if (head.subarray(0, 4).toString('latin1') === 'RIFF' && head.subarray(8, 12).toString('latin1') === 'WEBP')
     return 'image/webp';
+  // XLSX is a zip container (bank statements).
+  if (head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04)
+    return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  // Plain-text CSV (bank statements): printable bytes only, a field delimiter, and not markup.
+  const text = head.toString('latin1');
+  if (
+    head.length > 0 &&
+    head.every((b) => b === 0x09 || b === 0x0a || b === 0x0d || b >= 0x20) &&
+    [',', ';', String.fromCharCode(9)].some((d) => text.includes(d)) &&
+    !text.trimStart().startsWith('<')
+  )
+    return 'text/csv';
   return null;
 }
 
 const DEFAULT_TYPES: DocumentTypeInput[] = [
+  {
+    code: 'BANK_STATEMENT',
+    name: 'Bank statement',
+    description: 'CSV or XLSX statement for bank reconciliation (FR-REC-02).',
+    ownerTypes: ['PLATFORM'],
+    allowedMime: ['text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+    maxSizeBytes: 5 * 1024 * 1024,
+    hasExpiry: false,
+    captureNumber: false,
+    isSensitive: true,
+    reminderDaysBefore: [],
+    isActive: true,
+  },
+  {
+    code: 'ATTENDANCE_SELFIE',
+    name: 'Attendance selfie',
+    description: 'Optional photo taken at check-in (FR-ATT-01).',
+    ownerTypes: ['PROFESSIONAL', 'VENDOR_WORKER'],
+    allowedMime: ['image/jpeg', 'image/png', 'image/webp'],
+    maxSizeBytes: 3 * 1024 * 1024,
+    hasExpiry: false,
+    captureNumber: false,
+    isSensitive: false,
+    reminderDaysBefore: [],
+    isActive: true,
+  },
   {
     code: 'PHOTO',
     name: 'Profile photo',
@@ -258,9 +296,57 @@ const DEFAULT_TYPES: DocumentTypeInput[] = [
     isActive: true,
   },
   {
+    code: 'RESUME',
+    name: 'Resume / CV',
+    ownerTypes: ['PROFESSIONAL'],
+    allowedMime: ['application/pdf', 'image/jpeg', 'image/png'],
+    maxSizeBytes: 5 * 1024 * 1024,
+    hasExpiry: false,
+    captureNumber: false,
+    isSensitive: false,
+    reminderDaysBefore: [],
+    isActive: true,
+  },
+  {
+    code: 'QUALIFICATION_CERT',
+    name: 'Qualification certificate (ITI, Diploma or Degree)',
+    ownerTypes: ['PROFESSIONAL', 'VENDOR_WORKER'],
+    allowedMime: ['application/pdf', 'image/jpeg', 'image/png'],
+    maxSizeBytes: 5 * 1024 * 1024,
+    hasExpiry: false,
+    captureNumber: false,
+    isSensitive: false,
+    reminderDaysBefore: [],
+    isActive: true,
+  },
+  {
+    code: 'EXPERIENCE_CERT',
+    name: 'Experience certificate',
+    ownerTypes: ['PROFESSIONAL', 'VENDOR_WORKER'],
+    allowedMime: ['application/pdf', 'image/jpeg', 'image/png'],
+    maxSizeBytes: 5 * 1024 * 1024,
+    hasExpiry: false,
+    captureNumber: false,
+    isSensitive: false,
+    reminderDaysBefore: [],
+    isActive: true,
+  },
+  {
+    code: 'REQUIREMENT_DOC',
+    name: 'Requirement document, BOQ or site details',
+    ownerTypes: ['COMPANY'],
+    allowedMime: ['application/pdf', 'image/jpeg', 'image/png'],
+    maxSizeBytes: 10 * 1024 * 1024,
+    hasExpiry: false,
+    captureNumber: false,
+    isSensitive: false,
+    reminderDaysBefore: [],
+    isActive: true,
+  },
+  {
     code: 'PAYMENT_PROOF',
     name: 'Payment proof',
-    ownerTypes: ['PROFESSIONAL', 'VENDOR', 'COMPANY'],
+    ownerTypes: ['PROFESSIONAL', 'VENDOR', 'COMPANY', 'PLATFORM'],
     allowedMime: ['application/pdf', 'image/jpeg', 'image/png'],
     maxSizeBytes: 5 * 1024 * 1024,
     hasExpiry: false,
@@ -326,6 +412,8 @@ export class DocumentsService implements OnApplicationBootstrap {
     for (const t of DEFAULT_TYPES) {
       try {
         await this.types.updateOne({ code: t.code }, { $setOnInsert: t }, { upsert: true });
+        // Later releases may let new owner types use a built-in type (e.g. staff payment proofs).
+        await this.types.updateOne({ code: t.code }, { $addToSet: { ownerTypes: { $each: t.ownerTypes } } });
       } catch (err) {
         if ((err as { code?: number }).code !== 11000) throw err;
       }
@@ -510,7 +598,7 @@ export class DocumentsService implements OnApplicationBootstrap {
         outcome = { status: 'REJECTED_TYPE', reason: 'The uploaded file size does not match.' };
       } else {
         const content = await this.storage.getBuffer(doc.storageKey, type.maxSizeBytes);
-        const sniffed = sniffMime(content.subarray(0, 16));
+        const sniffed = sniffMime(content.subarray(0, 512));
         if (!sniffed || sniffed !== doc.mime || !(type.allowedMime as string[]).includes(sniffed)) {
           outcome = {
             status: 'REJECTED_TYPE',
@@ -624,6 +712,44 @@ export class DocumentsService implements OnApplicationBootstrap {
     return requiredCodes.filter((c) => !present.includes(c));
   }
 
+  /**
+   * For matching and allocation (FR-MAT-02): per owner, the required type codes that are NOT
+   * covered by a verified document valid through `until` (no expiry, or expiring on/after it).
+   */
+  async missingValidTypesByOwner(
+    ownerType: DocumentOwnerType,
+    ownerIds: Types.ObjectId[],
+    requiredCodes: string[],
+    until: string,
+  ): Promise<Map<string, string[]>> {
+    const result = new Map<string, string[]>();
+    if (requiredCodes.length === 0 || ownerIds.length === 0) return result;
+    const docs = await this.documents
+      .find(
+        {
+          'owner.type': ownerType,
+          'owner.id': { $in: ownerIds },
+          typeCode: { $in: requiredCodes },
+          status: 'VERIFIED',
+          $or: [{ expiresOn: { $exists: false } }, { expiresOn: { $gte: until } }],
+        },
+        { owner: 1, typeCode: 1 },
+      )
+      .lean<Pick<DocumentDoc, 'owner' | 'typeCode'>[]>()
+      .exec();
+    const have = new Map<string, Set<string>>();
+    for (const d of docs) {
+      const key = d.owner.id.toHexString();
+      have.set(key, (have.get(key) ?? new Set()).add(d.typeCode));
+    }
+    for (const id of ownerIds) {
+      const set = have.get(id.toHexString());
+      const missing = requiredCodes.filter((c) => !set?.has(c));
+      if (missing.length > 0) result.set(id.toHexString(), missing);
+    }
+    return result;
+  }
+
   /** Required types not yet VERIFIED (approval gate). */
   async unverifiedTypes(
     ownerType: DocumentOwnerType,
@@ -662,6 +788,19 @@ export class DocumentsService implements OnApplicationBootstrap {
         { field: 'proofDocId' },
       ]);
     }
+  }
+
+  /** The bytes of a clean document of the given owner and type (server-side processing, e.g. statements). */
+  async contentOf(
+    id: string,
+    ownerType: DocumentOwnerType,
+    ownerId: string,
+    typeCode: string,
+  ): Promise<{ buffer: Buffer; mime: string }> {
+    await this.assertUsable(id, ownerType, ownerId, typeCode);
+    const doc = (await this.documents.findById(id).lean<DocumentDoc>().exec()) as DocumentDoc;
+    const type = await this.getType(typeCode);
+    return { buffer: await this.storage.getBuffer(doc.storageKey, type.maxSizeBytes), mime: doc.mime };
   }
 
   async downloadUrl(

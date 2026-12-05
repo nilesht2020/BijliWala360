@@ -14,6 +14,8 @@ import type {
 import { actorFromUser, AuditService, type AuditContext } from '../../core/audit/audit.service';
 import type { AuthUser } from '../../core/auth/auth.types';
 import { vendorIdsOf } from '../../core/auth/guards';
+import { BusinessConfigService } from '../../core/business-config/business-config.service';
+import { SequenceService } from '../../core/database/sequence.service';
 import { TransactionRunner } from '../../core/database/transaction-runner';
 import { DomainError, NotFoundError } from '../../core/errors/domain-error';
 import { DocumentsService } from '../documents/documents.service';
@@ -21,6 +23,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { PersonsService } from '../persons/persons.module';
 import { PlansService, snapshotOf } from '../plans/plans.module';
 import {
+  declarationGap,
   professionalGaps,
   ProfessionalsService,
   type ProfessionalDoc,
@@ -149,9 +152,35 @@ export class RegistrationsService {
     private readonly persons: PersonsService,
     private readonly users: UsersService,
     private readonly notifications: NotificationsService,
+    private readonly roles: RolesService,
+    private readonly sequences: SequenceService,
+    private readonly config: BusinessConfigService,
     private readonly txn: TransactionRunner,
     private readonly audit: AuditService,
   ) {}
+
+  /** A plan with a zero total skips payment entirely (FR-TEC-08). */
+  private static feeSettled(reg: RegistrationDoc): boolean {
+    return (
+      reg.payment.status === 'PAID' ||
+      reg.payment.status === 'WAIVED' ||
+      (!!reg.planSnapshot && reg.planSnapshot.totalPaise === 0)
+    );
+  }
+
+  /** Tells verification officers (HR) that a registration has entered their queue (FR-TEC-06). */
+  private async notifyVerifiers(reg: RegistrationDoc, session: ClientSession): Promise<void> {
+    const officers = await this.roles.userIdsWithRole('VERIFICATION_OFFICER');
+    await this.notifications.request(
+      {
+        eventType: 'registration.awaiting_verification',
+        priority: 'NORMAL',
+        recipients: officers.map((u) => ({ userId: u.toHexString() })),
+        data: { name: reg.providerName, providerType: reg.providerType, id: reg._id.toHexString() },
+      },
+      session,
+    );
+  }
 
   async ensure(p: ProviderRef, session?: ClientSession): Promise<RegistrationDoc> {
     const doc = await this.registrations
@@ -244,13 +273,14 @@ export class RegistrationsService {
     const types = new Map((await this.documents.listTypes(true)).map((t) => [t.code, t.name]));
     const missingProfile =
       p.type === 'PROFESSIONAL'
-        ? professionalGaps(p.doc)
+        ? [...professionalGaps(p.doc), ...declarationGap(p.doc, await this.config.get('policy.versions'))]
         : vendorGaps(p.doc, reg.planSnapshot?.gstinRequired ?? false);
     return {
       planSelected: !!reg.planSnapshot,
       missingProfile,
       missingDocuments: missingCodes.map((code) => ({ code, name: types.get(code) ?? code })),
       requiredDocuments: required.map((code) => ({ code, name: types.get(code) ?? code })),
+      paymentRequired: !reg.planSnapshot || reg.planSnapshot.totalPaise > 0,
       canSubmit: !!reg.planSnapshot && missingProfile.length === 0 && missingCodes.length === 0,
     };
   }
@@ -289,8 +319,9 @@ export class RegistrationsService {
         ready.missingDocuments.map((d) => ({ field: d.code, message: d.name })),
       );
     }
-    const paid = reg.payment.status === 'PAID' || reg.payment.status === 'WAIVED';
+    const paid = RegistrationsService.feeSettled(reg);
     const account = await this.users.getById(user.id);
+    const employeePrefix = await this.config.get('employee.prefix');
     try {
       const updated = await this.txn.run(async (session) => {
         if (p.type === 'PROFESSIONAL') {
@@ -308,6 +339,10 @@ export class RegistrationsService {
             session,
           );
           await this.professionals.linkPerson(p.doc._id, person._id, session);
+          if (!p.doc.employeeNo) {
+            const employeeNo = await this.sequences.formatted('employee', employeePrefix, 6, session);
+            await this.professionals.assignEmployeeNo(p.doc._id, employeeNo, session);
+          }
         }
         await this.providers.transition(
           { type: p.type, id: p.doc._id },
@@ -330,6 +365,20 @@ export class RegistrationsService {
           )
           .lean<RegistrationDoc>()
           .exec();
+        const submitted = doc as RegistrationDoc;
+        if (p.type === 'PROFESSIONAL') {
+          const fresh = await this.professionals.getById(p.doc._id.toHexString(), session);
+          await this.notifications.request(
+            {
+              eventType: 'registration.submitted',
+              priority: 'NORMAL',
+              recipients: [{ userId: user.id }],
+              data: { name: fresh.fullName, employeeNo: fresh.employeeNo ?? '' },
+            },
+            session,
+          );
+        }
+        if (paid) await this.notifyVerifiers(submitted, session);
         await this.audit.record(
           {
             actor: actorFromUser(user),
@@ -390,6 +439,7 @@ export class RegistrationsService {
         { $set: { 'verification.status': 'PENDING' } },
         { session },
       );
+      await this.notifyVerifiers(reg, session);
     }
   }
 
@@ -542,7 +592,7 @@ export class RegistrationsService {
 
   async approve(id: string, user: AuthUser, ctx: AuditContext): Promise<RegistrationView> {
     const reg = await this.getById(id);
-    if (reg.payment.status !== 'PAID' && reg.payment.status !== 'WAIVED') {
+    if (!RegistrationsService.feeSettled(reg)) {
       throw new DomainError('INVALID_STATE_TRANSITION', 'The registration fee has not been received.');
     }
     const required = await this.requiredDocTypesFor(reg);

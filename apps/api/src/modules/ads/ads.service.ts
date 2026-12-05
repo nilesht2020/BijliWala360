@@ -29,6 +29,7 @@ import { SequenceService } from '../../core/database/sequence.service';
 import { TransactionRunner } from '../../core/database/transaction-runner';
 import { DomainError, ForbiddenError, NotFoundError } from '../../core/errors/domain-error';
 import { AdAssetsService } from './assets.service';
+import { packageMismatchError, placementsOutsidePackage } from './domain/packages';
 import { assertDeletable, EXPIRABLE_STATUSES, stateAfterEdit, transition } from './domain/ad-state';
 import {
   AD_CAMPAIGN_MODEL,
@@ -227,7 +228,7 @@ export class AdsService {
   async create(input: AdvertisementInput, user: AuthUser, ctx?: AuditContext): Promise<AdvertisementView> {
     const creative = await this.creativeFor(input);
     await this.assertPlacementsAccept(input);
-    await this.assertCampaign(input.campaignId);
+    await this.assertCampaign(input.campaignId, input.placementIds);
     const prefix = await this.config.get('ads.adPrefix');
 
     const id = await this.txn.run(async (session) => {
@@ -276,7 +277,7 @@ export class AdsService {
         ? { ...before.creative, altText: input.creative.altText }
         : await this.creativeFor(input);
     await this.assertPlacementsAccept(input);
-    await this.assertCampaign(input.campaignId);
+    await this.assertCampaign(input.campaignId, input.placementIds);
 
     const approvalRequired = await this.config.get('ads.approvalRequired');
     const material = isMaterialChange(before, input);
@@ -507,11 +508,20 @@ export class AdsService {
       );
   }
 
-  private async assertCampaign(campaignId: string | null | undefined): Promise<void> {
+  /** The campaign exists and, when it is sold on a package, the package covers the ad's placements. */
+  private async assertCampaign(
+    campaignId: string | null | undefined,
+    placementIds: readonly string[],
+  ): Promise<void> {
     if (!campaignId) return;
-    const exists = await this.campaigns.exists({ _id: new Types.ObjectId(campaignId), deletedAt: null });
-    if (!exists)
+    const campaign = await this.campaigns
+      .findOne({ _id: new Types.ObjectId(campaignId), deletedAt: null }, { packageSnapshot: 1 })
+      .lean<Pick<AdCampaignDoc, '_id' | 'packageSnapshot'>>()
+      .exec();
+    if (!campaign)
       throw new DomainError('VALIDATION_FAILED', 'That campaign does not exist.', [{ field: 'campaignId' }]);
+    const outside = placementsOutsidePackage(campaign.packageSnapshot, placementIds);
+    if (outside.length) throw packageMismatchError(campaign.packageSnapshot!.name, outside);
   }
 
   private fieldsFrom(input: AdvertisementInput, creative: AdCreativeDoc): Partial<AdDoc> {

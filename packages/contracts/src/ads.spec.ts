@@ -9,6 +9,9 @@ import {
   AD_PLACEMENT_IDS,
   AD_PLACEMENT_REGISTRY,
   adCampaignInputSchema,
+  adPackageEstimate,
+  adPackageInputSchema,
+  inclusiveDays,
   adScheduleSchema,
   adStatusChangeSchema,
   adTargetingSchema,
@@ -175,6 +178,69 @@ describe('status changes and campaigns', () => {
   });
 });
 
+describe('ad packages', () => {
+  const valid = {
+    name: 'Home banner monthly',
+    pricingModel: 'FIXED_MONTHLY',
+    placementIds: ['AD_HOME_TOP'],
+    pricePaise: 1_500_000,
+    effectiveFrom: '2026-12-01',
+  } as const;
+
+  it('accepts a package and rejects bad prices, placements and dates', () => {
+    expect(adPackageInputSchema.safeParse(valid).success).toBe(true);
+    expect(adPackageInputSchema.safeParse({ ...valid, pricePaise: 0 }).success).toBe(false);
+    expect(adPackageInputSchema.safeParse({ ...valid, pricePaise: 10.5 }).success).toBe(false);
+    expect(adPackageInputSchema.safeParse({ ...valid, placementIds: [] }).success).toBe(false);
+    expect(adPackageInputSchema.safeParse({ ...valid, placementIds: ['AD_NOPE'] }).success).toBe(false);
+    expect(
+      adPackageInputSchema.safeParse({ ...valid, placementIds: ['AD_HOME_TOP', 'AD_HOME_TOP'] }).success,
+    ).toBe(false);
+    expect(adPackageInputSchema.safeParse({ ...valid, gstRateBp: 3000 }).success).toBe(false);
+    expect(adPackageInputSchema.safeParse({ ...valid, effectiveTo: '2026-11-30' }).success).toBe(false);
+    expect(adPackageInputSchema.safeParse({ ...valid, extra: 1 }).success).toBe(false);
+  });
+
+  it('counts campaign days inclusively', () => {
+    expect(inclusiveDays('2026-12-01', '2026-12-01')).toBe(1);
+    expect(inclusiveDays('2026-02-27', '2026-03-02')).toBe(4);
+    expect(inclusiveDays('2026-12-02', '2026-12-01')).toBe(0);
+  });
+
+  it('prices fixed packages in whole units rounded up, plus GST', () => {
+    const daily = { pricingModel: 'FIXED_DAILY', pricePaise: 10_000, gstRateBp: 1800 } as const;
+    expect(adPackageEstimate(daily, '2026-12-01', '2026-12-10')).toEqual({
+      days: 10,
+      units: 10,
+      subtotalPaise: 100_000,
+      gstPaise: 18_000,
+      totalPaise: 118_000,
+    });
+    const weekly = { ...daily, pricingModel: 'FIXED_WEEKLY' } as const;
+    expect(adPackageEstimate(weekly, '2026-12-01', '2026-12-08')?.units).toBe(2);
+    const monthly = { ...daily, pricingModel: 'FIXED_MONTHLY' } as const;
+    expect(adPackageEstimate(monthly, '2026-12-01', '2026-12-30')?.units).toBe(1);
+    expect(adPackageEstimate(monthly, '2026-12-01', '2026-12-31')?.units).toBe(2);
+  });
+
+  it('has no up-front estimate for usage pricing', () => {
+    expect(
+      adPackageEstimate(
+        { pricingModel: 'CPC', pricePaise: 500, gstRateBp: 1800 },
+        '2026-12-01',
+        '2026-12-31',
+      ),
+    ).toBeNull();
+    expect(
+      adPackageEstimate(
+        { pricingModel: 'CPM', pricePaise: 500, gstRateBp: 1800 },
+        '2026-12-01',
+        '2026-12-31',
+      ),
+    ).toBeNull();
+  });
+});
+
 describe('advertising roles and permissions', () => {
   const role = (code: string) => {
     const r = SYSTEM_ROLES.find((x) => x.code === code);
@@ -183,14 +249,15 @@ describe('advertising roles and permissions', () => {
   };
   const adPerms = PERMISSIONS.filter((p) => p.startsWith('ad.'));
 
-  it('defines the nine ad permissions', () => {
-    expect(adPerms).toHaveLength(9);
+  it('defines the ten ad permissions', () => {
+    expect(adPerms).toHaveLength(10);
   });
 
   it('keeps the analyst read-only', () => {
     const analyst = role('AD_ANALYST');
     expect(analyst.scopeType).toBe('PLATFORM');
-    expect([...analyst.permissions].sort()).toEqual(['ad.analytics.read', 'ad.read']);
+    // Phase 8b: analysts can also see the advertiser list (read only).
+    expect([...analyst.permissions].sort()).toEqual(['ad.analytics.read', 'ad.read', 'advertiser.read']);
     for (const p of AD_WRITE_PERMISSIONS) expect(analyst.permissions).not.toContain(p);
   });
 
@@ -205,9 +272,17 @@ describe('advertising roles and permissions', () => {
         'ad.analytics.read',
       ]),
     );
-    for (const p of ['ad.approve', 'ad.settings.manage', 'ad.placement.manage', 'role.manage', 'user.manage'])
+    for (const p of [
+      'ad.approve',
+      'ad.settings.manage',
+      'ad.placement.manage',
+      'ad.package.manage',
+      'role.manage',
+      'user.manage',
+    ])
       expect(admin.permissions).not.toContain(p);
-    expect(admin.permissions.every((p) => p.startsWith('ad.'))).toBe(true);
+    // Phase 8b: the advertising admin also reviews advertisers (advertiser.read / advertiser.review).
+    expect(admin.permissions.every((p) => p.startsWith('ad.') || p.startsWith('advertiser.'))).toBe(true);
   });
 
   it('gives no other system role ad permissions (Super Admin gets all at runtime)', () => {

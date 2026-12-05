@@ -436,7 +436,9 @@ export function UserDetailPage() {
                         ? 'Platform-wide'
                         : a.scope.type === 'COMPANY'
                           ? `Company ${a.scope.companyId}`
-                          : `Vendor ${a.scope.vendorId}`}{' '}
+                          : a.scope.type === 'VENDOR'
+                            ? `Vendor ${a.scope.vendorId}`
+                            : `Advertiser ${a.scope.advertiserId}`}{' '}
                       · granted {formatDateTime(a.grantedAt)}
                     </p>
                   </div>

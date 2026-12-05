@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import type { Permission } from './permissions';
-import { localDateSchema, minuteOfDaySchema, objectIdSchema, paginationQuerySchema } from './common';
+import {
+  localDateSchema,
+  minuteOfDaySchema,
+  objectIdSchema,
+  paginationQuerySchema,
+  paiseSchema,
+} from './common';
+import { applyBasisPoints } from './money';
 
 /**
  * Advertisement Management Module (docs/ad-management). Admin-managed ads shown on the public site.
@@ -54,6 +61,7 @@ export const AD_WRITE_PERMISSIONS = [
   'ad.campaign.manage',
   'ad.placement.manage',
   'ad.settings.manage',
+  'ad.package.manage',
 ] as const satisfies readonly Permission[];
 
 export const AD_DEVICES = ['MOBILE', 'TABLET', 'DESKTOP'] as const;
@@ -278,7 +286,18 @@ export const destinationUrlSchema = z
 
 /* ================================================================ targeting */
 
-export const AD_TARGETING_FIELDS = ['page', 'pageCategory', 'deviceType', 'language', 'dayOfWeek'] as const;
+/**
+ * `state` is the visitor's 2-digit GST state code, known only when the page supplies it (advertiser
+ * location targeting, SRS FR-CAMP-01). With no location, `state IN [...]` does not match.
+ */
+export const AD_TARGETING_FIELDS = [
+  'page',
+  'pageCategory',
+  'deviceType',
+  'language',
+  'dayOfWeek',
+  'state',
+] as const;
 export type AdTargetingField = (typeof AD_TARGETING_FIELDS)[number];
 
 export const adTargetingConditionSchema = z
@@ -555,6 +574,11 @@ export const adPlacementUpdateSchema = z
     supportedDevices: z.array(z.enum(AD_DEVICES)).min(1),
     maxAds: z.number().int().min(1).max(5),
     rotationStrategy: z.enum(AD_ROTATION_STRATEGIES),
+    /**
+     * Advertiser bookings the placement can take per day (marketplace inventory). Null uses
+     * `ads.marketplace.defaultDailyCapacity`; left out keeps the current value.
+     */
+    dailyCapacity: z.number().int().min(0).max(50).nullable().optional(),
   })
   .strict();
 export type AdPlacementUpdateInput = z.infer<typeof adPlacementUpdateSchema>;
@@ -573,12 +597,159 @@ export interface AdPlacementView {
   supportedDevices: AdDevice[];
   maxAds: number;
   rotationStrategy: AdRotationStrategy;
+  /** Advertiser bookings sold per day (0 = not sold to advertisers); null = the configured default. */
+  dailyCapacity: number | null;
   status: AdPlacementStatus;
   /** Non-deleted ads assigned to the placement, and how many of them are ACTIVE. */
   adCounts: { total: number; active: number };
   createdAt: string;
   updatedAt: string;
   version: number;
+}
+
+/* ================================================================ packages (subscription plans) */
+
+/**
+ * Ad packages: the price list for advertising (requirement document "Select campaign package").
+ * Prices live only in `ad_packages` and are set by staff, never hardcoded. A campaign keeps a
+ * snapshot of the package it was sold on, so later price edits never change existing campaigns.
+ */
+export const AD_PACKAGE_PRICING_MODELS = [
+  'FIXED_DAILY',
+  'FIXED_WEEKLY',
+  'FIXED_MONTHLY',
+  'CPC',
+  'CPM',
+] as const;
+export type AdPackagePricingModel = (typeof AD_PACKAGE_PRICING_MODELS)[number];
+
+export const AD_PACKAGE_STATUSES = ['ACTIVE', 'INACTIVE'] as const;
+export type AdPackageStatus = (typeof AD_PACKAGE_STATUSES)[number];
+
+/** Days covered by one unit of a fixed-price package. A "month" is 30 days. */
+export const AD_PACKAGE_UNIT_DAYS: Readonly<Partial<Record<AdPackagePricingModel, number>>> = {
+  FIXED_DAILY: 1,
+  FIXED_WEEKLY: 7,
+  FIXED_MONTHLY: 30,
+};
+
+/** What the price is charged per, for labels ("per day", "per 1,000 impressions"). */
+export const AD_PACKAGE_PRICE_UNITS: Readonly<Record<AdPackagePricingModel, string>> = {
+  FIXED_DAILY: 'day',
+  FIXED_WEEKLY: 'week',
+  FIXED_MONTHLY: 'month (30 days)',
+  CPC: 'click',
+  CPM: '1,000 impressions',
+};
+
+export const adPackageInputSchema = z
+  .object({
+    name: z.string().trim().min(2).max(100),
+    description: z.string().trim().max(1000).optional(),
+    pricingModel: z.enum(AD_PACKAGE_PRICING_MODELS),
+    placementIds: z
+      .array(z.enum(AD_PLACEMENT_IDS))
+      .min(1, 'Pick at least one placement')
+      .max(AD_PLACEMENT_IDS.length)
+      .refine((ids) => new Set(ids).size === ids.length, 'Placements must not repeat'),
+    /** Price per unit of the pricing model, before GST. */
+    pricePaise: paiseSchema.refine((v) => v > 0, 'Price must be more than zero'),
+    /** GST in basis points (1800 = 18%). Defaults to `tax.defaultGstRateBp` when left out. */
+    gstRateBp: z.number().int().min(0).max(2800).optional(),
+    /** Smallest budget a campaign on this package may have (mainly CPC / CPM). */
+    minBudgetPaise: paiseSchema.optional(),
+    /** A booking on this package takes the whole placement for each day (no other advertiser). */
+    exclusive: z.boolean().optional(),
+    effectiveFrom: localDateSchema,
+    effectiveTo: localDateSchema.optional(),
+  })
+  .strict()
+  .refine((p) => !p.effectiveTo || p.effectiveTo >= p.effectiveFrom, {
+    path: ['effectiveTo'],
+    message: 'End date is before start date',
+  });
+export type AdPackageInput = z.infer<typeof adPackageInputSchema>;
+
+export const adPackageStatusSchema = z.object({ status: z.enum(AD_PACKAGE_STATUSES) }).strict();
+export type AdPackageStatusInput = z.infer<typeof adPackageStatusSchema>;
+
+export const AD_PACKAGE_SORT_FIELDS = ['createdAt', 'name', 'pricePaise', 'effectiveFrom'] as const;
+
+export const adPackageListQuerySchema = paginationQuerySchema.extend({
+  search: z.string().trim().max(100).optional(),
+  status: z.enum(AD_PACKAGE_STATUSES).optional(),
+  pricingModel: z.enum(AD_PACKAGE_PRICING_MODELS).optional(),
+  placementId: z.enum(AD_PLACEMENT_IDS).optional(),
+});
+export type AdPackageListQuery = z.infer<typeof adPackageListQuerySchema>;
+
+export interface AdPackageView {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+  pricingModel: AdPackagePricingModel;
+  placementIds: AdPlacementId[];
+  pricePaise: number;
+  gstRateBp: number;
+  minBudgetPaise?: number;
+  exclusive: boolean;
+  effectiveFrom: string;
+  effectiveTo?: string;
+  status: AdPackageStatus;
+  /** Campaigns (not deleted) sold on this package. */
+  campaignCount: number;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+}
+
+/** The package terms a campaign was sold on, frozen when the package was attached. */
+export interface AdPackageSnapshot {
+  packageId: string;
+  code: string;
+  name: string;
+  pricingModel: AdPackagePricingModel;
+  placementIds: AdPlacementId[];
+  pricePaise: number;
+  gstRateBp: number;
+  minBudgetPaise?: number;
+  exclusive?: boolean;
+}
+
+export interface AdPackageEstimate {
+  /** Inclusive calendar days in the campaign. */
+  days: number;
+  /** Package units charged (days, weeks or 30-day months, rounded up). */
+  units: number;
+  subtotalPaise: number;
+  gstPaise: number;
+  totalPaise: number;
+}
+
+/** Inclusive number of calendar days between two `YYYY-MM-DD` dates (0 if the range is reversed). */
+export function inclusiveDays(startDate: string, endDate: string): number {
+  const ms = Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`);
+  if (!Number.isFinite(ms) || ms < 0) return 0;
+  return Math.round(ms / 86_400_000) + 1;
+}
+
+/**
+ * Price of a fixed-price package over a campaign's dates: whole units rounded up, then GST.
+ * Usage-priced packages (CPC, CPM) depend on delivery, so they have no up-front estimate (null).
+ */
+export function adPackageEstimate(
+  pkg: Pick<AdPackageSnapshot, 'pricingModel' | 'pricePaise' | 'gstRateBp'>,
+  startDate: string,
+  endDate: string,
+): AdPackageEstimate | null {
+  const unitDays = AD_PACKAGE_UNIT_DAYS[pkg.pricingModel];
+  if (!unitDays) return null;
+  const days = inclusiveDays(startDate, endDate);
+  const units = Math.ceil(days / unitDays);
+  const subtotalPaise = units * pkg.pricePaise;
+  const gstPaise = applyBasisPoints(subtotalPaise, pkg.gstRateBp);
+  return { days, units, subtotalPaise, gstPaise, totalPaise: subtotalPaise + gstPaise };
 }
 
 /* ================================================================ campaigns */
@@ -589,6 +760,8 @@ export const adCampaignInputSchema = z
     description: z.string().trim().max(1000).optional(),
     startDate: localDateSchema,
     endDate: localDateSchema,
+    /** Package the campaign is sold on. Left out keeps the current one; null removes it. */
+    packageId: objectIdSchema.nullable().optional(),
   })
   .strict()
   .refine((c) => c.endDate >= c.startDate, { path: ['endDate'], message: 'End date is before start date' });
@@ -622,6 +795,10 @@ export interface AdCampaignView {
   status: AdCampaignStatus;
   /** Non-deleted ads in the campaign, and how many are ACTIVE. */
   adCounts: { total: number; active: number };
+  /** Package terms frozen when the package was attached, or null when the campaign has none. */
+  package: AdPackageSnapshot | null;
+  /** Cost of a fixed-price package over the campaign dates; null for CPC / CPM or no package. */
+  estimate: AdPackageEstimate | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -639,6 +816,11 @@ export const adServeQuerySchema = z.object({
     .regex(/^[a-z0-9-]*$/)
     .optional(),
   device: z.enum(AD_DEVICES).default('DESKTOP'),
+  /** Visitor's state (2-digit GST code) when the page knows it; used by location targeting. */
+  state: z
+    .string()
+    .regex(/^\d{2}$/)
+    .optional(),
   lang: z
     .string()
     .trim()

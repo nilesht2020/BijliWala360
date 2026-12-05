@@ -8,6 +8,9 @@ import type {
   AdCampaignAction,
   AdCampaignInput,
   AdCampaignView,
+  AdPackageInput,
+  AdPackageStatus,
+  AdPackageView,
   AdPlacementStatus,
   AdPlacementUpdateInput,
   AdPlacementView,
@@ -35,6 +38,7 @@ export const adKeys = {
   placement: (id: string) => ['ads', 'placements', id] as const,
   campaigns: (params: object) => ['ads', 'campaigns', params] as const,
   campaign: (id: string) => ['ads', 'campaign', id] as const,
+  packages: (params: object) => ['ads', 'packages', params] as const,
   settings: ['ads', 'settings'] as const,
 };
 
@@ -189,6 +193,47 @@ export function useSetPlacementStatus(placementId: string) {
       qc.setQueryData(adKeys.placement(placementId), p);
       await qc.invalidateQueries({ queryKey: adKeys.all });
     },
+  });
+}
+
+/* ------------------------------------------------------------------ packages */
+
+export interface PackageListParams {
+  page: number;
+  pageSize: number;
+  search?: string;
+  status?: string;
+  pricingModel?: string;
+  placementId?: string;
+  sort?: string;
+}
+
+export function usePackages(params: PackageListParams, enabled = true) {
+  return useQuery({
+    queryKey: adKeys.packages(params),
+    queryFn: () => api.page<AdPackageView>('/admin/ad-packages', params),
+    placeholderData: (prev) => prev,
+    enabled,
+  });
+}
+
+export function useSavePackage(id?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ input, version }: { input: AdPackageInput; version?: number }) =>
+      id
+        ? api.put<AdPackageView>(`/admin/ad-packages/${id}`, input, { ifMatch: version })
+        : api.post<AdPackageView>('/admin/ad-packages', input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: adKeys.all }),
+  });
+}
+
+export function useSetPackageStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status, version }: { id: string; status: AdPackageStatus; version?: number }) =>
+      api.patch<AdPackageView>(`/admin/ad-packages/${id}/status`, { status }, { ifMatch: version }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: adKeys.all }),
   });
 }
 

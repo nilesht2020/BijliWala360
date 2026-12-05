@@ -156,6 +156,8 @@ export class RegistrationPaymentsService implements OnModuleInit {
     if (!plan) throw new DomainError('REGISTRATION_PLAN_REQUIRED', 'Choose a registration plan first.');
     if (reg.payment.status === 'PAID' || reg.payment.status === 'WAIVED')
       throw new DomainError('REGISTRATION_ALREADY_PAID', 'Your registration fee is already settled.');
+    if (plan.totalPaise === 0)
+      throw new DomainError('REGISTRATION_ALREADY_PAID', 'Your plan has no registration fee to pay.');
     // The amount always comes from the server-side plan snapshot, never from the client (PAY-07).
     return { basePaise: plan.feePaise, taxPaise: plan.taxPaise, amountPaise: plan.totalPaise };
   }

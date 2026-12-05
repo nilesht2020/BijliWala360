@@ -7,6 +7,11 @@ import { AllExceptionsFilter } from './core/http/all-exceptions.filter';
 import { ResponseEnvelopeInterceptor } from './core/http/response-envelope.interceptor';
 import { ZodValidationPipe } from './core/http/zod';
 import { AdsModule } from './modules/ads/ads.module';
+import { AdMarketplaceModule } from './modules/ads/marketplace/marketplace.module';
+import { AllocationModule } from './modules/allocation/allocation.module';
+import { ExecutionModule } from './modules/execution/execution.module';
+import { FinanceOpsModule } from './modules/finance/finance-ops.module';
+import { PayrollModule } from './modules/payroll/payroll.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CompaniesModule } from './modules/companies/companies.module';
@@ -20,6 +25,7 @@ import { PlansModule } from './modules/plans/plans.module';
 import { ProfessionalsModule } from './modules/professionals/professionals.module';
 import { RegistrationsModule } from './modules/registrations/registrations.module';
 import { VendorsModule } from './modules/vendors/vendors.module';
+import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PlatformModule } from './modules/platform/platform.module';
 import { PermissionResolverService } from './modules/users/permission-resolver.service';
@@ -51,8 +57,14 @@ import { UsersModule } from './modules/users/users.module';
     EnquiriesModule,
     JobsModule,
     QuotationsModule,
+    WorkOrdersModule,
+    AllocationModule,
+    ExecutionModule,
+    FinanceOpsModule,
+    PayrollModule,
     DashboardModule,
     AdsModule,
+    AdMarketplaceModule,
     BackgroundModule,
   ],
   providers: [

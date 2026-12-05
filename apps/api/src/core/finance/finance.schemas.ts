@@ -1,5 +1,6 @@
 import { Schema, type Types } from 'mongoose';
 import { LEDGER_BOOKS, type LedgerBook } from '@bijliwala/contracts';
+import type { PaymentDomain } from './payment-gateway';
 
 /* ------------------------------------------------------------ webhook_events (DATABASE §3) */
 
@@ -12,7 +13,7 @@ export interface WebhookEventDoc {
   eventType: string;
   payload: Record<string, unknown>;
   status: 'RECEIVED' | 'PROCESSED' | 'IGNORED' | 'FAILED';
-  domain?: 'REGISTRATION' | 'BUSINESS';
+  domain?: PaymentDomain;
   receivedAt: Date;
   processedAt?: Date;
   error?: string;
@@ -31,7 +32,7 @@ export const webhookEventSchema = new Schema<WebhookEventDoc>(
       required: true,
       default: 'RECEIVED',
     },
-    domain: { type: String, enum: ['REGISTRATION', 'BUSINESS'] },
+    domain: { type: String, enum: ['REGISTRATION', 'BUSINESS', 'ADVERTISING'] },
     receivedAt: { type: Date, required: true, default: () => new Date() },
     processedAt: { type: Date },
     error: { type: String },
@@ -54,6 +55,12 @@ export const LEDGER_ACCOUNTS = [
   'REFUND_PAYABLE',
   'UNAPPLIED_CASH',
   'WAIVER_EXPENSE',
+  // advertising book (FR-CAMP-05)
+  'ADVERTISING_REVENUE',
+  // payroll book (FR-PAY-06)
+  'WAGES_EXPENSE',
+  'WAGES_PAYABLE',
+  'PAYROLL_DEDUCTIONS',
 ] as const;
 export type LedgerAccount = (typeof LEDGER_ACCOUNTS)[number];
 

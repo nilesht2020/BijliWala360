@@ -4,11 +4,16 @@ import { OutboxRelay } from './core/outbox/outbox.relay';
 import type { PublishedEvent } from './core/outbox/outbox.service';
 import { QUEUES, QueueRegistry } from './core/queue/queue.registry';
 import { AdsModule } from './modules/ads/ads.module';
+import { AllocationLifecycle, AllocationModule } from './modules/allocation/allocation.module';
 import { AdsService } from './modules/ads/ads.service';
 import { AdAnalyticsService } from './modules/ads/analytics.service';
 import { AdCampaignsService } from './modules/ads/campaigns.service';
 import { AdAssetsService } from './modules/ads/assets.service';
+import { AdvCampaignsService } from './modules/ads/marketplace/campaigns.service';
+import { AdMarketplaceModule } from './modules/ads/marketplace/marketplace.module';
 import { DocumentsModule, DocumentsService } from './modules/documents/documents.module';
+import { ExecutionJobs, ExecutionModule } from './modules/execution/execution.module';
+import { FinanceJobs, FinanceOpsModule } from './modules/finance/finance-ops.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { NotificationsService, type DeliveryJob } from './modules/notifications/notifications.service';
 import { QuotationsModule, QuotationsService } from './modules/quotations/quotations.module';
@@ -40,6 +45,10 @@ export class BackgroundService {
     private readonly adAssets: AdAssetsService,
     private readonly adCampaigns: AdCampaignsService,
     private readonly adAnalytics: AdAnalyticsService,
+    private readonly advCampaigns: AdvCampaignsService,
+    private readonly allocation: AllocationLifecycle,
+    private readonly execution: ExecutionJobs,
+    private readonly finance: FinanceJobs,
   ) {}
 
   async start(): Promise<void> {
@@ -62,6 +71,13 @@ export class BackgroundService {
         }
         if (job.name === 'ads.assets.cleanup') await this.adAssets.cleanup();
         if (job.name === 'ads.rollup') await this.adAnalytics.rollup();
+        if (job.name === 'ads.marketplace.tick') await this.advCampaigns.tick();
+        if (job.name === 'invitations.expire') await this.allocation.expireInvitations();
+        if (job.name === 'attendance.no_show') await this.execution.sweepNoShows();
+        if (job.name === 'complaints.sla') await this.execution.escalateComplaints();
+        if (job.name === 'performance.recompute') await this.execution.recomputePerformance();
+        if (job.name === 'invoices.overdue') await this.finance.overdueAndReminders();
+        if (job.name === 'reconciliation.daily') await this.finance.dailyReconciliation();
       },
       1,
     );
@@ -70,6 +86,13 @@ export class BackgroundService {
     await this.queues.schedule(QUEUES.SCHEDULED, 'ads.expire', ONE_MINUTE);
     await this.queues.schedule(QUEUES.SCHEDULED, 'ads.assets.cleanup', ONE_DAY);
     await this.queues.schedule(QUEUES.SCHEDULED, 'ads.rollup', 5 * ONE_MINUTE);
+    await this.queues.schedule(QUEUES.SCHEDULED, 'ads.marketplace.tick', ONE_MINUTE);
+    await this.queues.schedule(QUEUES.SCHEDULED, 'invitations.expire', 5 * ONE_MINUTE);
+    await this.queues.schedule(QUEUES.SCHEDULED, 'attendance.no_show', 5 * ONE_MINUTE);
+    await this.queues.schedule(QUEUES.SCHEDULED, 'complaints.sla', 15 * ONE_MINUTE);
+    await this.queues.schedule(QUEUES.SCHEDULED, 'performance.recompute', ONE_DAY);
+    await this.queues.schedule(QUEUES.SCHEDULED, 'invoices.overdue', SIX_HOURS);
+    await this.queues.schedule(QUEUES.SCHEDULED, 'reconciliation.daily', SIX_HOURS);
     this.relay.start();
     this.logger.log(`Background processing started (${this.queues.inline ? 'inline' : 'queue'} mode)`);
   }
@@ -89,7 +112,17 @@ export class InlineBackgroundStarter implements OnApplicationBootstrap {
 }
 
 @Module({
-  imports: [NotificationsModule, DocumentsModule, RegistrationsModule, QuotationsModule, AdsModule],
+  imports: [
+    NotificationsModule,
+    DocumentsModule,
+    RegistrationsModule,
+    QuotationsModule,
+    AdsModule,
+    AdMarketplaceModule,
+    AllocationModule,
+    ExecutionModule,
+    FinanceOpsModule,
+  ],
   providers: [BackgroundService],
   exports: [BackgroundService],
 })

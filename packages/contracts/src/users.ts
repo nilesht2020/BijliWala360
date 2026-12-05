@@ -52,6 +52,7 @@ export const roleScopeSchema = z.discriminatedUnion('type', [
     })
     .strict(),
   z.object({ type: z.literal('VENDOR'), vendorId: objectIdSchema }).strict(),
+  z.object({ type: z.literal('ADVERTISER'), advertiserId: objectIdSchema }).strict(),
 ]);
 export type RoleScopeInput = z.infer<typeof roleScopeSchema>;
 

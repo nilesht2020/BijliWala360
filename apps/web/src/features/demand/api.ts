@@ -179,6 +179,15 @@ export function useQuotationDecision(id: string) {
       mutationFn: (reason: string) => api.post<QuotationView>(`/quotations/${id}/reject`, { reason }),
       onSuccess: invalidate,
     }),
+    requestRevision: useMutation({
+      mutationFn: (reason: string) =>
+        api.post<QuotationView>(`/quotations/${id}/revision-request`, { reason }),
+      onSuccess: invalidate,
+    }),
+    comment: useMutation({
+      mutationFn: (text: string) => api.post<QuotationView>(`/quotations/${id}/comments`, { text }),
+      onSuccess: invalidate,
+    }),
   };
 }
 
@@ -355,6 +364,10 @@ export function useAdminQuotationActions(id: string) {
     }),
     revise: useMutation({
       mutationFn: () => api.post<QuotationView>(`/admin/quotations/${id}/revise`),
+      onSuccess: invalidate,
+    }),
+    comment: useMutation({
+      mutationFn: (text: string) => api.post<QuotationView>(`/admin/quotations/${id}/comments`, { text }),
       onSuccess: invalidate,
     }),
   };

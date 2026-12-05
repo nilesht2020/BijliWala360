@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.4 (Phases 1–4 and advertisement management 8a implemented (§4.36); other v2 endpoints designed in §4.26–4.35) |
+| Version | 0.9 (Phases 1–7 (§4.38, §4.39), advertiser marketplace 8b (§4.40), 5A (§4.26–4.27 partly), work orders (§4.28, §4.37) and advertisement management 8a implemented (§4.36); other v2 endpoints designed in §4.26–4.35) |
 | Base URL | `/api/v1` |
 | Swagger | `/api/docs` (generated from the `packages/contracts` Zod schemas) |
 | Source | `SRS.md` v2.0, `ARCHITECTURE.md` v0.2, `DATABASE.md` v0.3 |
@@ -69,8 +69,8 @@ Defined in `packages/contracts/permissions.ts`. ⓢ marks a permission that is a
 | Execution | `attendance.mark` ⓢ, `attendance.proxy` ⓢ, `attendance.review` ⓢ, `attendance.correct`, `complaint.create` ⓢ, `complaint.manage`, `rating.create` ⓢ |
 | Finance | `invoice.read` ⓢ, `invoice.manage`, `payment.create` ⓢ, `payment.record_offline` ⓢ, `payment.verify`, `payment.read` ⓢ, `refund.request`, `refund.approve`, `reconciliation.manage`, `ledger.read` |
 | Reports | `report.read`, `report.export` |
-| Advertisement management (Phase 8a, built) | `ad.read`, `ad.manage`, `ad.approve`, `ad.publish`, `ad.campaign.manage`, `ad.placement.manage`, `ad.analytics.read`, `ad.analytics.export`, `ad.settings.manage`. Endpoints: `docs/ad-management/api-specification.md` |
-| Work orders (v2) | `work_order.read` ⓢ, `work_order.manage`, `work_order.sign` ⓢ |
+| Advertisement management (Phase 8a, built) | `ad.read`, `ad.manage`, `ad.approve`, `ad.publish`, `ad.campaign.manage`, `ad.placement.manage`, `ad.analytics.read`, `ad.analytics.export`, `ad.settings.manage`, `ad.package.manage` (built early from 8b, 2026-12-04). Endpoints: `docs/ad-management/api-specification.md` |
+| Work orders (v2, built 2026-12-05) | `work_order.read` ⓢ, `work_order.manage`, `work_order.sign` ⓢ. Also `allocation.override_offer` (reserved for FR-OFR-03). Granted: Ops Admin and Sales Executive read and manage; Allocation Approver and Finance Admin read; Company Admin read and sign; Company User read. |
 | Payroll (v2) | `payroll.read`, `payroll.prepare`, `payroll.approve`, `payroll.pay` |
 | Geography and departments (v2) | `geo.manage`, `department.manage` |
 | Advertiser marketplace (Phase 8b, designed) | `advertiser.manage` ⓢ, `campaign.read` ⓢ, `campaign.manage` ⓢ, `campaign.pay` ⓢ, `advertiser.review`, `campaign.review`, `ad.slot.manage`, `ad.package.manage`, `ad.finance.read` |
@@ -116,14 +116,16 @@ Defined in `packages/contracts/permissions.ts`. ⓢ marks a permission that is a
 | `PROVIDER_NOT_ELIGIBLE`, `OVERRIDE_NOT_PERMITTED` | Matching failures |
 | `INVITATION_CLOSED`, `INVITATION_LOCKED`, `INVITATION_DEADLINE_PASSED`, `OFFERED_HEADCOUNT_EXCEEDS_ELIGIBLE`, `WORKER_NOT_ELIGIBLE` | Invitation failures |
 | `ALLOCATION_CAPACITY_EXCEEDED`, `VENDOR_HEADCOUNT_EXCEEDED`, `COMMITMENT_CONFLICT`, `DUPLICATE_PERSON_IN_JOB`, `RESPONSE_NOT_INTERESTED`, `UNACKNOWLEDGED_WARNINGS`, `SELF_APPROVAL_FORBIDDEN` (403) | Allocation failures. `details[]` gives per-line errors. |
-| `ASSIGNMENT_NOT_ACTIVE`, `ATTENDANCE_ALREADY_MARKED`, `CHECKOUT_BEFORE_CHECKIN` | Execution failures |
+| `ASSIGNMENT_NOT_ACTIVE`, `ATTENDANCE_ALREADY_MARKED`, `CHECKOUT_BEFORE_CHECKIN`, `NOT_SCHEDULED_TODAY`, `ON_LEAVE`, `SITE_CODE_INVALID`, `ATTENDANCE_ALREADY_REVIEWED`, `ASSIGNMENT_NOT_COMPLETED`, `RATING_EXISTS` (409), `LEAVE_OVERLAP` (409) | Execution failures (Phase 6 built) |
 | `INVOICE_NOT_PAYABLE`, `AMOUNT_EXCEEDS_BALANCE`, `DUPLICATE_PAYMENT_REFERENCE`, `MAKER_CHECKER_VIOLATION` (403), `REFUND_EXCEEDS_CAPTURED`, `PAYMENT_NOT_REFUNDABLE` | Finance failures |
 | `WEBHOOK_SIGNATURE_INVALID` (401) | Webhook failures |
 | `DECLARATION_MISSING`, `POLICY_VERSION_STALE` | Technician submission failures (v2) |
-| `WORK_ORDER_NOT_SIGNED`, `WORK_ORDER_LOCKED` | Deployment and allocation blocked by BR-WO-01 (v2) |
+| `WORK_ORDER_NOT_SIGNED`, `WORK_ORDER_LOCKED`, `WORK_ORDER_EXISTS` (409) | Deployment and allocation blocked by BR-WO-01; edits of a non-draft; a second current work order (v2, built) |
+| `JOB_NOT_ALLOCATABLE`, `CHANGE_REQUEST_EXISTS` (409) | Allocation work on a draft, on-hold, completed or cancelled job; a second open cancellation request (Phase 5) |
 | `PAYROLL_PERIOD_OVERLAP`, `ATTENDANCE_ALREADY_PAID`, `PAYROLL_NOT_APPROVED` | Payroll failures (v2) |
-| `AD_INVALID_CREATIVE`, `AD_PLACEMENT_FORMAT_MISMATCH`, `AD_NOT_EDITABLE`, `AD_TOKEN_INVALID` (400), `AD_CAMPAIGN_NOT_DELETABLE` | Advertisement management (8a, built) |
-| `ADVERTISER_NOT_APPROVED`, `SLOT_UNAVAILABLE`, `SLOT_EXCLUSIVE_CONFLICT`, `CREATIVE_INVALID_DIMENSIONS`, `CREATIVE_URL_NOT_ALLOWED`, `CAMPAIGN_NOT_PAYABLE`, `CAMPAIGN_DATES_INVALID`, `BUDGET_BELOW_MINIMUM` | Advertising failures (v2) |
+| `AD_INVALID_CREATIVE`, `AD_PLACEMENT_FORMAT_MISMATCH`, `AD_NOT_EDITABLE`, `AD_TOKEN_INVALID` (400), `AD_CAMPAIGN_NOT_DELETABLE`, `AD_PACKAGE_NOT_AVAILABLE`, `AD_PLACEMENT_NOT_IN_PACKAGE` | Advertisement management (8a, built; packages 2026-12-04) |
+| `ADVERTISER_PROFILE_EXISTS`, `ADVERTISER_PROFILE_MISSING`, `ADVERTISER_NOT_APPROVED`, `AD_INVENTORY_UNAVAILABLE`, `AD_CAMPAIGN_NOT_PAYABLE` | Advertiser marketplace (8b, built 2026-12-05; see §4.40) |
+| `SLOT_UNAVAILABLE`, `SLOT_EXCLUSIVE_CONFLICT`, `CREATIVE_INVALID_DIMENSIONS`, `CREATIVE_URL_NOT_ALLOWED`, `CAMPAIGN_NOT_PAYABLE`, `CAMPAIGN_DATES_INVALID`, `BUDGET_BELOW_MINIMUM` | Advertising failures (v2) |
 | `SLUG_TAKEN`, `CMS_BLOCK_INVALID` | CMS failures (v2) |
 
 ---
@@ -444,20 +446,21 @@ All `/admin/*` routes in §4.10–4.13 are platform-only (`@PlatformOnly`): a co
 | GET | `/dashboard/summary` | auth (KPI cards specific to the role) |
 
 ### 4.26 Technician registration additions (v2, SRS §14)
+**Built in Phase 5A (2026-12-04):** the wizard fields travel on the existing `PATCH /professionals/me` (`currentAddress`, `qualifications[]`, `experience`, `workPreferences`, `emergencyContact`) instead of separate PUTs. `ProfessionalView` adds those fields plus `declarations[]`, `employeeNo` and the derived `employeeStatus`. `GET /registrations/me/readiness` adds `paymentRequired` (false for a zero-fee plan) and lists `Qualification`, `Work availability`, `Emergency contact` and `Declaration` among the gaps. Starting a payment on a zero-fee plan returns `REGISTRATION_ALREADY_PAID`. `POST /vendors/me/workers` and `PATCH` accept `qualifications[]`.
+
 | Method | Path | Permission |
 |---|---|---|
-| PUT | `/professionals/me/qualifications` · `/me/experience` · `/me/work-preferences` · `/me/emergency-contact` | `profile.self` ⓢ |
-| GET | `/public/policies/current` (terms, privacy, verification consent, deployment policy, with versions) | 🔓 |
-| POST | `/professionals/me/declarations` `{codes[], policyVersions}` | `profile.self` ⓢ (IP and user agent captured on the server) |
+| GET | `/public/policies/current` → `[{code, title, version, url}]` for TERMS, PRIVACY, VERIFICATION_CONSENT, INFORMATION_ACCURACY, EMPLOYMENT_POLICY (versions from config `policy.versions`) ✅ | 🔓 |
+| PUT | `/professionals/me/declaration` `{accepted:[{code, version}]}` ✅ — an outdated version returns 400 `VALIDATION_FAILED` with the code in `details` | `profile.self` ⓢ (IP and user agent captured on the server) |
 | GET | `/professionals/me/payslips` · `/me/earnings?from&to` | `profile.self` ⓢ |
 | GET | `/admin/technicians?status&categoryId&stateId&cityId&q` (professionals and vendor workers together, by `employeeNo`) | `provider.read` (geo-scoped) |
 
 ### 4.27 Client requirement and quotation additions (v2, SRS §15)
 | Method | Path | Permission |
 |---|---|---|
-| POST/PATCH | `/enquiries` (extended project, manpower, commercial and document fields) | `enquiry.create` ⓢ |
-| POST | `/quotations/:id/revision-request` `{reason}` 🔁 | `quotation.decide` ⓢ |
-| GET/POST | `/quotations/:id/comments` (clarification thread) | `quotation.decide` ⓢ / `quotation.manage` |
+| POST/PATCH | `/enquiries`, `/admin/enquiries` (optional `project`, `manpower`, `commercial`, `attachmentDocIds[]` of the company's `REQUIREMENT_DOC` uploads; lines gain `specialisation`; view adds `totalHeadcount`). Public leads take the same sections without attachments ✅ | `enquiry.create` ⓢ |
+| POST | `/quotations/:id/revision-request` `{reason}` → status `REVISION_REQUESTED`, enquiry back to `IN_REVIEW`; `POST /admin/quotations/:id/revise` then supersedes it ✅ | `quotation.decide` ⓢ |
+| POST | `/quotations/:id/comments` · `/admin/quotations/:id/comments` `{text}` (clarification thread, returned as `QuotationView.comments[]`) ✅ | `quotation.decide` ⓢ / `quotation.manage` |
 | GET | `/jobs/:id/proposed-candidates` (masked per privacy settings) | `job.read` ⓢ |
 | GET | `/jobs/:id/operations?date` (assigned, present, absent, late, pending approval, replacements) | `job.read` ⓢ |
 
@@ -491,6 +494,7 @@ All `/admin/*` routes in §4.10–4.13 are platform-only (`@PlatformOnly`): a co
 | POST | `/admin/users/:id/role-assignments` (scope now also accepts `{type:'STATE', stateIds}` / `{type:'CITY', cityIds}` and `departmentId`) | `role.manage` |
 
 ### 4.31 Advertisers and campaigns (v2, SRS §17)
+> Design only. What was built is in §4.40 (Phase 8b, 2026-12-05).
 | Method | Path | Permission |
 |---|---|---|
 | POST | `/advertisers/signup` (after OTP) | auth (new user) |
@@ -505,6 +509,7 @@ All `/admin/*` routes in §4.10–4.13 are platform-only (`@PlatformOnly`): a co
 | GET | `/advertisers/me/invoices` · `/advertisers/me/payments` | `campaign.pay` ⓢ |
 
 ### 4.32 Admin advertising (v2)
+> Design only. What was built is in §4.40 (Phase 8b, 2026-12-05).
 | Method | Path | Permission |
 |---|---|---|
 | GET | `/admin/advertisers?status` · POST `/admin/advertisers/:id/approve` · `/reject` · `/suspend` · `/reactivate` | `advertiser.review` |
@@ -546,8 +551,140 @@ Full contract, permissions per route and status codes: `docs/ad-management/api-s
 | Placements | `GET /admin/ad-placements`, `GET/PUT /admin/ad-placements/:placementId`, `PATCH …/status` | `ad.read` / `ad.placement.manage` |
 | Campaigns | `GET/POST /admin/ad-campaigns`, `GET/PUT/DELETE /admin/ad-campaigns/:id`, `PATCH …/status`, `POST …/ads`, `POST …/ads/remove` | `ad.read` / `ad.campaign.manage` |
 | Analytics | `GET /admin/ad-analytics/overview\|trends\|ads\|placements\|campaigns`, `GET /admin/ad-analytics/export?report=&format=csv\|xlsx` | `ad.analytics.read` / `ad.analytics.export` |
+| Packages | `GET/POST /admin/ad-packages`, `GET/PUT /admin/ad-packages/:id`, `PATCH …/status` | `ad.read` / `ad.package.manage` |
 | Settings | `GET /admin/ad-settings`, `PUT /admin/ad-settings/:key` | `ad.read` / `ad.settings.manage` |
 | Public | `GET /public/ads/:placementId`, `GET /public/ads/creatives/:assetId`, `GET /public/ads/click/:token` (302) | none |
+
+### 4.37 Allocation core and work orders (Phase 5, built 2026-12-05)
+§4.13–4.17 and §4.28 are implemented as designed, with these additions and precisions:
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | `/admin/jobs/:jobId/work-order` | `work_order.manage` | Draft work order from the job's positions, for manual jobs and jobs accepted before Phase 5. `WORK_ORDER_EXISTS` (409) when one is current. |
+| GET | `/admin/work-orders?status&companyId&jobId` · `/admin/work-orders/:id/pdf-url` | `work_order.read` | `jobId` filter added; admin PDF link. |
+| PATCH | `/admin/work-orders/:id` (`If-Match: rev`) | `work_order.manage` | Any part of the terms while `DRAFT`, otherwise `WORK_ORDER_LOCKED`. |
+| POST | `/work-orders/:id/sign` 🔁 `{signerName, designation, accept: true}` | `work_order.sign` ⓢ | Only the latest `ISSUED` version. Records user, time, IP and user agent. |
+| GET | `/admin/jobs/:jobId/match-runs` | `matching.run` | Run summaries, newest first. |
+| POST | `/admin/match-runs/:id/overrides` `{kind, providerId, justification}` | `matching.override` | The rules overridden are the provider's exclusion reasons; all must be in `matching.overridableRules`. |
+| POST | `/admin/match-runs/:id/invitations` 🔁 | `invitation.send` | Returns 200 `{created[], skipped[]}`. |
+| PUT | `/invitations/:id/response` 🔁 | `invitation.respond` ⓢ | Returns the provider's `InvitationView` (with `latestResponse`) instead of the short object in §5.3. |
+| GET | `/i/:token` | 🔓 | Always a 302: to `/provider/invitations/:id` for a valid link, otherwise to the inbox. |
+| GET/POST | `/admin/allocation-proposals…` (list, get, validate) | `allocation.propose` **or** `allocation.approve` | Approvers can read and re-check proposals they approve. |
+| POST | `/admin/allocation-proposals/:id/approve` 🔁 | `allocation.approve` | Returns `{proposal, assignmentIds, job: {id, status}}`. `WORK_ORDER_NOT_SIGNED` when the client has not signed. Blocking checks return the first blocking code with every failing line in `details[]`. |
+| GET | `/admin/assignments…` | `assignment.read` | Listing and detail; changes need `assignment.manage`. |
+| GET | `/assignments?status&jobId&from&to` | `assignment.read` ⓢ | Professionals see their own, vendor admins their workers', company users their company's (site-scoped). |
+| POST | `/assignments/:id/change-requests` | `assignment.request_change` ⓢ | `CHANGE_REQUEST_EXISTS` (409) while one is open. |
+
+**Job status side effects:** the first match run moves an `OPEN` job to `MATCHING`, sending invitations moves `MATCHING` to `ALLOCATING`, approvals move it to `PARTIALLY_STAFFED` or `STAFFED`, and cancelling or a no-show of a staffed position moves it back to `PARTIALLY_STAFFED`. A cancelled job cascades to invitations, proposals and assignments (FR-JOB-06).
+
+### 4.38 Execution (Phase 6, built 2026-12-05)
+§4.18, §4.19 and the leave rows of §4.29 are implemented, with these additions and precisions:
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | `/assignments/:id/attendance/check-in` 🔁 `{lat?, lng?, accuracyM?, selfieDocId?, siteCode?}` | `attendance.mark` ⓢ | GPS or a 6-digit site code is required. Returns the record (201). `NOT_SCHEDULED_TODAY`, `ON_LEAVE`, `SITE_CODE_INVALID`, `ATTENDANCE_ALREADY_MARKED`, `ASSIGNMENT_NOT_ACTIVE`. |
+| POST | `/assignments/:id/attendance/check-out` 🔁 `{lat?, lng?, accuracyM?, siteCode?}` | `attendance.mark` ⓢ | `CHECKOUT_BEFORE_CHECKIN` when no open check-in within `attendance.checkOutWindowHours`. |
+| POST | `/vendors/me/attendance/proxy` 🔁 `{assignmentId, date, checkInAt, checkOutAt?, note?}` | `attendance.proxy` ⓢ | Vendor-worker assignments only; date must be a working date, not in the future. |
+| GET | `/attendance?jobId&assignmentId&siteId&from&to` | `assignment.read` ⓢ | Provider, vendor or company scope. No raw coordinates. |
+| POST | `/attendance/:id/review` `{status, note}` | `attendance.review` ⓢ | Company users only. A dispute (note ≥ 5 chars) opens a complaint and returns its id in `companyReview.complaintId`. `ATTENDANCE_ALREADY_REVIEWED`. |
+| POST | `/attendance/confirm` `{ids[]}` | `attendance.review` ⓢ | Confirms checked-in, unreviewed days in scope; returns `{confirmed}`. |
+| POST | `/attendance/:id/correction-request` `{reason, checkInAt?, checkOutAt?}` | `attendance.mark` or `attendance.proxy` ⓢ | Provider asks an admin to correct a day. |
+| GET | `/attendance/site-code?siteId` · `/admin/attendance/site-code?siteId` | `attendance.review` ⓢ · `attendance.correct` | `{code, url, validUntil, rotateSeconds}`; the QR encodes `url`. |
+| GET | `/operations/daily?jobId&date` · `/admin/operations/daily?jobId&date` | `attendance.review` ⓢ · `job.read` | FR-PRJ-04 board: totals and a row per live assignment. |
+| GET | `/admin/attendance?jobId&assignmentId&siteId&personId&from&to&correctionRequested&noShow` | `attendance.correct` | Includes coordinates and the corrections history. |
+| POST | `/admin/attendance/:id/correct` `{checkInAt?, checkOutAt?, reason}` | `attendance.correct` | `null` removes a time. Resolves an open correction request. |
+| GET | `/admin/attendance/summary?jobId&from&to` | `job.read` | Per-assignment days and minutes, plus totals (FR-ATT-07). |
+| POST/GET | `/complaints` · `/complaints/:id` · POST `/complaints/:id/comments` · `/reopen {reason}` | `complaint.create` ⓢ | `ref.type` is `JOB`, `ASSIGNMENT` or `ATTENDANCE`; the user must be able to see the record (else 404). Company users see their company's complaints; others their own. Internal notes are never returned. |
+| POST | `/admin/complaints` | `complaint.create` | Staff raise a complaint. |
+| GET | `/admin/complaints?status&severity&slaBreached&assignedToMe` · `/admin/complaints/:id` | `complaint.manage` | Sorted by SLA due time. |
+| POST | `/admin/complaints/:id/assign {userId|null}` · `/start` · `/comments {text, internal}` · `/resolve {outcome, note}` · `/close` | `complaint.manage` | Transitions per `COMPLAINT_TRANSITIONS`. |
+| POST | `/assignments/:id/rating {stars, comment?}` | `rating.create` ⓢ | Completed assignments only (`ASSIGNMENT_NOT_COMPLETED`); once (`RATING_EXISTS`, 409). |
+| GET | `/ratings/rated?assignmentIds=a,b` | `rating.create` ⓢ | Which of these were rated. |
+| GET | `/performance/me` · `/admin/performance/:kind/:id` · POST `/admin/performance/recompute` | `invitation.respond` ⓢ · `provider.read` · `config.manage` | `kind` is `PROFESSIONAL`, `VENDOR_WORKER` or `VENDOR`. |
+| POST | `/leave-requests {from, to, type, reason, workerId?}` · GET `/leave-requests/mine` · POST `/leave-requests/:id/cancel` | `attendance.mark` or `attendance.proxy` ⓢ | Vendors name the worker. `LEAVE_OVERLAP` (409). |
+| GET | `/admin/leave-requests?status` · POST `/:id/approve` · `/:id/reject` `{note?}` | `attendance.correct` | Rows include `conflicts[]`, the live assignments inside the leave. |
+
+### 4.39 Finance and payroll (Phase 7, built 2026-12-05)
+§4.20–4.23 and the payroll rows of §4.29 are implemented as follows. 🔁 = `Idempotency-Key` required.
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | `/admin/jobs/:jobId/invoices` `{basis: MILESTONE, milestoneRef}` or `{basis: ATTENDANCE, from, to}` | `invoice.manage` | Creates a DRAFT. `NOTHING_TO_BILL` (no unbilled confirmed days / unknown milestone), `INVOICE_LOCKED` (milestone already invoiced). |
+| POST | `/admin/billing/run` `{from, to, companyId?}` | `invoice.manage` | Attendance drafts for every job with billable days; returns `{created[], skipped[]}`. |
+| GET | `/admin/invoices?status&companyId&jobId&overdue` · `/admin/invoices/:id` | `invoice.read` | |
+| PATCH | `/admin/invoices/:id` `{dueDate?, notes?}` | `invoice.manage` | Drafts only. |
+| POST | `/admin/invoices/:id/issue` 🔁 | `invoice.manage` | Number, due date, ledger, notification. |
+| POST | `/admin/invoices/:id/cancel` `{reason}` | `invoice.manage` | Draft → CANCELLED; unpaid, uncredited issued invoice → VOID with a reversal. Releases billed days. |
+| POST | `/admin/invoices/:id/credit-notes` 🔁 `{taxablePaise, reason}` | `invoice.manage` | `AMOUNT_EXCEEDS_BALANCE`. Returns the invoice. |
+| GET | `/admin/invoices/:id/pdf-url` · `/invoices/:id/pdf-url` | `invoice.read` (company ⓢ) | Short-lived URL. |
+| GET | `/admin/receivables/ageing?asOf` | `invoice.read` | Per-company buckets. |
+| GET | `/invoices?status&payable` · `/invoices/:id` | `invoice.read` ⓢ | Company scope (site-limited users see their sites); drafts and cancelled hidden; others' invoices 404. |
+| POST | `/payments/online` 🔁 `{invoiceIds[], amountPaise?}` | `payment.create` ⓢ | Server-computed amount ≤ balance (`AMOUNT_EXCEEDS_BALANCE`). Returns `OnlineOrderResponse`. |
+| POST | `/payments/:id/verify` (checkout signature) | `payment.create` ⓢ | → `PENDING_CONFIRMATION`; the webhook settles. |
+| POST | `/payments/offline` 🔁 · `/admin/payments/offline` 🔁 (+`companyId`) | `payment.record_offline` | Proof required (`PAYMENT_PROOF`, owner COMPANY or PLATFORM); cheques need `chequeDate`. `DUPLICATE_PAYMENT_REFERENCE`. |
+| GET | `/payments` · `/payments/:id` | `payment.read` ⓢ | Own company. |
+| GET | `/admin/payments?status&mode&method&companyId&from&to` · `/admin/payments/:id` · `/admin/payments/unapplied` | `payment.read` | |
+| POST | `/admin/payments/:id/verify` 🔁 `{allocations?}` · `/reject {reason}` | `payment.verify` | Maker-checker (`MAKER_CHECKER_VIOLATION`, 403). Not for cheques. |
+| POST | `/admin/payments/:id/cheque-status` `{status: DEPOSITED|CLEARED|BOUNCED, note?}` | `payment.verify` | CLEARED applies the money (maker-checker). |
+| POST | `/admin/payments/:id/allocations` 🔁 `{allocations[]}` · `/admin/payment-allocations/:id/reverse {reason}` | `payment.verify` | From unapplied money only. |
+| POST | `/admin/payments/:id/refunds` 🔁 `{amountPaise, reason, mode?}` | `refund.request` | Out of unapplied money (`REFUND_EXCEEDS_CAPTURED`). Above the threshold → `PENDING_APPROVAL`. |
+| GET | `/admin/business-refunds?status` | `refund.request` or `refund.approve` | |
+| POST | `/admin/business-refunds/:id/approve` · `/reject {reason}` | `refund.approve` | Approver ≠ requester. |
+| POST | `/admin/business-refunds/:id/offline-complete` 🔁 `{reference}` | `payment.verify` | |
+| POST | `/admin/reconciliation/runs` `{from, to}` | `reconciliation.manage` | Razorpay vs local (both books). |
+| POST | `/admin/reconciliation/bank-statements` `{statementDocId, columnMapping, dateFormat, from, to}` | `reconciliation.manage` | CSV/XLSX `BANK_STATEMENT` document; `STATEMENT_UNREADABLE`. |
+| GET | `/admin/reconciliation/runs` · `/runs/:id` · `/runs/:id/items?result&open` | `reconciliation.manage` | |
+| POST | `/admin/reconciliation/items/:id/match` `{domain, paymentId}` · `/resolve {note}` | `reconciliation.manage` | |
+| POST | `/admin/payroll-runs` 🔁 `{periodFrom, periodTo, companyId?, jobId?}` | `payroll.prepare` | `NOTHING_TO_PAY`; a concurrent run over the same days fails (`ATTENDANCE_ALREADY_PAID`, 409). |
+| GET | `/admin/payroll-runs?status` · `/:id` · `/:id/lines` | `payroll.read` | |
+| POST | `/admin/payroll-runs/:id/approve` 🔁 · `/cancel` | `payroll.approve` · `payroll.prepare` | Approver ≠ preparer. Cancel only while CALCULATED. |
+| POST | `/admin/payroll-lines/:id/mark-paid` 🔁 `{paidOn, transactionRef}` · `/hold {reason}` · `/release` | `payroll.pay` | `PAYROLL_NOT_APPROVED`. |
+| GET | `/admin/payroll-lines/:id/payslip-url` · `/payroll/lines/:id/payslip-url` | `payroll.read` · own line | Payees only after approval. |
+| GET | `/payroll/me` · `/vendors/me/payroll` | `profile.self` · `vendor.manage` | Earnings; vendor statement per run and worker. |
+
+---
+
+### 4.40 Advertiser marketplace (Phase 8b, built 2026-12-05)
+This is what was built for SRS §17 on top of the 8a engine. It replaces the designs in §4.31 and §4.32. ⓢ = scoped to the caller's advertiser (another advertiser's record returns 404). 🔁 = `Idempotency-Key` required.
+
+**Public (no JWT)**
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/public/advertising/packages` | Packages on sale today (the "Advertise With Us" price list) |
+| GET | `/public/advertising/categories` | Active product categories |
+
+**Advertiser portal** (`userType = ADVERTISER`)
+| Method | Path | Permission |
+|---|---|---|
+| POST | `/advertiser/profile` | signed-in advertiser user without a profile. Registers the business (`PENDING`) and grants `ADVERTISER_ADMIN` for it. |
+| GET / PUT | `/advertiser/profile` | read: any advertiser user; PUT: `advertiser.manage` ⓢ. Saving a `REJECTED` profile sends it back to `PENDING`. The legal name is locked once approved. |
+| GET | `/advertiser/dashboard` · `/advertiser/categories` · `/advertiser/packages` | advertiser user ⓢ |
+| GET | `/advertiser/inventory?from&to&exclusive` (at most 120 days) | advertiser user |
+| POST | `/advertiser/assets/upload-intent` · `/advertiser/assets/:id/complete` | advertiser user ⓢ (same checked pipeline as staff creatives) |
+| GET / POST | `/advertiser/campaigns` | list: advertiser user ⓢ; create: `advertiser.campaign.manage` ⓢ |
+| GET / PUT / DELETE | `/advertiser/campaigns/:id` (PUT takes `If-Match`; PUT only in `DRAFT`/`CHANGES_REQUIRED`, DELETE only in `DRAFT`) | `advertiser.campaign.manage` ⓢ |
+| POST | `/advertiser/campaigns/:id/actions` `{action: submit|pause|resume}` | `advertiser.campaign.manage` ⓢ |
+| GET | `/advertiser/campaigns/:id/stats` | advertiser user ⓢ |
+| GET | `/advertiser/campaigns/:id/payments` · `/advertiser/payments` · `/advertiser/invoices` · `/advertiser/invoices/:id/pdf-url` | `advertiser.billing` ⓢ |
+| POST | `/advertiser/campaigns/:id/pay` 🔁 → Razorpay order. The amount comes from the frozen price. | `advertiser.billing` ⓢ |
+| POST | `/advertiser/payments/:id/verify` (checkout signature). Moves the payment to `PENDING_CONFIRMATION` only; **the webhook settles it.** | `advertiser.billing` ⓢ |
+
+**Staff**
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/admin/advertisers?status&search` · `/admin/advertisers/:id` | `advertiser.read` |
+| POST | `/admin/advertisers/:id/actions` `{action: approve|reject|suspend|reactivate, reason?}` (`reason` required for reject and suspend) | `advertiser.review` |
+| GET / POST / PUT | `/admin/ad-product-categories[/:id]` | read `advertiser.read`; write `advertiser.review` |
+| GET | `/admin/advertiser-campaigns?status&advertiserId&search` · `/:id` · `/:id/stats` · `/:id/payments` | `ad.read` |
+| POST | `/admin/advertiser-campaigns/:id/actions` `{action, note?}`. `start_review`/`approve`/`request_changes`/`reject` need `ad.approve`; `pause`/`resume`/`stop` need `ad.publish`. A note is required for request_changes, reject and stop. | `ad.read` + as stated |
+| GET | `/admin/ad-inventory?from&to&exclusive` | `ad.read` |
+| GET | `/admin/ad-payments?status&advertiserId&campaignId` · `/:id` · `/:id/refunds` · `/admin/ad-refunds?status` · `/admin/ad-invoices?campaignId` · `/admin/ad-invoices/:id/pdf-url` | `payment.read` |
+| POST | `/admin/ad-payments/:id/refunds` 🔁 `{amountPaise, reason}` (at most the unrefunded amount) | `refund.request` |
+| POST | `/admin/ad-refunds/:id/approve` 🔁 · `/admin/ad-refunds/:id/reject` `{reason}`. The approver must not be the requester. | `refund.approve` |
+
+`PUT /admin/ad-placements/:placementId` also takes `dailyCapacity` (0–50, or null for `ads.marketplace.defaultDailyCapacity`). Ad packages take `exclusive`.
+
+**Errors:** `ADVERTISER_PROFILE_EXISTS` (409), `ADVERTISER_PROFILE_MISSING` (404), `ADVERTISER_NOT_APPROVED` (422), `AD_INVENTORY_UNAVAILABLE` (409; at submit, approval or payment), `AD_CAMPAIGN_NOT_PAYABLE` (422). Invalid state changes return `INVALID_STATE_TRANSITION` (422) and stale versions return `STATE_CONFLICT` (409).
 
 ## 5. Worked Examples
 

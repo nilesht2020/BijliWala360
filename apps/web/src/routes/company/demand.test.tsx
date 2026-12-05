@@ -96,6 +96,7 @@ const quotation: QuotationView = {
   terms: 'Net 15',
   validUntil: '2099-12-31',
   status: 'SENT',
+  comments: [],
   hasPdf: false,
   createdAt: '2026-11-10T00:00:00Z',
   rev: 0,
@@ -157,7 +158,8 @@ describe('company portal', () => {
     me = sessionUser('COMPANY', []);
     server.use(mswHttp.get(`${base}/companies/me`, () => fail(404, 'COMPANY_PROFILE_MISSING')));
     renderAt('/company');
-    expect(await screen.findByText('Register your company')).toBeInTheDocument();
+    // The first render lazy-loads the company pages, which can take longer than the 1 s default.
+    expect(await screen.findByText('Register your company', {}, { timeout: 5000 })).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Legal name/), 'Acme Foods');
     await userEvent.type(screen.getByLabelText(/Company PAN/), 'abc');
     await userEvent.click(screen.getByRole('button', { name: 'Register company' }));
@@ -207,6 +209,61 @@ describe('company portal', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/company/jobs/${'f'.repeat(24)}`));
     expect(seen).toHaveLength(1);
     expect(seen[0]?.headers['idempotency-key']).toMatch(/^[A-Za-z0-9_-]{8,}$/);
+  });
+
+  it('asks for a revision with a reason and posts a clarification question (FR-CLR-05)', async () => {
+    me = sessionUser('COMPANY', ['quotation.decide']);
+    let current: QuotationView = quotation;
+    server.use(
+      mswHttp.get(`${base}/companies/me`, () => ok(company)),
+      mswHttp.get(`${base}/quotations/${quotation.id}`, () => ok(current)),
+      mswHttp.post(`${base}/quotations/${quotation.id}/comments`, async ({ request }) => {
+        const body = (await request.json()) as { text: string };
+        seen.push({ path: 'comment', headers: {}, body });
+        current = {
+          ...current,
+          comments: [
+            {
+              id: 'm1',
+              side: 'COMPANY',
+              by: 'u1',
+              byName: 'Priya Shah',
+              at: '2026-12-01T10:00:00Z',
+              text: body.text,
+            },
+          ],
+        };
+        return ok(current);
+      }),
+      mswHttp.post(`${base}/quotations/${quotation.id}/revision-request`, async ({ request }) => {
+        const body = (await request.json()) as { reason: string };
+        seen.push({ path: 'revision', headers: {}, body });
+        current = {
+          ...current,
+          status: 'REVISION_REQUESTED',
+          revisionRequest: {
+            by: 'u1',
+            byName: 'Priya Shah',
+            at: '2026-12-01T11:00:00Z',
+            reason: body.reason,
+          },
+        };
+        return ok(current);
+      }),
+    );
+    renderAt(`/company/quotations/${quotation.id}`);
+    await userEvent.type(await screen.findByLabelText('Your question'), 'Are uniforms included?');
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect(await screen.findByText('Are uniforms included?')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Request revision' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('What should change?'), 'Quote monthly rates');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Request revision' }));
+    expect(await screen.findByText(/You asked for a revision/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Accept quotation' })).not.toBeInTheDocument();
+    expect(seen.map((x) => x.path)).toEqual(['comment', 'revision']);
+    expect(seen[1]?.body).toEqual({ reason: 'Quote monthly rates' });
   });
 
   it('blocks acceptance while the company is unverified', async () => {
@@ -303,7 +360,7 @@ describe('admin quotation builder', () => {
       ),
     );
     renderAt(`/admin/quotations/new?enquiryId=${enquiry.id}`);
-    const totals = await screen.findByTestId('live-totals');
+    const totals = await screen.findByTestId('live-totals', {}, { timeout: 5000 });
     const rate = screen.getByLabelText('Bill rate');
     await userEvent.type(rate, '1000');
     // 2 people x 26 days x ₹1,000 = ₹52,000 ; 9% CGST = ₹4,680

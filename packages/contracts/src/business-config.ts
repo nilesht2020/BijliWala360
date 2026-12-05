@@ -103,6 +103,151 @@ export const BUSINESS_CONFIG = {
     ['DISTANCE'],
   ),
 
+  'workOrder.prefix': def(
+    'Allocation',
+    'Work order number prefix',
+    z
+      .string()
+      .min(1)
+      .max(10)
+      .regex(/^[A-Z0-9-]+$/),
+    'WO',
+  ),
+  'proposal.prefix': def(
+    'Allocation',
+    'Allocation proposal number prefix',
+    z
+      .string()
+      .min(1)
+      .max(10)
+      .regex(/^[A-Z0-9-]+$/),
+    'AP',
+  ),
+  'assignment.prefix': def(
+    'Allocation',
+    'Assignment number prefix',
+    z
+      .string()
+      .min(1)
+      .max(10)
+      .regex(/^[A-Z0-9-]+$/),
+    'ASG',
+  ),
+  'matching.maxCandidates': def(
+    'Allocation',
+    'Most candidates scanned per match run (nearest first)',
+    z.number().int().min(10).max(2000),
+    300,
+  ),
+  'allocation.lowRatingThreshold': def(
+    'Allocation',
+    'Ratings below this (out of 5) raise a LOW_RATING warning on proposal lines',
+    z.number().min(0).max(5),
+    3.5,
+  ),
+  'assignment.revealMobileToCompany': def(
+    'Allocation',
+    "Show the assigned person's mobile number to the company after confirmation (FR-ASG-03)",
+    z.boolean(),
+    false,
+  ),
+  'assignment.revealSiteContactToProvider': def(
+    'Allocation',
+    "Show the site contact's mobile number to the assigned provider (FR-ASG-03)",
+    z.boolean(),
+    true,
+  ),
+
+  'payment.prefix': def(
+    'Finance',
+    'Business payment number prefix',
+    z
+      .string()
+      .min(1)
+      .max(10)
+      .regex(/^[A-Z0-9-]+$/),
+    'PAY',
+  ),
+  'reconciliation.prefix': def(
+    'Finance',
+    'Reconciliation run number prefix',
+    z
+      .string()
+      .min(1)
+      .max(10)
+      .regex(/^[A-Z0-9-]+$/),
+    'REC',
+  ),
+  'payroll.prefix': def(
+    'Payroll',
+    'Payroll run number prefix',
+    z
+      .string()
+      .min(1)
+      .max(10)
+      .regex(/^[A-Z0-9-]+$/),
+    'PR',
+  ),
+  'invoice.reminderDaysBeforeDue': def(
+    'Finance',
+    'Days before the due date on which a payment reminder is sent (FR-BIL-03)',
+    z.array(z.number().int().min(0).max(60)).max(5),
+    [3],
+  ),
+  'invoice.reminderEveryDaysOverdue': def(
+    'Finance',
+    'Repeat the reminder this many days apart once an invoice is overdue (0 = never)',
+    z.number().int().min(0).max(60),
+    7,
+  ),
+  'billing.monthDays': def(
+    'Finance',
+    'Billable days in a month, to bill monthly rates per attended day',
+    z.number().int().min(20).max(31),
+    26,
+  ),
+  'billing.overtimeMultiplierBp': def(
+    'Finance',
+    'Overtime billing rate as basis points of the hourly rate (10000 = 1x, 0 = overtime not billed)',
+    z.number().int().min(0).max(30000),
+    10000,
+  ),
+  'reconciliation.dateToleranceDays': def(
+    'Finance',
+    'Days a bank line may differ from the payment date and still auto-match',
+    z.number().int().min(0).max(15),
+    3,
+  ),
+  'payroll.monthDays': def(
+    'Payroll',
+    'Working days in a month, to pay monthly wages per attended day',
+    z.number().int().min(20).max(31),
+    26,
+  ),
+  'payroll.overtimeMultiplierBp': def(
+    'Payroll',
+    'Overtime pay as basis points of the hourly wage (15000 = 1.5x)',
+    z.number().int().min(0).max(30000),
+    15000,
+  ),
+  'payroll.components': def(
+    'Payroll',
+    'Allowances and deductions applied to every payroll line',
+    z
+      .array(
+        z
+          .object({
+            code: z.string().regex(/^[A-Z][A-Z0-9_]{1,19}$/),
+            name: z.string().min(2).max(60),
+            kind: z.enum(['ALLOWANCE', 'DEDUCTION']),
+            basis: z.enum(['PER_DAY_PAISE', 'PERCENT_OF_WAGE_BP']),
+            value: z.number().int().min(0).max(10_000_000),
+          })
+          .strict(),
+      )
+      .max(20),
+    [],
+  ),
   'tax.supplier': def(
     'Tax & billing',
     'Supplier details printed on quotations and invoices; the state code decides CGST+SGST or IGST',
@@ -165,6 +310,37 @@ export const BUSINESS_CONFIG = {
     'JOB',
   ),
 
+  'employee.prefix': def(
+    'Registration',
+    'Employee ID prefix, issued when a technician first submits (FR-TEC-06)',
+    z
+      .string()
+      .min(1)
+      .max(10)
+      .regex(/^[A-Z0-9-]+$/),
+    'BWE',
+  ),
+  'policy.versions': def(
+    'Registration',
+    'Current version of each policy the employee declaration accepts (FR-TEC-05). Raising a version asks for a fresh acceptance.',
+    z
+      .object({
+        TERMS: z.string().min(1).max(20),
+        PRIVACY: z.string().min(1).max(20),
+        VERIFICATION_CONSENT: z.string().min(1).max(20),
+        INFORMATION_ACCURACY: z.string().min(1).max(20),
+        EMPLOYMENT_POLICY: z.string().min(1).max(20),
+      })
+      .strict(),
+    {
+      TERMS: '1.0',
+      PRIVACY: '1.0',
+      VERIFICATION_CONSENT: '1.0',
+      INFORMATION_ACCURACY: '1.0',
+      EMPLOYMENT_POLICY: '1.0',
+    },
+  ),
+
   'attendance.geofenceMeters': def(
     'Attendance',
     'Default geofence radius around a site (m)',
@@ -178,6 +354,51 @@ export const BUSINESS_CONFIG = {
     30,
   ),
 
+  'attendance.lateAfterMinutes': def(
+    'Attendance',
+    'Minutes after shift start after which a check-in counts as late',
+    z.number().int().min(0).max(240),
+    15,
+  ),
+  'attendance.siteCodeRotateSeconds': def(
+    'Attendance',
+    'How often the QR site code changes (seconds)',
+    z.number().int().min(30).max(3600),
+    120,
+  ),
+  'attendance.checkOutWindowHours': def(
+    'Attendance',
+    'Hours after check-in during which check-out is accepted',
+    z.number().int().min(1).max(36),
+    20,
+  ),
+  'complaint.prefix': def(
+    'Complaints',
+    'Complaint number prefix',
+    z
+      .string()
+      .min(1)
+      .max(10)
+      .regex(/^[A-Z0-9-]+$/),
+    'CMP',
+  ),
+  'performance.weights': def(
+    'Complaints',
+    'Performance score weights (rating, attendance, no-shows, valid complaints, cancellations; must sum to 1)',
+    z
+      .object({
+        rating: z.number().min(0).max(1),
+        attendance: z.number().min(0).max(1),
+        noShows: z.number().min(0).max(1),
+        complaints: z.number().min(0).max(1),
+        cancellations: z.number().min(0).max(1),
+      })
+      .refine(
+        (w) => Math.abs(Object.values(w).reduce((a, b) => a + b, 0) - 1) < 1e-6,
+        'Weights must sum to 1',
+      ),
+    { rating: 0.35, attendance: 0.3, noShows: 0.15, complaints: 0.1, cancellations: 0.1 },
+  ),
   'complaint.slaHours': def(
     'Complaints',
     'Resolution SLA per severity (hours)',
@@ -319,6 +540,86 @@ export const BUSINESS_CONFIG = {
       .max(10)
       .regex(/^[A-Z0-9-]+$/),
     'CMP',
+  ),
+  'ads.packagePrefix': def(
+    'Advertising',
+    'Ad package code prefix',
+    z
+      .string()
+      .min(1)
+      .max(10)
+      .regex(/^[A-Z0-9-]+$/),
+    'PKG',
+  ),
+  'ads.marketplace.paymentHoldHours': def(
+    'Advertising',
+    'Hours an approved advertiser campaign keeps its placement days reserved while waiting for payment',
+    z.number().int().min(1).max(720),
+    72,
+  ),
+  'ads.marketplace.minLeadDays': def(
+    'Advertising',
+    'Earliest start for an advertiser campaign, in days from submission (0 = today)',
+    z.number().int().min(0).max(60),
+    1,
+  ),
+  'ads.marketplace.maxDurationDays': def(
+    'Advertising',
+    'Longest advertiser campaign, in days',
+    z.number().int().min(1).max(366),
+    180,
+  ),
+  'ads.marketplace.defaultDailyCapacity': def(
+    'Advertising',
+    'Advertiser bookings per placement per day for placements whose capacity has not been set',
+    z.number().int().min(0).max(50),
+    3,
+  ),
+  'ads.marketplace.sacCode': def(
+    'Advertising',
+    'SAC code printed on advertising invoices',
+    z.string().regex(/^\d{4,8}$/),
+    '998363',
+  ),
+  'ads.marketplace.advertiserPrefix': def(
+    'Advertising',
+    'Advertiser number prefix',
+    z
+      .string()
+      .min(1)
+      .max(10)
+      .regex(/^[A-Z0-9-]+$/),
+    'ADV',
+  ),
+  'ads.marketplace.campaignPrefix': def(
+    'Advertising',
+    'Advertiser campaign number prefix',
+    z
+      .string()
+      .min(1)
+      .max(10)
+      .regex(/^[A-Z0-9-]+$/),
+    'ACM',
+  ),
+  'ads.marketplace.paymentPrefix': def(
+    'Advertising',
+    'Advertiser payment number prefix',
+    z
+      .string()
+      .min(1)
+      .max(10)
+      .regex(/^[A-Z0-9-]+$/),
+    'ADP',
+  ),
+  'ads.marketplace.invoicePrefix': def(
+    'Advertising',
+    'Advertising invoice number prefix (a separate GST series)',
+    z
+      .string()
+      .min(1)
+      .max(10)
+      .regex(/^[A-Z0-9-]+$/),
+    'ADI',
   ),
 } as const;
 

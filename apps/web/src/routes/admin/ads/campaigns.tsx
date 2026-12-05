@@ -5,6 +5,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AD_CAMPAIGN_STATUSES,
   adCampaignInputSchema,
+  adPackageEstimate,
+  type AdPackageEstimate,
   type AdCampaignAction,
   type AdCampaignInput,
   type AdCampaignStatus,
@@ -44,9 +46,11 @@ import {
   useCampaignStatus,
   useCampaigns,
   useDeleteCampaign,
+  usePackages,
   useSaveCampaign,
 } from '@/features/ads/api';
-import { formatDate, humanize } from '@/lib/format';
+import { formatDate, formatMoney, humanize } from '@/lib/format';
+import { priceLabel } from './packages';
 import { PerformancePanel } from './analytics';
 import { AD_BASE, BackLink, Detail, errorMessage } from './shared';
 
@@ -195,9 +199,23 @@ function CampaignDialog({
     description: campaign?.description ?? '',
     startDate: campaign?.startDate ?? today,
     endDate: campaign?.endDate ?? '',
+    packageId: campaign?.package?.packageId ?? null,
   });
   const [value, setValue] = useState<AdCampaignInput>(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const onSale = usePackages({ page: 1, pageSize: 100, status: 'ACTIVE', sort: 'name' }, open);
+  // The attached package stays selectable even if it has since been switched off.
+  const options = [
+    ...(campaign?.package && !onSale.data?.items.some((p) => p.id === campaign.package?.packageId)
+      ? [{ ...campaign.package, id: campaign.package.packageId }]
+      : []),
+    ...(onSale.data?.items ?? []),
+  ];
+  const chosen = options.find((p) => p.id === value.packageId);
+  const estimate =
+    chosen && value.startDate && value.endDate >= value.startDate
+      ? adPackageEstimate(chosen, value.startDate, value.endDate)
+      : null;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -288,6 +306,28 @@ function CampaignDialog({
                 {err('endDate')}
               </div>
             </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="cmp-package">Package</Label>
+              <Select
+                id="cmp-package"
+                value={value.packageId ?? ''}
+                onChange={(e) => setValue({ ...value, packageId: e.target.value || null })}
+              >
+                <option value="">No package</option>
+                {options.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} — {priceLabel(p)}
+                  </option>
+                ))}
+              </Select>
+              {chosen && (
+                <p className="text-xs text-muted-foreground">
+                  Ads in this campaign can only use the package's placements.
+                </p>
+              )}
+              {err('packageId')}
+            </div>
+            {estimate && <EstimateLines estimate={estimate} />}
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
@@ -300,6 +340,25 @@ function CampaignDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function EstimateLines({ estimate }: { estimate: AdPackageEstimate }) {
+  return (
+    <dl
+      aria-label="Estimated cost"
+      className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-md border bg-muted/40 p-3 text-sm"
+    >
+      <dt className="text-muted-foreground">
+        {estimate.days} day{estimate.days === 1 ? '' : 's'} · {estimate.units} unit
+        {estimate.units === 1 ? '' : 's'}
+      </dt>
+      <dd className="tabular text-right">{formatMoney(estimate.subtotalPaise)}</dd>
+      <dt className="text-muted-foreground">GST</dt>
+      <dd className="tabular text-right">{formatMoney(estimate.gstPaise)}</dd>
+      <dt className="font-medium">Estimated total</dt>
+      <dd className="tabular text-right font-medium">{formatMoney(estimate.totalPaise)}</dd>
+    </dl>
   );
 }
 
@@ -399,6 +458,27 @@ export function CampaignDetailPage() {
               <Detail label="Ads">
                 {c.adCounts.active} live of {c.adCounts.total}
               </Detail>
+              <Detail label="Package">
+                {c.package ? (
+                  <>
+                    <span className="block">{c.package.name}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {c.package.code} · {priceLabel(c.package)}
+                    </span>
+                  </>
+                ) : (
+                  'None'
+                )}
+              </Detail>
+              {c.estimate && (
+                <Detail label="Estimated cost">
+                  <span className="tabular">{formatMoney(c.estimate.totalPaise)}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {c.estimate.units} × {formatMoney(c.package?.pricePaise)} + GST{' '}
+                    {formatMoney(c.estimate.gstPaise)}
+                  </span>
+                </Detail>
+              )}
               {c.description && <Detail label="Description">{c.description}</Detail>}
               <Detail label="Created">{formatDate(c.createdAt)}</Detail>
             </dl>

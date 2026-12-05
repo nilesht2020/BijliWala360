@@ -5,7 +5,9 @@ import {
   PERMISSIONS,
   SYSTEM_ROLES,
   applyBasisPoints,
+  employeeStatusOf,
   localDateSchema,
+  missingDeclarations,
   parseBusinessConfigValue,
 } from './index';
 
@@ -76,5 +78,31 @@ describe('localDateSchema', () => {
     expect(localDateSchema.safeParse('2026-11-13').success).toBe(true);
     expect(localDateSchema.safeParse('2026-13-01').success).toBe(false);
     expect(localDateSchema.safeParse('13-11-2026').success).toBe(false);
+  });
+});
+
+describe('employee wizard rules (FR-TEC-05, FR-TEC-07)', () => {
+  it('maps provider statuses onto the requirement document employee statuses', () => {
+    expect(employeeStatusOf({ status: 'PENDING_PAYMENT' })).toBe('SUBMITTED');
+    expect(employeeStatusOf({ status: 'PENDING_VERIFICATION' })).toBe('PENDING_VERIFICATION');
+    expect(employeeStatusOf({ status: 'PENDING_VERIFICATION', reviewStarted: true })).toBe('UNDER_REVIEW');
+    expect(employeeStatusOf({ status: 'CHANGES_REQUESTED' })).toBe('DOCUMENTS_REQUIRED');
+    expect(employeeStatusOf({ status: 'APPROVED' })).toBe('ACTIVE');
+    expect(employeeStatusOf({ status: 'APPROVED', availableForWork: false })).toBe('TEMPORARILY_UNAVAILABLE');
+    expect(employeeStatusOf({ status: 'APPROVED', onAssignment: true })).toBe('ON_ASSIGNMENT');
+    expect(employeeStatusOf({ status: 'DEACTIVATED' })).toBe('INACTIVE');
+  });
+
+  it('asks again for a policy whose version changed', () => {
+    const current = {
+      TERMS: '2.0',
+      PRIVACY: '1.0',
+      VERIFICATION_CONSENT: '1.0',
+      INFORMATION_ACCURACY: '1.0',
+      EMPLOYMENT_POLICY: '1.0',
+    };
+    const accepted = Object.entries(current).map(([code]) => ({ code, version: '1.0' }));
+    expect(missingDeclarations(accepted, current)).toEqual(['TERMS']);
+    expect(missingDeclarations([], current)).toHaveLength(5);
   });
 });

@@ -92,7 +92,7 @@ export const WORK_QUEUES: QueueDef[] = [
   },
   {
     key: 'JOBS_TO_STAFF',
-    permission: 'job.read',
+    permission: 'allocation.propose', // staffing, not merely reading jobs
     collection: 'jobs',
     filter: { status: { $in: ['OPEN', 'MATCHING', 'ALLOCATING', 'PARTIALLY_STAFFED'] } },
     since: 'createdAt',

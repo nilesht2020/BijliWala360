@@ -5,6 +5,7 @@ import { AdsService } from './ads.service';
 import { AdAssetsService } from './assets.service';
 import { AdAnalyticsService } from './analytics.service';
 import { AdCampaignsService } from './campaigns.service';
+import { AdPackagesService } from './packages.service';
 import { AdServingCache } from './serving-cache';
 import { AdServingService } from './serving.service';
 import { AdPlacementsService } from './placements.service';
@@ -27,6 +28,7 @@ import { AD_MODELS } from './schemas';
     AdAssetsService,
     AdsService,
     AdCampaignsService,
+    AdPackagesService,
     AdAnalyticsService,
   ],
   exports: [
@@ -37,6 +39,7 @@ import { AD_MODELS } from './schemas';
     AdAssetsService,
     AdsService,
     AdCampaignsService,
+    AdPackagesService,
     AdAnalyticsService,
   ],
 })

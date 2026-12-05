@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { ColumnDef } from '@tanstack/react-table';
 import { ArrowRight, Plus, UserMinus } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useParams } from 'react-router-dom';
 import { ID_TYPES, workerCreateSchema, type WorkerCreateInput, type WorkerView } from '@bijliwala/contracts';
@@ -120,10 +120,31 @@ export function ProviderHomePage() {
             </CardContent>
           </Card>
         )}
+        {profile?.status === 'APPROVED' && (
+          <Suspense fallback={<Skeleton className="h-28" />}>
+            <PerformanceCard />
+          </Suspense>
+        )}
+        <Card>
+          <CardHeader>
+            <CardTitle>Help and complaints</CardTitle>
+            <CardDescription>Problems at a site, with payment or with a job.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild variant="outline">
+              <Link to="/provider/complaints">My complaints</Link>
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     </>
   );
 }
+
+/** Loaded on first use to keep the home page light. */
+const PerformanceCard = lazy(() =>
+  import('@/routes/provider/execution').then((m) => ({ default: m.PerformanceCard })),
+);
 
 /* =============================================================== vendor workers */
 

@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.2 (Proposed) |
-| Date | 2026-11-18 |
+| Version | 0.4 (Phase 5 and 6 coverage added) |
+| Date | 2026-12-05 |
 | Source | `SRS.md` v2.0 (including the acceptance criteria in §19.3, from `bijli wala .docx` §16), `ARCHITECTURE.md`, `DATABASE.md`, `API.md` |
 
 ---
@@ -193,6 +193,8 @@ For each lifecycle, iterate over **all (state × event) pairs**. The lifecycles 
 - **TEC-02:** `employeeNo` values are unique and sequential when 50 technicians submit concurrently.
 - **TEC-03:** a zero-fee plan goes straight from `SUBMITTED` to `PENDING_VERIFICATION`, with no payment record.
 - **CLR-01:** a revision request moves the quotation to `REVISION_REQUESTED`. The admin's revision supersedes it, and the client can accept only the latest version.
+- **Phase 5A status (2026-12-04):** TEC-01 is covered as built: a missing declaration blocks submission with `PROFILE_INCOMPLETE` (gap `Declaration`), and a stale version returns 400 `VALIDATION_FAILED` naming the policy code (`onboarding.int-spec.ts` › employee wizard). TEC-03 is covered by the zero-fee test in the same suite. CLR-01 is covered in `demand.int-spec.ts` › Phase 5A. TEC-02 relies on the atomic `counters` increment inside the submit transaction; the 50-way concurrency test is still to be written.
+- **CLR-02:** requirement attachments must be the company's own `REQUIREMENT_DOC` uploads; another company's document returns 400 (`demand.int-spec.ts`).
 - **CLD-01 (IDOR):** client A gets 404 for client B's requirements, quotations, work orders, projects, assigned employees, attendance, invoices and payments.
 - **WO-01:** allocation approval on a job whose work order is unsigned returns `WORK_ORDER_NOT_SIGNED` (BR-WO-01).
 
@@ -235,17 +237,115 @@ Details and counts: `docs/ad-management/testing.md`.
 - **ADM-09 Admin UI** (`routes/admin/ads/*.test.tsx`).
 - **ADM-10 Load:** p95 serve latency tripwire with 300 live ads (in ADM-01).
 
+### 3.18 Allocation core status (Phase 5, built 2026-12-05)
+Coverage as built. API integration tests are in `apps/api/test/modules/allocation.int-spec.ts`, unit tests in `apps/api/src/modules/allocation/allocation-units.spec.ts`, web tests in `apps/web/src/routes/allocation.test.tsx`.
+
+| ID | Status |
+|---|---|
+| ALC-C01 | Covered with one concurrent pair (`never over-allocates a position`); the 20-iteration loop is still to be written |
+| ALC-C02 | Covered (`never double-books a person across jobs, even under concurrent submits`) |
+| ALC-C03 | Covered (`lets only one of two concurrent approvals win`) |
+| ALC-C04 | Covered by the shared idempotency interceptor tests (`http-pipeline.int-spec.ts`); approval-specific replay to be added |
+| ALC-C05 | Covered with a suspension instead of a document expiry (`revalidates at approval`): 422, proposal stays pending |
+| ALC-C06, ALC-C13 | Not yet written (fault injection and the property test) |
+| ALC-C07, ALC-C09, ALC-C14, ALC-C15 | Validator rules covered in unit tests; C14 and C15 also end to end |
+| ALC-C08 | Guarded by the conditional `$inc` on `vendorCapacity`; concurrent test still to be written |
+| ALC-C10 | Covered (`refuses self-approval`) |
+| ALC-C11 | Covered (`releases holds on rejection and clones the proposal`) |
+| ALC-C12 | Covered (`replaces an assigned person in one transaction`) |
+| INV-01, INV-04, INV-05, INV-07, INV-08 | Covered (lifecycle test, expiry test) |
+| INV-02, INV-03 | Replay with the same key covered once; the 5-way parallel replay relies on the interceptor tests |
+| INV-06 | Covered for an offered headcount above the eligible count; named ineligible worker by the same code path |
+| INV-09 | Covered by a source-import unit test instead of dependency-cruiser |
+| MAT-01, MAT-03, MAT-04 | Distance exclusion, override and commitment exclusion covered end to end; other filters through the shared rule functions |
+| 3.4 overlap cases | Covered in unit tests, including the overnight shift and excluded dates |
+| WO-01 | Covered (`blocks approval until the client signs the work order`) |
+| WO-02 (new) | Amendment supersedes the issued version (`enforces roles and tenant scope`) |
+| CLD-01 | Covered for work orders (another company gets 404 and cannot sign) |
+| ASG-01 (new) | Provider cancellation request: duplicate 409, provider cannot cancel directly, admin approval frees the place and the job becomes partially staffed |
+| JOB-06 (new) | Job cancellation withdraws invitations, cancels proposals and assignments, releases every commitment |
+| WEB-ALC (new) | Approve with an Idempotency-Key, 409 reload, blocked lines, work order signing, provider and vendor responses |
+
+### 3.19 Execution status (Phase 6, built 2026-12-05)
+API integration tests are in `apps/api/test/modules/execution.int-spec.ts`, unit tests in `apps/api/src/modules/execution/execution-units.spec.ts`, web tests in `apps/web/src/routes/execution.test.tsx`.
+
+| ID | Scenario | Status |
+|---|---|---|
+| ATT-01 | Check-in at the site, replay with the same key, second check-in refused, check-out with worked minutes | Covered |
+| ATT-02 | Check-in outside the geofence is flagged, not blocked | Covered |
+| ATT-03 | First check-in activates the assignment and moves the job to `IN_PROGRESS` | Covered |
+| ATT-04 | Site code accepted for its own site only; wrong code `SITE_CODE_INVALID`; another company cannot read the code | Covered |
+| ATT-05 | Night shift checked in after midnight counts for the previous day; lateness across midnight | Unit |
+| ATT-06 | No-show sweep flags once after the grace period; a late check-in fills the placeholder | Covered |
+| ATT-07 | Vendor proxy attendance; duplicate refused; future date refused; another vendor gets 404 | Covered |
+| ATT-08 | Company confirm, second review refused, dispute opens a complaint against the assigned person | Covered |
+| ATT-09 | Correction request, admin correction with reason and history, company cannot correct | Covered |
+| ATT-10 | Summary totals per job and period | Covered |
+| LV-01 | Leave in the past refused; overlap 409; admin sees clashing assignments; approval blocks check-in (`ON_LEAVE`), shows in daily operations and excludes the person from matching | Covered |
+| CMPL-01 | Raise on an assignment; other tenants get 404; provider raises against the company | Covered |
+| CMPL-02 | Internal notes hidden from the raiser; replies visible | Covered |
+| CMPL-03 | SLA breach escalates (level 1) and appears in the breached filter | Covered |
+| CMPL-04 | Resolve, reopen, close only after resolving again | Covered |
+| PERF-01 | Rating only after completion, once (409); performance inputs and score; a valid complaint lowers the score | Covered |
+| PERF-02 | Score formula, penalties and neutral defaults | Unit |
+| RBAC-ROLES | New system-role permissions are added once to existing databases; deliberate removals stay removed | Covered (`users-rbac.int-spec.ts`) |
+
+### 3.20 Finance and payroll status (Phase 7, built 2026-12-05)
+API integration tests are in `apps/api/test/modules/finance.int-spec.ts`, unit tests in `apps/api/src/modules/finance/finance-units.spec.ts`, web tests in `apps/web/src/routes/company/finance.test.tsx`.
+
+| ID | Scenario | Status |
+|---|---|---|
+| INV-01 | Attendance invoice from confirmed days; the same days cannot be billed twice; discarding releases them | Covered |
+| INV-02 | Gap-free numbers across invoices; milestone invoice once per milestone (`INVOICE_LOCKED`) | Covered |
+| INV-03 | Issue posts the receivable; company sees its own invoices only (404 for others, 403 for admin routes); PDF | Covered |
+| INV-04 | Credit note reduces the balance with GST in proportion; over-credit refused | Covered |
+| INV-05 | GST split, round-off, billing per day/month/hour/fixed with overtime | Unit |
+| BPAY-01 | Online payment amount capped at the balance; duplicate and redelivered webhooks settle once; a late failure cannot downgrade | Covered |
+| BPAY-02 | Offline payment does not touch the balance until verified; duplicate reference refused | Covered |
+| BPAY-03 | Maker-checker on staff-recorded payments | Covered |
+| BPAY-04 | Oldest-first allocation, unapplied remainder, allocation reversal reopens the invoice | Covered (+ unit) |
+| RFD-01 | Refund above unapplied money refused; partial refund completed offline; status `PARTIALLY_REFUNDED` | Covered |
+| RFD-02 | Above the threshold a second person approves; the requester cannot | Covered |
+| REC-01 | Gateway run matches the payment; a planted amount mismatch is flagged and resolved with a note | Covered |
+| REC-02 | Bank statement CSV auto-matches by reference; unknown credits unmatched; re-import adds nothing | Covered |
+| REC-03 | Ageing and unapplied payments listed | Covered |
+| REC-04 | CSV parsing, Indian amounts, dates, reference and amount/date matching | Unit |
+| PAY-01 | Payroll pays the wage rate (not the bill rate); payroll code never mentions bill rates | Covered (+ unit guard) |
+| PAY-02 | The same days are never paid twice; concurrent runs: exactly one succeeds | Covered |
+| PAY-03 | Lines cannot be paid before approval; preparer cannot approve; approval and payment post the PAYROLL book | Covered |
+| PAY-04 | Earnings visible to the professional only after approval; payslip | Covered |
+| PAY-05 | Wage units, overtime, allowances and deductions capped at gross | Unit |
+| WEB-FIN-01 | Company pays chosen invoices online with an idempotency key; actions hidden without permissions | Covered |
+| WEB-FIN-02 | Admin payroll shows vendor-paid lines, no "Mark paid" before approval, maker-checker error shown | Covered |
+
+### 3.21 Advertiser marketplace status (Phase 8b, built 2026-12-05)
+API integration tests are in `apps/api/test/modules/ads-marketplace.int-spec.ts`, unit tests in `apps/api/src/modules/ads/marketplace/domain.spec.ts`, and web tests in `apps/web/src/routes/advertiser/advertiser.test.tsx`.
+
+| ID | Scenario | Status |
+|---|---|---|
+| ADV-01 | An approved but unpaid campaign is not served; a paused campaign is not served (BR-ADV-01) | Covered |
+| ADV-02 | Checkout verification alone schedules nothing; the webhook settles; a duplicate webhook is ignored; one invoice and a balanced ADVERTISING journal | Covered |
+| ADV-03 | Goes live on the start date, expires after the end date, unpaid holds lapse and release their days, CPM budget exhaustion stops the campaign | Covered (spend from seeded events until tracking exists) |
+| ADV-04 | Two approvals racing for the last booking: exactly one wins, and rejecting gives the days back | Covered |
+| ADV-05 | Token replay, bot filtering and spend from valid events only | Pending (impression and click recording not built) |
+| ADV-06 | Creative upload checks; another advertiser cannot finish or use someone else's upload | Covered (upload ownership); dimension and URL checks via the 8a pipeline |
+| ADV-07 | State and device targeting | Unit (8a eligibility); city targeting not built |
+| ADV-08 | The campaign keeps its package snapshot and price after the package changes | Covered (`ads-packages.int-spec.ts`) |
+| ADV-09 | Advertiser registration, review with reasons, re-apply after rejection, locked legal name, staff-only categories, wrong user types refused | Covered |
+| ADV-10 | Late payment after a lapse is flagged for refund; refunds capped and approved by a second person | Covered |
+| ADV-11 | Advertiser portal: registration form, pay with an idempotency key, billing hidden without permission; staff review hidden without `ad.approve` | Covered (web) |
+
 ## 3A. Acceptance Criteria Coverage (requirement document §16)
 Each acceptance criterion in SRS §19.3 maps to at least one automated test and one UAT script:
 
 | AC | Automated coverage |
 |---|---|
 | AC-01, AC-02 | E2E-01, E2E-09, TEC-01–03 |
-| AC-03 – AC-06 | E2E-03, CLR-01, WO-01 |
-| AC-07, AC-08 | E2E-04, ALC suite (3.1) |
-| AC-09 | E2E-05, 3.10 |
-| AC-10, AC-11 | PAY-01–05, E2E-05, E2E-10 |
-| AC-12 – AC-18 | 8a: ADM-01–10 (3.17). 8b: ADV-01–08, E2E-11 |
+| AC-03 – AC-06 | E2E-03, CLR-01, WO-01, WO-02 |
+| AC-07, AC-08 | E2E-04, ALC suite (3.1); built coverage in 3.18 |
+| AC-09 | E2E-05, 3.10; built coverage in 3.19 |
+| AC-10, AC-11 | PAY-01–05, E2E-05, E2E-10; built coverage in 3.20 |
+| AC-12 – AC-18 | 8a: ADM-01–10 (3.17). 8b: ADV-01–11 (3.21, built 2026-12-05); E2E-11 pending |
 | AC-19, AC-20 | SCP-01–03, 3.8 |
 | AC-21 | Dashboard smoke tests assert data comes from the API (no static fixtures in production builds) |
 | AC-22 | All E2E journeys at 360 px and desktop |

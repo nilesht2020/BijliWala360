@@ -6,6 +6,8 @@ import {
   AD_CREATIVE_MIME_TYPES,
   AD_DEVICES,
   AD_EVENT_TYPES,
+  AD_PACKAGE_PRICING_MODELS,
+  AD_PACKAGE_STATUSES,
   AD_PAGES,
   AD_PLACEMENT_IDS,
   AD_PLACEMENT_STATUSES,
@@ -20,6 +22,8 @@ import {
   type AdDevice,
   type AdEventType,
   type AdNativeContent,
+  type AdPackagePricingModel,
+  type AdPackageStatus,
   type AdPage,
   type AdPlacementId,
   type AdPlacementStatus,
@@ -39,6 +43,7 @@ export const AD_MODEL = 'Advertisement';
 export const AD_ASSET_MODEL = 'AdAsset';
 export const AD_PLACEMENT_MODEL = 'AdPlacement';
 export const AD_CAMPAIGN_MODEL = 'AdCampaign';
+export const AD_PACKAGE_MODEL = 'AdPackage';
 export const AD_EVENT_MODEL = 'AdEvent';
 export const AD_DAILY_STATS_MODEL = 'AdDailyStats';
 
@@ -214,6 +219,8 @@ export interface AdPlacementDoc {
   supportedDevices: AdDevice[];
   maxAds: number;
   rotationStrategy: AdRotationStrategy;
+  /** Advertiser bookings per day; null = `ads.marketplace.defaultDailyCapacity`. */
+  dailyCapacity: number | null;
   status: AdPlacementStatus;
   /** Fallback round-robin cursor when Redis is unavailable. */
   rrCursor: number;
@@ -238,6 +245,7 @@ export const adPlacementSchema = new Schema<AdPlacementDoc>(
     supportedDevices: { type: [String], enum: AD_DEVICES, default: [] },
     maxAds: { type: Number, default: 1, min: 1, max: 5 },
     rotationStrategy: { type: String, enum: AD_ROTATION_STRATEGIES, default: 'PRIORITY' },
+    dailyCapacity: { type: Number, default: null, min: 0, max: 50 },
     status: { type: String, enum: AD_PLACEMENT_STATUSES, default: 'ACTIVE' },
     rrCursor: { type: Number, default: 0 },
     updatedBy: Schema.Types.ObjectId,
@@ -246,6 +254,83 @@ export const adPlacementSchema = new Schema<AdPlacementDoc>(
   { ...base, collection: 'ad_placements' },
 );
 adPlacementSchema.index({ placementId: 1 }, { unique: true });
+
+/* ================================================================ packages */
+
+/** Price list entry (subscription plan). Prices live only here; campaigns keep a snapshot. */
+export interface AdPackageDoc {
+  _id: Types.ObjectId;
+  code: string;
+  name: string;
+  description?: string;
+  pricingModel: AdPackagePricingModel;
+  placementIds: AdPlacementId[];
+  pricePaise: number;
+  gstRateBp: number;
+  minBudgetPaise?: number;
+  /** One booking takes the whole placement for each day. */
+  exclusive?: boolean;
+  effectiveFrom: string;
+  effectiveTo?: string;
+  status: AdPackageStatus;
+  createdBy: Types.ObjectId;
+  updatedBy?: Types.ObjectId;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export const adPackageSchema = new Schema<AdPackageDoc>(
+  {
+    code: { type: String, required: true },
+    name: { type: String, required: true },
+    description: String,
+    pricingModel: { type: String, enum: AD_PACKAGE_PRICING_MODELS, required: true },
+    placementIds: { type: [String], enum: AD_PLACEMENT_IDS, required: true },
+    pricePaise: { type: Number, required: true, min: 1 },
+    gstRateBp: { type: Number, required: true, min: 0 },
+    minBudgetPaise: Number,
+    exclusive: { type: Boolean, default: false },
+    effectiveFrom: { type: String, required: true },
+    effectiveTo: String,
+    status: { type: String, enum: AD_PACKAGE_STATUSES, default: 'ACTIVE' },
+    createdBy: { type: Schema.Types.ObjectId, required: true },
+    updatedBy: Schema.Types.ObjectId,
+    version: { type: Number, default: 0 },
+  },
+  { ...base, collection: 'ad_packages' },
+);
+adPackageSchema.index({ code: 1 }, { unique: true });
+adPackageSchema.index({ status: 1, pricingModel: 1 });
+adPackageSchema.index({ placementIds: 1 });
+
+/** The package terms frozen onto a campaign when the package is attached. */
+export interface AdPackageSnapshotDoc {
+  packageId: Types.ObjectId;
+  code: string;
+  name: string;
+  pricingModel: AdPackagePricingModel;
+  placementIds: AdPlacementId[];
+  pricePaise: number;
+  gstRateBp: number;
+  minBudgetPaise?: number;
+  exclusive?: boolean;
+}
+
+const packageSnapshotSchema = new Schema<AdPackageSnapshotDoc>(
+  {
+    packageId: { type: Schema.Types.ObjectId, required: true },
+    code: { type: String, required: true },
+    name: { type: String, required: true },
+    pricingModel: { type: String, enum: AD_PACKAGE_PRICING_MODELS, required: true },
+    placementIds: { type: [String], enum: AD_PLACEMENT_IDS, required: true },
+    pricePaise: { type: Number, required: true },
+    gstRateBp: { type: Number, required: true },
+    minBudgetPaise: Number,
+    exclusive: Boolean,
+  },
+  { _id: false },
+);
 
 /* ================================================================ campaigns */
 
@@ -259,6 +344,8 @@ export interface AdCampaignDoc {
   status: AdCampaignStatus;
   /** Reserved for the advertiser marketplace (DEVELOPMENT_PLAN Phase 8b). Always null for now. */
   advertiserId: Types.ObjectId | null;
+  /** Package the campaign is sold on (terms frozen at attach time), or null. */
+  packageSnapshot?: AdPackageSnapshotDoc | null;
   createdBy: Types.ObjectId;
   updatedBy?: Types.ObjectId;
   deletedAt: Date | null;
@@ -276,6 +363,7 @@ export const adCampaignSchema = new Schema<AdCampaignDoc>(
     endDate: { type: String, required: true },
     status: { type: String, enum: AD_CAMPAIGN_STATUSES, default: 'DRAFT' },
     advertiserId: { type: Schema.Types.ObjectId, default: null },
+    packageSnapshot: { type: packageSnapshotSchema, default: null },
     createdBy: { type: Schema.Types.ObjectId, required: true },
     updatedBy: Schema.Types.ObjectId,
     deletedAt: { type: Date, default: null },
@@ -285,6 +373,7 @@ export const adCampaignSchema = new Schema<AdCampaignDoc>(
 );
 adCampaignSchema.index({ campaignNo: 1 }, { unique: true });
 adCampaignSchema.index({ deletedAt: 1, status: 1, startDate: 1 });
+adCampaignSchema.index({ 'packageSnapshot.packageId': 1 }, { sparse: true });
 
 /* ================================================================ raw events (TTL) */
 
@@ -373,6 +462,7 @@ export const AD_MODELS = [
   { name: AD_ASSET_MODEL, schema: adAssetSchema },
   { name: AD_PLACEMENT_MODEL, schema: adPlacementSchema },
   { name: AD_CAMPAIGN_MODEL, schema: adCampaignSchema },
+  { name: AD_PACKAGE_MODEL, schema: adPackageSchema },
   { name: AD_EVENT_MODEL, schema: adEventSchema },
   { name: AD_DAILY_STATS_MODEL, schema: adDailyStatsSchema },
 ];

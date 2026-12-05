@@ -2,6 +2,7 @@ import { SYSTEM_ROLES } from '@bijliwala/contracts';
 import { AuthModule } from '../../src/modules/auth/auth.module';
 import { NotificationsModule } from '../../src/modules/notifications/notifications.module';
 import { PlatformModule } from '../../src/modules/platform/platform.module';
+import { RolesService } from '../../src/modules/users/roles.service';
 import { UsersModule } from '../../src/modules/users/users.module';
 import { adminSignIn, emailOutbox, seedAdmin, signUpViaOtp, type SeededAdmin } from '../setup/auth-helpers';
 import { createTestApp, type TestApp } from '../setup/harness';
@@ -35,6 +36,29 @@ describe('Users & RBAC (FR-USR-01..06)', () => {
       .filter((r) => r.isSystem)
       .map((r) => r.code);
     expect(codes.sort()).toEqual(SYSTEM_ROLES.map((r) => r.code).sort());
+  });
+
+  it('adds permissions introduced by later releases to stored system roles once, keeping removals', async () => {
+    const roles = t.connection.collection('roles');
+    // Simulate a database seeded by an older release: COMPANY_ADMIN without work_order.sign and no
+    // seeding record; and a Super Admin who later removed work_order.read on purpose.
+    await roles.updateOne(
+      { code: 'COMPANY_ADMIN' },
+      {
+        $pull: { permissions: { $in: ['work_order.sign', 'work_order.read'] } } as never,
+        $unset: { seededPermissions: 1 },
+      },
+    );
+    await roles.updateOne({ code: 'COMPANY_ADMIN' }, { $push: { permissions: 'work_order.read' } as never });
+    await t.app.get(RolesService).seedSystemRoles();
+    let role = await roles.findOne({ code: 'COMPANY_ADMIN' });
+    expect(role?.permissions).toEqual(expect.arrayContaining(['work_order.sign', 'work_order.read']));
+    // Now remove work_order.sign deliberately; reseeding must not bring it back.
+    await roles.updateOne({ code: 'COMPANY_ADMIN' }, { $pull: { permissions: 'work_order.sign' } as never });
+    await t.app.get(RolesService).seedSystemRoles();
+    role = await roles.findOne({ code: 'COMPANY_ADMIN' });
+    expect(role?.permissions).not.toContain('work_order.sign');
+    expect(role?.seededPermissions).toContain('work_order.sign');
   });
 
   it('denies admin endpoints to users without the permission', async () => {

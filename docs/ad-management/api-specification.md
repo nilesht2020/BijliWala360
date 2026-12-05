@@ -22,6 +22,7 @@ Status column: ✅ built · ⏳ planned (phase in brackets).
 | `ad.analytics.read` | Analytics screens and APIs | ✓ | ✓ | ✓ |
 | `ad.analytics.export` | CSV and Excel export | ✓ | ✓ | can be granted |
 | `ad.settings.manage` | Change `ads.*` settings | ✓ | | |
+| `ad.package.manage` | Create, edit, switch off ad packages (prices) | ✓ | can be granted | |
 
 - `SUPER_ADMIN` always holds every permission, including ones added later.
 - "Can be granted": a Super Admin ticks it on the existing **Roles** page (permissions are grouped there under "Ad"). Changes apply immediately.
@@ -63,12 +64,22 @@ Status column: ✅ built · ⏳ planned (phase in brackets).
 | Method & path | Permission | Status |
 |---|---|---|
 | `GET /admin/ad-campaigns` (`search, status, page, pageSize, sort`), `GET /admin/ad-campaigns/:id` | `ad.read` | ✅ Each with `adCounts {total, active}`. `sort` ∈ `createdAt, campaignName, startDate, endDate` |
-| `POST /admin/ad-campaigns` `{campaignName, description?, startDate, endDate}` | `ad.campaign.manage` | ✅ `201` DRAFT, numbered `CMP-00001` |
-| `PUT /admin/ad-campaigns/:id` (`If-Match`) | `ad.campaign.manage` | ✅ `422 AD_NOT_EDITABLE` once ENDED |
+| `POST /admin/ad-campaigns` `{campaignName, description?, startDate, endDate, packageId?}` | `ad.campaign.manage` | ✅ `201` DRAFT, numbered `CMP-00001`. With `packageId` the package terms are frozen onto the campaign (`package`) and fixed-price packages get an `estimate`; `422 AD_PACKAGE_NOT_AVAILABLE` if the package is off or not on sale on `startDate` |
+| `PUT /admin/ad-campaigns/:id` (`If-Match`) | `ad.campaign.manage` | ✅ `422 AD_NOT_EDITABLE` once ENDED. `packageId` left out or unchanged keeps the frozen terms; `null` removes the package; a different package must cover every placement the campaign's ads use (`422 AD_PLACEMENT_NOT_IN_PACKAGE`) |
 | `DELETE /admin/ad-campaigns/:id` | `ad.campaign.manage` | ✅ `204`, DRAFT only (`422 AD_CAMPAIGN_NOT_DELETABLE`); its ads are detached, not deleted |
 | `PATCH /admin/ad-campaigns/:id/status` `{action: activate\|pause\|end}` | `ad.campaign.manage` | ✅ DRAFT/PAUSED → ACTIVE (not after the end date), ACTIVE → PAUSED, ACTIVE/PAUSED → ENDED (final) |
-| `POST /admin/ad-campaigns/:id/ads` `{adIds}` | `ad.campaign.manage` | ✅ Moves the ads into this campaign. `422` if ENDED, `400` for unknown ads |
+| `POST /admin/ad-campaigns/:id/ads` `{adIds}` | `ad.campaign.manage` | ✅ Moves the ads into this campaign. `422` if ENDED, `400` for unknown ads, `422 AD_PLACEMENT_NOT_IN_PACKAGE` if an ad uses a placement the campaign's package does not cover (also checked when an ad is created or edited with `campaignId`) |
 | `POST /admin/ad-campaigns/:id/ads/remove` `{adIds}` | `ad.campaign.manage` | ✅ |
+
+### Packages (subscription plans)
+| Endpoint | Permission | Status |
+|---|---|---|
+| `GET /admin/ad-packages` (`search, status, pricingModel, placementId, page, pageSize, sort`), `GET /admin/ad-packages/:id` | `ad.read` | ✅ Each with `campaignCount`. `sort` ∈ `createdAt, name, pricePaise, effectiveFrom` |
+| `POST /admin/ad-packages` `{name, description?, pricingModel, placementIds, pricePaise, gstRateBp?, minBudgetPaise?, effectiveFrom, effectiveTo?}` | `ad.package.manage` | ✅ `201` ACTIVE, coded `PKG-0001` (`ads.packagePrefix`). `gstRateBp` defaults to `tax.defaultGstRateBp`. `pricingModel` ∈ `FIXED_DAILY, FIXED_WEEKLY, FIXED_MONTHLY, CPC, CPM` |
+| `PUT /admin/ad-packages/:id` (`If-Match`) | `ad.package.manage` | ✅ Never re-prices existing campaigns (they hold a snapshot) |
+| `PATCH /admin/ad-packages/:id/status` `{status: ACTIVE\|INACTIVE}` (`If-Match`) | `ad.package.manage` | ✅ Packages are never deleted; an inactive package cannot be attached to new campaigns |
+
+Estimate (contracts `adPackageEstimate`): inclusive campaign days ÷ unit days (1, 7 or 30) rounded up × price, plus GST (half-up). CPC and CPM have no up-front estimate.
 
 ### Analytics
 | Method & path | Permission | Status |
@@ -85,4 +96,4 @@ Status column: ✅ built · ⏳ planned (phase in brackets).
 | `GET /public/ads/click/:token` → `302` | ✅ Redirect; counting ⏸ not built (Phase 7 skipped) |
 
 ## Error codes
-`AD_INVALID_CREATIVE` (422), `AD_PLACEMENT_FORMAT_MISMATCH` (422), `AD_NOT_EDITABLE` (422), `AD_TOKEN_INVALID` (400), `AD_CAMPAIGN_NOT_DELETABLE` (422), plus the platform codes (`VALIDATION_FAILED`, `NOT_FOUND`, `FORBIDDEN`, `STATE_CONFLICT`, `VERSION_MISMATCH`, `INVALID_STATE_TRANSITION`, `CONFIG_KEY_UNKNOWN`).
+`AD_INVALID_CREATIVE` (422), `AD_PLACEMENT_FORMAT_MISMATCH` (422), `AD_NOT_EDITABLE` (422), `AD_TOKEN_INVALID` (400), `AD_CAMPAIGN_NOT_DELETABLE` (422), `AD_PACKAGE_NOT_AVAILABLE` (422), `AD_PLACEMENT_NOT_IN_PACKAGE` (422), plus the platform codes (`VALIDATION_FAILED`, `NOT_FOUND`, `FORBIDDEN`, `STATE_CONFLICT`, `VERSION_MISMATCH`, `INVALID_STATE_TRANSITION`, `CONFIG_KEY_UNKNOWN`).

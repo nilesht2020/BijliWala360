@@ -49,7 +49,9 @@ export function toAssignmentView(a: RoleAssignmentDoc, roleName?: string): RoleA
         }
       : a.scope.type === 'VENDOR'
         ? { type: 'VENDOR', vendorId: a.scope.vendorId?.toHexString() ?? '' }
-        : { type: 'PLATFORM' };
+        : a.scope.type === 'ADVERTISER'
+          ? { type: 'ADVERTISER', advertiserId: a.scope.advertiserId?.toHexString() ?? '' }
+          : { type: 'PLATFORM' };
   return {
     id: a._id.toHexString(),
     roleId: a.roleId.toHexString(),
@@ -94,12 +96,14 @@ export class RolesService implements OnApplicationBootstrap {
               name: role.name,
               scopeType: role.scopeType,
               permissions: [...role.permissions],
+              seededPermissions: [...role.permissions],
               isSystem: true,
               version: 0,
             },
           },
           { upsert: true },
         );
+        await this.applyNewSystemPermissions(role.code, role.permissions);
       } catch (err) {
         if ((err as { code?: number }).code !== 11000) throw err; // concurrent seeding by api + worker
       }
@@ -239,9 +243,10 @@ export class RolesService implements OnApplicationBootstrap {
   /** Users holding a role in a given vendor/company scope (e.g. all Vendor Admins of a vendor). */
   async userIdsInScope(
     roleCode: string,
-    scope: { vendorId?: string; companyId?: string },
+    scope: { vendorId?: string; companyId?: string; advertiserId?: string },
   ): Promise<string[]> {
     const filter: Record<string, unknown> = { roleCode, active: true };
+    if (scope.advertiserId) filter['scope.advertiserId'] = new Types.ObjectId(scope.advertiserId);
     if (scope.vendorId) filter['scope.vendorId'] = new Types.ObjectId(scope.vendorId);
     if (scope.companyId) filter['scope.companyId'] = new Types.ObjectId(scope.companyId);
     const ids = await this.assignments.distinct('userId', filter);
@@ -330,7 +335,12 @@ export class RolesService implements OnApplicationBootstrap {
             }
           : input.scope.type === 'VENDOR'
             ? { type: 'VENDOR' as const, vendorId: new Types.ObjectId(input.scope.vendorId) }
-            : { type: 'PLATFORM' as const };
+            : input.scope.type === 'ADVERTISER'
+              ? {
+                  type: 'ADVERTISER' as const,
+                  advertiserId: new Types.ObjectId(input.scope.advertiserId),
+                }
+              : { type: 'PLATFORM' as const };
       const [doc] = await this.assignments.create(
         [
           {
@@ -405,6 +415,35 @@ export class RolesService implements OnApplicationBootstrap {
       active: true,
     });
     return holders.length === 1 && holders[0]?.toString() === userId;
+  }
+
+  /**
+   * Later phases add permissions to system roles. A new code-defined permission is added to the
+   * stored role once; permissions a Super Admin removed afterwards stay removed, because they are
+   * remembered in `seededPermissions`. Roles seeded before this field existed treat their current
+   * permissions as already seeded.
+   */
+  private async applyNewSystemPermissions(code: string, defined: readonly string[]): Promise<void> {
+    const doc = await this.roles.findOne({ code }).lean<RoleDoc>().exec();
+    if (!doc?.isSystem) return;
+    const seeded = new Set(doc.seededPermissions ?? doc.permissions);
+    const added = defined.filter((p) => !seeded.has(p) && !doc.permissions.includes(p));
+    const nextSeeded = [...new Set([...seeded, ...defined])];
+    if (added.length === 0 && doc.seededPermissions && nextSeeded.length === seeded.size) return;
+    await this.txn.run(async (session) => {
+      const res = await this.roles.updateOne(
+        { _id: doc._id, version: doc.version },
+        {
+          $set: { seededPermissions: nextSeeded },
+          ...(added.length ? { $addToSet: { permissions: { $each: added } }, $inc: { version: 1 } } : {}),
+        },
+        { session },
+      );
+      if (res.modifiedCount > 0 && added.length > 0) {
+        await this.bumpUsersWithRole(doc._id, session);
+        this.logger.log(`System role ${code}: added ${added.join(', ')}`);
+      }
+    });
   }
 
   private async bumpUsersWithRole(roleId: Types.ObjectId, session: ClientSession): Promise<void> {
