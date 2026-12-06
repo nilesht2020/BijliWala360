@@ -13,3 +13,6 @@ test-results/
 *.tsbuildinfo
 .local-storage/
 ~$*
+
+# Database backups (personal data; never commit)
+backups/

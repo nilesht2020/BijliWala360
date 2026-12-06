@@ -20,19 +20,19 @@ The work is delivered **in phases**, but the database and architecture are desig
 
 | Requirement doc area | Already built (Phases 1–4) | Missing, and the phase that delivers it |
 |---|---|---|
-| §3 Employee registration and dashboard | OTP sign-up, six-step wizard (qualifications, experience, work preferences, emergency contact, declaration), Employee ID, derived employee statuses, zero-fee plans, skills, bank, documents, plan and fee payment, verification review (5A, 2026-12-04) | Work offers and My work (5), attendance, leave, complaints and performance (6) built 2026-12-05. Earnings tab (7, 2026-12-05). Geography-master pickers → 9 |
+| §3 Employee registration and dashboard | OTP sign-up, six-step wizard (qualifications, experience, work preferences, emergency contact, declaration), Employee ID, derived employee statuses, zero-fee plans, skills, bank, documents, plan and fee payment, verification review (5A, 2026-12-04) | Work offers and My work (5), attendance, leave, complaints and performance (6) built 2026-12-05. Earnings tab (7, 2026-12-05). Geography-master city suggestions and PIN lookup in address forms built (9, 2026-12-06) |
 | §3 Client registration and booking | Company signup and KYC, sites, team, extended requirement form with attachments, quotations (send, revise, accept, reject, revision request, clarification thread, PDF), jobs (5A, 2026-12-04) | Work orders and sign-off, assigned staff, daily operations, ratings and complaints built (5–6, 2026-12-05) |
 | §3 Advertiser | Registration and approval, inventory, campaign wizard, review, online payment, scheduling, advertiser dashboard and analytics (8b, 2026-12-05) | Per-slot creative preview; city targeting; analytics data needs impression/click recording |
-| §4 Super Admin | Users, custom roles, scoped assignments (platform, company, vendor), audit, settings, templates | Departments, state and city scopes, geography masters, CMS, extended reports → **9–10** |
+| §4 Super Admin | Users, custom roles, scoped assignments (platform, company, vendor), audit, settings, templates | Geography masters and CMS built (9, 2026-12-06). Departments, state and city scopes, extended reports built (10, 2026-12-06) |
 | §5 Ad engine | Admin-managed engine (8a, 2026-11-29): placements, ads, approval, schedule, targeting, rotation, serving, click redirect, reports | Impression and click recording (ad-management Phase 7, skipped for now); advertiser marketplace built (8b, 2026-12-05) |
 | §6 Manpower operations | Jobs, work orders, matching, invitations, proposals, assignments, double-booking guard, replacements (5, 2026-12-05) | — (attendance-driven tracking built in 6) |
 | §7 Attendance and payroll | Attendance, leave, corrections, no-show alerts, summaries (6, 2026-12-05); payroll runs, approval, payslips, vendor statements (7, 2026-12-05) | Statutory payroll rules beyond configured components; bank payout API |
 | §8 Payments | Razorpay, webhooks, ledger and refunds for registration fees; invoices, client payments, refunds, reconciliation, ageing (7, 2026-12-05) | Settlement matching (advertiser payments built in 8b, 2026-12-05) |
-| §9 Notifications | Templates, in-app inbox, preferences, console adapters | Real SMS, WhatsApp and email providers, web push, new event templates → **5–9** |
-| §10 Website structure | Home, login, become-a-provider, request-a-quote, service pages | CMS-driven pages, Register as Vendor → **9** (Advertise With Us page and advertiser portal built in 8b, 2026-12-05) |
-| §13 Security | ASVS-style controls, MFA for admins, rate limits, IDOR guards, audit | Geo-scoped access, sensitive permission families → **10**. Full security test → **11** |
+| §9 Notifications | Templates, in-app inbox, preferences, console adapters | Built (9, 2026-12-06): HTTP SMS, WhatsApp Cloud API and SMTP adapters, web push, duty reminder. Provider accounts and DLT templates: launch step (setup guide in docs/handover/INTEGRATIONS.md, 2026-12-06) |
+| §10 Website structure | Home, login, become-a-provider, request-a-quote, service pages | Built (9, 2026-12-06): CMS-driven pages for all of FR-WEB-01, portal sign-in pages, sitemap and robots (Advertise With Us and the advertiser portal built in 8b, 2026-12-05) |
+| §13 Security | ASVS-style controls, MFA for admins, rate limits, IDOR guards, audit | Geo-scoped access and sensitive permission families built (10, 2026-12-06). Security review, IDOR sweep, log redaction, dependency upgrades and DPDP rights built (11, 2026-12-06); external penetration test before launch |
 | §16 Acceptance | AC-01 to AC-09 built (AC-06 to AC-09 on 2026-12-05) | See SRS §19.3 |
-| §17 Handover | — | **11** |
+| §17 Handover | Handover pack in docs/handover/ (11, 2026-12-06) | Handed over at sign-off with the credentials process |
 
 
 ## Context
@@ -62,9 +62,117 @@ There is no existing code to reuse. Everything below is new, and every module us
 | 7 Finance + payroll | ✅ Done (2026-12-05) | See "Phase 7 delivery notes" below |
 | 8a Ad management (admin-managed) | ✅ Done (2026-11-29), except impression/click tracking (skipped) | Admin-managed ads, placements, campaigns, serving, reports. See `docs/ad-management/` and "Phase 8a delivery notes" |
 | 8b Advertiser marketplace | ✅ Done (2026-12-05) | Advertisers, inventory, campaign wizard and review, payment, scheduling, advertiser portal. See "Phase 8b delivery notes" |
-| 9 CMS, geography, public site, portals | ⏭ Next | CMS, geography masters, all public pages, Advertiser and Vendor portal entries, web push |
-| 10 Departments, scoped RBAC, reports | Pending | Departments, state and city scopes, report suite |
-| 11 Hardening, UAT, launch, handover | Pending | Security, performance, UAT, production deployment, handover pack |
+| 9 CMS, geography, public site, portals | ✅ Done (2026-12-06) | See "Phase 9 delivery notes" below |
+| 10 Departments, scoped RBAC, reports | ✅ Done (2026-12-06) | See "Phase 10 delivery notes" below |
+| 11 Hardening, UAT, launch, handover | ✅ Built (2026-12-06); launch steps open | See "Phase 11 delivery notes" below. UAT, staging load tests, production infrastructure and provider accounts remain |
+
+### Phase 11 delivery notes (2026-12-06)
+Everything that can be built and checked in the repository is done. The remaining launch steps need the client's accounts, staging and people, and are listed under "Open launch steps" below.
+
+- **DPDP (SRS §10.4):** the privacy module (`modules/privacy`, contracts `privacy.ts`) with consent history, self-service JSON export and erasure requests, reviewed by staff with `privacy.manage` in **Admin › Privacy requests**. Every portal has a shield icon in the header that opens **Privacy and my data** (`routes/shared/privacy.tsx`). Erasure details: DATABASE §15.15. Endpoints: API §4.43.
+  - Fixes made while finishing: the staff list now returns the standard paginated envelope; complete and reject return 200; a test enrolled an authenticator with a code from the future.
+- **Security review:** `docs/handover/SECURITY_REVIEW.md` (OWASP ASVS L2 by chapter).
+  - The IDOR sweep `tenant-isolation.int-spec.ts` makes 68 cross-tenant and cross-role attempts; all were refused.
+  - **Log redaction fix:** the console SMS and WhatsApp adapters logged message bodies, including sign-in codes, in production. Bodies are now logged only outside production, emails are masked, the pino redaction list gained mobile, email, TOTP, MFA token, secret, IFSC and the Razorpay signature header, and signed URL tokens are masked.
+  - **Dependency audit:** 84 advisories down to 8. Upgraded NestJS 11.2.12, Mongoose 8.24.12, AWS SDK 3.1185, Swagger 11.4.8, axios 1.22.0 and React Router 6.30.6. The 8 left need Zod 4 or React Router 7 (accepted risks with mitigations; plan after launch).
+- **Accessibility:** axe-core runs in the Vitest page tests (`a11y.test.tsx`, WCAG 2.1 A/AA, colour contrast excluded in jsdom).
+  - Deviation: the plan said axe in Playwright. Playwright is not installed, so the browser pass with colour contrast moves to UAT.
+- **Load tests:** k6 scripts in `infra/k6/` with the NFR-PERF-01 thresholds (public site, portal reads, portal writes). They have not been run yet; they need staging.
+- **Backup and restore:** `scripts/backup-db.mjs` and `scripts/restore-db.mjs` (also `db:backup` and `db:restore`). The backup is gzipped canonical EJSON per collection plus a manifest, and includes GridFS files. Restore checks `--confirm`, refuses non-empty collections without `--drop` and compares counts.
+  - `scripts/backup-drill.mjs` passed every check on 2026-12-06. The runbook also covers Atlas Cloud Backup.
+- **Release tooling:**
+  - `launch:check` (`core/config/launch-readiness.ts`) lists blockers and warnings for go-live: test sign-in shortcuts, test Razorpay keys, console SMS, local storage, no scanner and a local base URL.
+  - `scripts/seed-uat.mjs` seeds the UAT cast through the API and refuses non-staging hosts.
+- **Public site polish:** CMS images decode asynchronously (they already lazy-load and are cached for a year). SEO tags, sitemap and robots were built in Phase 9.
+- **Handover pack:** `docs/handover/`, with README, RUNBOOK, ENVIRONMENT, INTEGRATIONS, BACKUP_RESTORE, SECURITY_REVIEW, TEST_REPORT, UAT_SCRIPTS, TRAINING, THIRD_PARTY_COSTS and CREDENTIALS_HANDOVER.
+- **Tests:** API `privacy.int-spec.ts` (4), `tenant-isolation.int-spec.ts` (2), `log-redaction.spec.ts` (5), `launch-readiness.spec.ts` (4); web `privacy.test.tsx` (3), `a11y.test.tsx` (4). Totals: see TEST_REPORT.
+- **Open launch steps (need the client or staging):**
+  - Remove the test sign-in shortcuts on the live host.
+  - Production infrastructure: Redis plus the worker, and ClamAV. Shared Node hosting cannot run them.
+  - Razorpay live keys and webhook.
+  - DLT templates and SMS gateway, approved WhatsApp templates, SMTP.
+  - Run the UAT scripts and k6 on staging.
+  - An external penetration test.
+  - Training sessions.
+  - The credentials handover.
+- **Still not built (carried over):**
+  - Ad impression and click recording.
+  - Vendor worker logins (T-10).
+  - Vendor plan upgrades.
+  - Razorpay settlement matching.
+  - Complaint links to payments and invoices.
+  - Per-list location tests (RPT-05).
+
+### Phase 10 delivery notes (2026-12-06)
+- **Departments (FR-DEP-01):** `departments` in `modules/users/departments.ts`, `packages/contracts/src/departments.ts`.
+  - The ten requirement-document departments are seeded with starting role templates. Staff with `department.manage` can create, edit (with `If-Match`), deactivate and delete departments. Deletion is refused with 409 while a department has members; the seeded ones cannot be deleted.
+  - Admin users belong to one or more departments (`users.departmentIds`).
+  - "Apply department roles" grants every template role to a user in one transaction, either platform-wide or limited to one state or city.
+  - Admin screens: a **Departments** page, plus membership and an apply-roles card on the user detail page.
+- **State and city scopes (FR-DEP-02, FR-DEP-05, FR-GEO-02):**
+  - Role assignments can be scoped `STATE` or `CITY`. Only seven location-scopable permissions survive in such an assignment (SRS §18.6).
+  - `GeoScopeService` turns the caller's areas into query filters.
+  - The admin professionals, vendors, companies, enquiries, jobs and work-orders lists and details, all reports and the dashboard KPIs use it. A detail page outside the caller's area returns 404.
+  - Any route not marked `@GeoScoped()` refuses a location-limited permission, so new routes are closed by default.
+  - The permission cache key moved to `acl2:` because the cached shape gained `geo`.
+- **Sensitive permissions (FR-DEP-03):** contracts group the finance, document and export permissions (`SENSITIVE_PERMISSION_GROUPS`). The role editor flags them. Financial reports need their finance permission on top of `report.read`.
+- **Users (FR-SAU-02):** the user list filters by role, department, state and city. Assignments show a location label (for example "Pune, Maharashtra").
+- **Reports (FR-RPT-01 to FR-RPT-14):** `modules/reports`, `packages/contracts/src/reports.ts`.
+  - There are 14 read-only reports with one filter: dates, company, category, state, city, provider type and grouping.
+  - Results carry columns, totals, a truncation flag and a chart hint.
+  - Exports (CSV or XLSX) are queued in `report_exports` and built by the `reports.export` job under the requester's access at run time. Files are stored through the storage driver and downloaded by a short-lived link, owner only.
+  - A five-minute tick re-queues stuck exports and expires files after `report.exportRetentionDays`.
+  - Admin **Reports** hub (`/admin/reports`): grouped report list, filters kept in the URL, a single-measure bar chart with a measure picker, a table with totals, export buttons and recent exports.
+  - The admin dashboard gains live KPI tiles (`/admin/dashboard/kpis`).
+- **Deviations:**
+  - Departments are not an assignment scope (SRS §18.6).
+  - A location scope holds one state or city, not a list.
+  - Location-only admins cannot create enquiries or use allocation, execution or finance routes.
+  - Website leads are placed by their typed city name.
+  - KPI tiles are on the admin dashboard only; the company, provider and advertiser dashboards already show their own live figures (Phase 9 check).
+  - Exports are kept as records marked `EXPIRED`, not TTL-deleted.
+- **Follow-ups:**
+  - Add a per-list location test for professionals, vendors, enquiries, jobs and work orders (TEST_PLAN RPT-05).
+  - Link professionals' preferred states and cities to the masters (carried over from Phase 9).
+  - The advertising report shows zero impressions and clicks until ad tracking is built.
+  - Run `db:sync-indexes` on deploy for `departments`, `report_exports` and the new assignment and user indexes.
+- **Tests:**
+  - API: `test/modules/departments-reports.int-spec.ts` (11) and `src/modules/phase10-units.spec.ts`.
+  - Web: `src/routes/admin/reports.test.tsx` (5).
+  - Totals on 2026-12-06: API 570 passed (3 todo), contracts 160, web 137.
+
+### Phase 9 delivery notes (2026-12-06)
+- **Geography (FR-GEO-01, FR-GEO-03):** `modules/geography`, `packages/contracts/src/geography.ts`.
+  - Collections `states`, `districts`, `cities` (2dsphere location, slug unique per state) and `pin_codes`. Seeded on start from a versioned dataset (`GEO_SEED_VERSION` 2026.12-1): all 36 states and UTs with GST codes and about 130 major cities with district, PIN and coordinates.
+  - CSV import (`state_gst_code,district,city,pin_code,lat,lng`, up to 20,000 rows) with a dry run, row-level errors and idempotent upserts.
+  - Public lookups (`/public/geo/*`, cached one hour). Admin CRUD under `/admin/geo` (`geo.manage`) and the admin **Locations** page.
+  - Addresses gain optional `stateId`, `districtId` and `cityId`. Address forms suggest cities of the chosen state and fill the state from a known PIN code. A daily `geo.backfill` job links existing company, site, professional, vendor and advertiser addresses; unresolvable ones are marked and skipped.
+- **CMS (FR-CMS-01..03):** `modules/cms`, `packages/contracts/src/cms.ts`.
+  - `cms_pages` with separate draft and published content, `cms_page_versions` (one per publish, restorable), `cms_menus` (header, footer, footer legal) and `cms_media` (upload intent → PUT → complete, checked for type, size, dimensions and viruses, then served same-origin).
+  - Ten block types: hero, rich text (allowlist sanitiser on save and on render), card grid, FAQ, CTA, image, ad slot, category list, city list and embeds (request-a-quote form, technician/vendor/advertiser sign-up, contact details).
+  - Publish checks that referenced images are ready and that city pages have a city; publish, unpublish and restore are audited and write outbox events. Seeded pages linked from the site cannot be renamed or deleted. `cms.manage` edits drafts; `cms.publish` publishes. New role `CMS_EDITOR` (`cms.manage` only).
+  - Admin **Website** section: pages list, block editor with preview, history and restore; menus editor; media library.
+- **Public site (FR-WEB-01):** every FR-WEB-01 page is seeded as a CMS page (about, services and the six trade pages, industries, locations and six city pages, hire manpower, register as technician / vendor, advertiser registration, contact, FAQs, privacy, terms). Any public path without a coded route renders the published CMS page or "Page not found". Header and footer come from the CMS menus. The coded home and `/services/:slug` pages stay, and a published CMS page at the same path replaces them (home is seeded as an unpublished draft so the designed home stays live). SEO: see ARCHITECTURE T-24.
+- **Portals (FR-WEB-02):** `/login/employee`, `/login/client`, `/login/vendor` and `/login/advertiser` with a portal switcher and an Admin link; sign-up on a portal page is limited to that portal's account type. Dashboards were checked against live data (AC-21).
+- **Notifications (requirement document §9):**
+  - Real adapters: generic HTTP SMS gateway (URL template with DLT template id and sender), Meta WhatsApp Cloud API (template messages) and SMTP email (465 TLS, 587 STARTTLS). Each is selected by env and falls back to the console adapter. See `.env.example`.
+  - Web push: `push_subscriptions`, subscribe/unsubscribe endpoints, a service worker (`apps/web/public/sw.js`) and a browser toggle on the notifications page. Keys from `apps/api/scripts/generate-vapid-keys.mjs`. Dead subscriptions (404/410, or 5 failures) are removed.
+  - New `assignment.duty_reminder`: an hourly job after `notification.dutyReminderHour` (18:00 IST) reminds staff of tomorrow's duty, once per assignment and day, skipping people on leave.
+- **Deviations:**
+  - No Chromium prerender (ARCHITECTURE T-24).
+  - Media is served from the API with a one-year immutable cache, not a CDN bucket.
+  - FR-GEO-02 (city managers and HR by location) needs state and city scopes, so it moves to Phase 10.
+  - Address forms keep a free-text city with suggestions instead of strict cascading selects, so unknown towns can still be entered.
+- **Follow-ups:**
+  - Load the full India Post PIN dataset through the CSV import before launch.
+  - Set the SMS, WhatsApp, SMTP and VAPID variables on Hostinger, and register DLT templates with the SMS provider.
+  - Run `db:sync-indexes` on deploy for the new collections.
+  - Professionals' preferred states and cities are still free text; link them to the masters with the Phase 10 location scopes.
+- **Tests:**
+  - API: `test/modules/cms-geography.int-spec.ts` (9), `test/modules/push.int-spec.ts` (2), the duty reminder in `test/modules/execution.int-spec.ts`, and `src/modules/phase9-units.spec.ts` (CSV parser, SEO rendering, sitemap, web-push crypto, SMS URL and MIME builders).
+  - Contracts: `src/cms.spec.ts` (sanitiser, safe links, slugs, blocks).
+  - Web: `src/routes/cms.test.tsx` (CMS page rendering and sanitising, CMS menus, not found, coded home fallback, vendor portal sign-in, draft save with If-Match, publish permission, menu link validation, hidden nav, locations and CSV check).
+  - Totals on 2026-12-06: API 547 passed (3 todo), contracts 156, web 132.
 
 ### Phase 8b delivery notes (2026-12-05)
 - **Delivered:** the third-party advertiser marketplace (SRS §17.1–17.3, FR-CAMP-05/06/07), built on the 8a engine. Code is in `apps/api/src/modules/ads/marketplace`, `packages/contracts/src/advertisers.ts`, `apps/web/src/routes/advertiser`, `apps/web/src/routes/admin/ads/marketplace.tsx` and `apps/web/src/routes/public/advertise.tsx`.
@@ -210,7 +318,7 @@ The full allocation lifecycle (SRS §6.1, stages 1–11) now runs end to end, fr
   - Email confirmation waits for a real email provider; in-app and SMS templates are seeded.
   - `UNDER_REVIEW` and `ON_ASSIGNMENT` are defined but not yet fed: the review-started signal and assignments arrive with Phase 5.
 - **Tests:** contracts `contracts.spec.ts` (status mapping, declarations); API `onboarding.int-spec.ts` (wizard, declaration, Employee ID, zero fee), `demand.int-spec.ts` (requirement fields, attachments, revision request, thread), `phase3-units.spec.ts`; web `provider/onboarding.test.tsx`, `company/demand.test.tsx`.
-- **Follow-ups:** an Employee ID for vendor workers (Phase 5), and policy pages at `/legal/*` (CMS, Phase 9).
+- **Follow-ups:** an Employee ID for vendor workers (Phase 5), and policy pages at `/legal/*` (CMS, Phase 9; built 2026-12-06 as `/privacy-policy` and `/terms-and-conditions`).
 
 ### Ad packages delivery notes (2026-12-04)
 - **Delivered ahead of 8b (step 8.2, packages only):** the advertising price list ("subscription plans") managed by staff.

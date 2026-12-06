@@ -49,7 +49,8 @@ import {
   type AuditContext,
 } from '../../core/audit/audit.service';
 import type { AuthUser } from '../../core/auth/auth.types';
-import { CurrentUser, PlatformOnly, Public, RequirePermissions } from '../../core/auth/decorators';
+import { CurrentUser, GeoScoped, PlatformOnly, Public, RequirePermissions } from '../../core/auth/decorators';
+import { GeoScopeService } from '../../core/auth/geo-scope.service';
 import { RateLimit } from '../../core/auth/rate-limit';
 import { BusinessConfigService } from '../../core/business-config/business-config.service';
 import { containsText, findPage } from '../../core/database/query';
@@ -548,8 +549,9 @@ export class EnquiriesService {
   async adminList(
     q: z.infer<typeof enquiryListQuerySchema>,
     user: AuthUser,
+    scope: FilterQuery<EnquiryDoc> = {},
   ): Promise<{ items: EnquiryView[]; meta: PageMeta }> {
-    const filter: FilterQuery<EnquiryDoc> = {};
+    const filter: FilterQuery<EnquiryDoc> = Object.keys(scope).length ? { $and: [scope] } : {};
     if (q.status) filter.status = q.status;
     if (q.source) filter.source = q.source;
     if (q.companyId) filter.companyId = new Types.ObjectId(q.companyId);
@@ -878,13 +880,26 @@ export class EnquiriesController {
 @PlatformOnly()
 @Controller('admin/enquiries')
 export class AdminEnquiriesController {
-  constructor(private readonly enquiries: EnquiriesService) {}
+  constructor(
+    private readonly enquiries: EnquiriesService,
+    private readonly geo: GeoScopeService,
+  ) {}
+
+  private scope(user: AuthUser) {
+    return this.geo.enquiryFilter(this.geo.areasFor(user, 'enquiry.manage'));
+  }
+
+  /** 404 for an enquiry outside the caller's states or cities (FR-DEP-02). */
+  private async inScope(user: AuthUser, id: string): Promise<void> {
+    await this.geo.assertMatch('enquiries', id, await this.scope(user), 'Enquiry');
+  }
 
   @Get()
+  @GeoScoped()
   @RequirePermissions('enquiry.manage')
   @ApiZodQuery(AdminListDto)
   async list(@Query() q: AdminListDto, @CurrentUser() user: AuthUser): Promise<PagedResult<EnquiryView>> {
-    const { items, meta } = await this.enquiries.adminList(q, user);
+    const { items, meta } = await this.enquiries.adminList(q, user, await this.scope(user));
     return new PagedResult(items, meta);
   }
 
@@ -900,12 +915,15 @@ export class AdminEnquiriesController {
   }
 
   @Get(':id')
+  @GeoScoped()
   @RequirePermissions('enquiry.manage')
-  async get(@Param('id') id: string): Promise<EnquiryView> {
+  async get(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<EnquiryView> {
+    await this.inScope(user, id);
     return this.enquiries.toView(await this.enquiries.getDoc(id), true);
   }
 
   @Patch(':id')
+  @GeoScoped()
   @RequirePermissions('enquiry.manage')
   @ApiZodBody(EnquiryUpdateDto)
   async update(
@@ -915,6 +933,7 @@ export class AdminEnquiriesController {
     @CurrentUser() user: AuthUser,
     @ReqContext() ctx: AuditContext,
   ): Promise<EnquiryView> {
+    await this.inScope(user, id);
     return this.enquiries.toView(
       await this.enquiries.update(id, dto, parseIfMatch(ifMatch), user, ctx),
       true,
@@ -922,6 +941,7 @@ export class AdminEnquiriesController {
   }
 
   @Post(':id/assign')
+  @GeoScoped()
   @HttpCode(200)
   @RequirePermissions('enquiry.manage')
   @ApiZodBody(AssignDto)
@@ -931,10 +951,12 @@ export class AdminEnquiriesController {
     @CurrentUser() user: AuthUser,
     @ReqContext() ctx: AuditContext,
   ): Promise<EnquiryView> {
+    await this.inScope(user, id);
     return this.enquiries.toView(await this.enquiries.assign(id, dto.userId, user, ctx), true);
   }
 
   @Post(':id/notes')
+  @GeoScoped()
   @HttpCode(200)
   @RequirePermissions('enquiry.manage')
   @ApiZodBody(NoteDto)
@@ -943,10 +965,12 @@ export class AdminEnquiriesController {
     @Body() dto: NoteDto,
     @CurrentUser() user: AuthUser,
   ): Promise<EnquiryView> {
+    await this.inScope(user, id);
     return this.enquiries.toView(await this.enquiries.addNote(id, dto.text, user), true);
   }
 
   @Post(':id/status')
+  @GeoScoped()
   @HttpCode(200)
   @RequirePermissions('enquiry.manage')
   @ApiZodBody(StatusDto)
@@ -956,10 +980,12 @@ export class AdminEnquiriesController {
     @CurrentUser() user: AuthUser,
     @ReqContext() ctx: AuditContext,
   ): Promise<EnquiryView> {
+    await this.inScope(user, id);
     return this.enquiries.toView(await this.enquiries.setStatusManually(id, dto, user, ctx), true);
   }
 
   @Post(':id/convert-lead')
+  @GeoScoped()
   @HttpCode(200)
   @RequirePermissions('enquiry.manage')
   @ApiZodBody(ConvertDto)
@@ -969,6 +995,7 @@ export class AdminEnquiriesController {
     @CurrentUser() user: AuthUser,
     @ReqContext() ctx: AuditContext,
   ): Promise<EnquiryView> {
+    await this.inScope(user, id);
     return this.enquiries.toView(await this.enquiries.convertLead(id, dto, user, ctx), true);
   }
 }

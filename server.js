@@ -10,7 +10,7 @@
  * Configuration comes from environment variables (MONGO_URI, JWT_*, PORT, ...). Outside production
  * a `.env` file in the repository root is also read.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +33,7 @@ const { AppModule } = requireFromApi('./dist/app.module.js');
 const { configureApp } = requireFromApi('./dist/bootstrap.js');
 const { AppConfig } = requireFromApi('./dist/core/config/app-config.js');
 const { loadDotEnv } = requireFromApi('./dist/core/config/load-env.js');
+const { CmsService } = requireFromApi('./dist/modules/cms/cms.service.js');
 
 process.chdir(root); // so loadDotEnv() finds ./.env and relative paths (e.g. .local-storage) resolve from the repo root
 
@@ -54,11 +55,44 @@ async function start() {
         },
       }),
     );
+    // SEO for CMS pages (ARCHITECTURE §11.6 as built): sitemap, robots and, for published pages,
+    // the page's title, meta tags and static content inside index.html. React renders over it.
+    const cms = app.get(CmsService, { strict: false });
+    const indexHtml = readFileSync(join(webDist, 'index.html'), 'utf8');
+    app.use('/sitemap.xml', async (req, res, next) => {
+      try {
+        res.type('application/xml').setHeader('Cache-Control', 'public, max-age=3600');
+        res.send(await cms.sitemapXml());
+      } catch (err) {
+        next(err);
+      }
+    });
+    app.use('/robots.txt', async (req, res, next) => {
+      try {
+        res.type('text/plain').setHeader('Cache-Control', 'public, max-age=3600');
+        res.send(await cms.robotsTxt());
+      } catch (err) {
+        next(err);
+      }
+    });
     // Single-page app: any other GET page request gets index.html and React Router takes over.
-    app.use((req, res, next) => {
+    app.use(async (req, res, next) => {
       if (req.method !== 'GET' || isApiPath(req.path) || !req.accepts('html')) return next();
       res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile(join(webDist, 'index.html'));
+      let html = indexHtml;
+      try {
+        const snap = await cms.seoSnapshot(req.path);
+        if (snap) {
+          html = html
+            .replace(/<title>[\s\S]*?<\/title>/, '')
+            .replace(/<meta\s+name="description"[\s\S]*?\/>/, '')
+            .replace('</head>', `  ${snap.head}\n  </head>`)
+            .replace('<div id="root"></div>', `<div id="root">${snap.body}</div>`);
+        }
+      } catch (err) {
+        console.error('SEO snapshot failed', err); // never block the page
+      }
+      res.type('html').send(html);
     });
   } else {
     console.warn('Web build not found in apps/web/dist; serving the API only.');

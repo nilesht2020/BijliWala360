@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.4 (Phase 5 and 6 coverage added) |
-| Date | 2026-12-05 |
+| Version | 0.5 (Phases 7–11 coverage added) |
+| Date | 2026-12-06 |
 | Source | `SRS.md` v2.0 (including the acceptance criteria in §19.3, from `bijli wala .docx` §16), `ARCHITECTURE.md`, `DATABASE.md`, `API.md` |
 
 ---
@@ -335,6 +335,61 @@ API integration tests are in `apps/api/test/modules/ads-marketplace.int-spec.ts`
 | ADV-10 | Late payment after a lapse is flagged for refund; refunds capped and approved by a second person | Covered |
 | ADV-11 | Advertiser portal: registration form, pay with an idempotency key, billing hidden without permission; staff review hidden without `ad.approve` | Covered (web) |
 
+### 3.22 Geography, CMS, portals and notifications status (Phase 9, built 2026-12-06)
+API integration tests are in `apps/api/test/modules/cms-geography.int-spec.ts`, `push.int-spec.ts` and `execution.int-spec.ts` (duty reminder). Unit tests are in `apps/api/src/modules/phase9-units.spec.ts` and `packages/contracts/src/cms.spec.ts`. Web tests are in `apps/web/src/routes/cms.test.tsx`.
+
+| ID | Scenario | Status |
+|---|---|---|
+| GEO-01 | Seeded states, districts, cities and PIN codes are served publicly; cities by GST state code | Covered |
+| GEO-02 | Only `geo.manage` adds or changes districts and cities; duplicates refused | Covered |
+| GEO-03 | CSV import: dry run saves nothing, re-import is idempotent, bad rows reported with line numbers (quotes, CRLF, BOM) | Covered |
+| GEO-04 | Address text resolves to master ids; the backfill links existing addresses once | Covered |
+| GEO-05 | Admin Locations page adds a city and checks an import file | Covered (web) |
+| CMS-01 | Seeded FR-WEB-01 pages, menus and site settings are public; drafts are never visible to visitors | Covered |
+| CMS-02 | Draft, publish, version history, restore and unpublish; publish needs `cms.publish`; stale `If-Match` is refused | Covered |
+| CMS-03 | Built-in page addresses are locked; reserved slugs refused; publish checks image readiness and the city of a city page | Covered |
+| CMS-04 | Rich text sanitised on save and on render; unsafe links (`javascript:` and similar) refused, also in the browser | Covered (unit, API, web) |
+| CMS-05 | SEO snapshot (one h1, escaped text, head tags), sitemap and robots | Covered (unit, API) |
+| CMS-06 | Public renderer: blocks, title and meta, CMS menus in header and footer, "page not found", coded home kept when no CMS home is published | Covered (web) |
+| CMS-07 | Admin editor saves with `If-Match`, hides Publish without `cms.publish`, publishes with confirmation; nav hidden without permissions | Covered (web) |
+| PRT-01 | Portal sign-in pages (employee, client, vendor, advertiser) with the portal switcher and Admin link | Covered (web) |
+| NOT-01 | SMS URL template, WhatsApp template body, MIME building and the SMTP conversation; startup refuses a selected provider without settings | Covered (unit) |
+| NOT-02 | Web push: payload encryption and VAPID signing, push-service allowlist, subscribe, one push per new in-app notification, unsubscribe, switched off in settings | Covered |
+| NOT-03 | Duty reminder sent once per assignment and day after the configured hour | Covered (skipping people on leave is not yet tested) |
+| NOT-04 | Real delivery through the chosen SMS, WhatsApp and email providers | Pending (UAT with provider accounts, Phase 11) |
+
+### 3.23 Departments, location scopes and reports status (Phase 10, built 2026-12-06)
+API integration tests are in `apps/api/test/modules/departments-reports.int-spec.ts`. Unit tests are in `apps/api/src/modules/phase10-units.spec.ts`. Web tests are in `apps/web/src/routes/admin/reports.test.tsx`.
+
+| ID | Scenario | Status |
+|---|---|---|
+| DEP-01 | Ten departments seeded; create, apply the role template in a city, user list filters by department and state; delete refused while members remain (409) | Covered |
+| DEP-02 | Location scopes are allowed only for platform roles other than Super Admin and Professional (422); an unknown state or city returns 404 | Covered |
+| SCP-01 | An admin scoped to Maharashtra sees only Maharashtra companies in lists, with 404 for a Karnataka company's detail; reports and KPI tiles are limited the same way | Covered (companies, reports, KPIs; other lists share the same filter helper) |
+| SCP-02 | Revoking an assignment takes effect on the next request (`permVersion`) | Covered |
+| SCP-03 | `/auth/me` drops non-scopable permissions from location assignments; routes without a location filter refuse location-limited permissions (guard unit test); financial reports need their finance permission | Covered |
+| RPT-01 | All 14 reports run with the common filter; the `by-location` report is limited to the caller's locations | Covered |
+| RPT-02 | Export: queued, built under the requester's current access, downloadable only by the owner (404 for others), expired by the tick job | Covered |
+| RPT-03 | Report helpers (IST dates, month ranges, ageing buckets, totals) and export column formatting (rupees, percentages) | Covered (unit) |
+| RPT-04 | Reports hub: chart, table with totals, location badge, export request with the current filters, no export buttons without `report.export`; dashboard KPI tiles | Covered (web) |
+| RPT-05 | Location filtering for each individual admin list (professionals, vendors, enquiries, jobs, work orders) | Pending: add one test per list in the Phase 11 security pass |
+
+### 3.24 Hardening, privacy and release status (Phase 11, built 2026-12-06)
+API integration tests: `apps/api/test/modules/privacy.int-spec.ts`, `apps/api/test/modules/tenant-isolation.int-spec.ts`. Unit tests: `apps/api/src/core/log-redaction.spec.ts`, `apps/api/src/core/config/launch-readiness.spec.ts`. Web tests: `apps/web/src/routes/privacy.test.tsx`, `apps/web/src/routes/a11y.test.tsx`. Results: docs/handover/TEST_REPORT.md.
+
+| ID | Scenario | Status |
+|---|---|---|
+| PRV-01 | Consent history (sign-up and declarations) and a data export without encrypted values, hashes or storage keys; the export is audited | Covered |
+| PRV-02 | Erasure request: one open at a time (409), withdraw, staff queue needs `privacy.manage` (403), blocked while a live assignment exists (422), completion anonymises the account, deletes documents and keeps attendance without location | Covered |
+| PRV-03 | Staff record an emailed request and reject it with a note the person sees; the last Super Admin cannot be erased | Covered |
+| PRV-04 | Privacy page: erasure only after the confirmation tick; staff queue disables "Erase" while blockers remain; reject sends the note; the queue is hidden without `privacy.manage` | Covered (web) |
+| SEC-01 | IDOR sweep: another company, a technician and a signed-out caller try 16 reads and writes on a company's enquiries, quotations, jobs, work orders, sites and invoices, plus 10 staff endpoints; every attempt is 401/403/404, nothing changes, and lists never include another tenant's records | Covered |
+| SEC-02 | Log redaction: structured logs hide credentials, codes, mobile, email, bank and ID values; signed URL tokens masked; console message adapters log no bodies or template parameters in production (NFR-S03) | Covered (unit) |
+| SEC-03 | Launch check: test sign-in shortcuts, test Razorpay keys, console SMS, local storage and a local base URL are blockers; conveniences are warnings | Covered (unit) |
+| A11Y-01 | axe-core WCAG 2.1 A/AA rules (except colour contrast, which needs a browser) on the sign-in page, the technician privacy page (mobile layout) and the admin privacy queue; plus a guard test proving axe reports a violation | Covered (web, jsdom). Browser pass with contrast: pending in UAT |
+| BKP-01 | Backup and restore drill: types, indexes (unique, partial), GridFS bytes, refusal of a wrong `--confirm` and of overwriting without `--drop` (`apps/api/scripts/backup-drill.mjs`) | Covered (script) |
+| PERF-01 | k6 scripts for public, portal-read and portal-write load against NFR-PERF-01 (`infra/k6/`) | Scripts ready; run on staging pending |
+
 ## 3A. Acceptance Criteria Coverage (requirement document §16)
 Each acceptance criterion in SRS §19.3 maps to at least one automated test and one UAT script:
 
@@ -345,10 +400,11 @@ Each acceptance criterion in SRS §19.3 maps to at least one automated test and 
 | AC-07, AC-08 | E2E-04, ALC suite (3.1); built coverage in 3.18 |
 | AC-09 | E2E-05, 3.10; built coverage in 3.19 |
 | AC-10, AC-11 | PAY-01–05, E2E-05, E2E-10; built coverage in 3.20 |
-| AC-12 – AC-18 | 8a: ADM-01–10 (3.17). 8b: ADV-01–11 (3.21, built 2026-12-05); E2E-11 pending |
-| AC-19, AC-20 | SCP-01–03, 3.8 |
-| AC-21 | Dashboard smoke tests assert data comes from the API (no static fixtures in production builds) |
-| AC-22 | All E2E journeys at 360 px and desktop |
+| AC-12 – AC-18 | 8a: ADM-01–10 (3.17). 8b: ADV-01–11 (3.21, built 2026-12-05). CMS-placed ad slots render through the same `Advertisement` component (no separate test yet). E2E-11 pending |
+| AC-19, AC-20 | SCP-01–03, DEP-01–02 (3.23, built 2026-12-06), SEC-01 tenant sweep and PRV-01–04 (3.24, built 2026-12-06), 3.8 |
+| AC-21 | Dashboard smoke tests assert data comes from the API (no static fixtures in production builds): `admin/dashboard.test.tsx`, `admin/reports.test.tsx` (reports hub and KPI tiles), advertiser and portal tests |
+| AC-22 | All E2E journeys at 360 px and desktop; A11Y-01 (3.24) |
+| AC-23 | Handover pack in `docs/handover/` (TEST_REPORT, RUNBOOK, BACKUP_RESTORE, SECURITY_REVIEW, UAT_SCRIPTS) |
 
 ---
 

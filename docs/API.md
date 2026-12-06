@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.9 (Phases 1–7 (§4.38, §4.39), advertiser marketplace 8b (§4.40), 5A (§4.26–4.27 partly), work orders (§4.28, §4.37) and advertisement management 8a implemented (§4.36); other v2 endpoints designed in §4.26–4.35) |
+| Version | 0.12 (privacy / DPDP 11 (§4.43), departments, location scopes and reports 10 (§4.42), Phases 1–7 (§4.38, §4.39), advertiser marketplace 8b (§4.40), geography, CMS and push 9 (§4.41), 5A (§4.26–4.27 partly), work orders (§4.28, §4.37) and advertisement management 8a implemented (§4.36); other v2 endpoints designed in §4.26–4.35) |
 | Base URL | `/api/v1` |
 | Swagger | `/api/docs` (generated from the `packages/contracts` Zod schemas) |
 | Source | `SRS.md` v2.0, `ARCHITECTURE.md` v0.2, `DATABASE.md` v0.3 |
@@ -69,6 +69,7 @@ Defined in `packages/contracts/permissions.ts`. ⓢ marks a permission that is a
 | Execution | `attendance.mark` ⓢ, `attendance.proxy` ⓢ, `attendance.review` ⓢ, `attendance.correct`, `complaint.create` ⓢ, `complaint.manage`, `rating.create` ⓢ |
 | Finance | `invoice.read` ⓢ, `invoice.manage`, `payment.create` ⓢ, `payment.record_offline` ⓢ, `payment.verify`, `payment.read` ⓢ, `refund.request`, `refund.approve`, `reconciliation.manage`, `ledger.read` |
 | Reports | `report.read`, `report.export` |
+| Privacy (Phase 11, built 2026-12-06) | `privacy.manage` (Super Admin by default): the erasure request queue. A person's own consent history, export and erasure request need no permission (§4.43). |
 | Advertisement management (Phase 8a, built) | `ad.read`, `ad.manage`, `ad.approve`, `ad.publish`, `ad.campaign.manage`, `ad.placement.manage`, `ad.analytics.read`, `ad.analytics.export`, `ad.settings.manage`, `ad.package.manage` (built early from 8b, 2026-12-04). Endpoints: `docs/ad-management/api-specification.md` |
 | Work orders (v2, built 2026-12-05) | `work_order.read` ⓢ, `work_order.manage`, `work_order.sign` ⓢ. Also `allocation.override_offer` (reserved for FR-OFR-03). Granted: Ops Admin and Sales Executive read and manage; Allocation Approver and Finance Admin read; Company Admin read and sign; Company User read. |
 | Payroll (v2) | `payroll.read`, `payroll.prepare`, `payroll.approve`, `payroll.pay` |
@@ -127,6 +128,8 @@ Defined in `packages/contracts/permissions.ts`. ⓢ marks a permission that is a
 | `ADVERTISER_PROFILE_EXISTS`, `ADVERTISER_PROFILE_MISSING`, `ADVERTISER_NOT_APPROVED`, `AD_INVENTORY_UNAVAILABLE`, `AD_CAMPAIGN_NOT_PAYABLE` | Advertiser marketplace (8b, built 2026-12-05; see §4.40) |
 | `SLOT_UNAVAILABLE`, `SLOT_EXCLUSIVE_CONFLICT`, `CREATIVE_INVALID_DIMENSIONS`, `CREATIVE_URL_NOT_ALLOWED`, `CAMPAIGN_NOT_PAYABLE`, `CAMPAIGN_DATES_INVALID`, `BUDGET_BELOW_MINIMUM` | Advertising failures (v2) |
 | `SLUG_TAKEN`, `CMS_BLOCK_INVALID` | CMS failures (v2) |
+| `DEPARTMENT_IN_USE` (409), `REPORT_TOO_LARGE`, `EXPORT_NOT_READY` (409) | Departments and reports (Phase 10, built 2026-12-06; see §4.42) |
+| `PRIVACY_REQUEST_OPEN` (409), `ERASURE_BLOCKED` (422) | Privacy requests (Phase 11, built 2026-12-06; see §4.43) |
 
 ---
 
@@ -437,7 +440,7 @@ All `/admin/*` routes in §4.10–4.13 are platform-only (`@PlatformOnly`): a co
 | GET/PUT | `/notifications/preferences` | auth (critical events cannot be muted) |
 | GET/POST/PATCH | `/admin/notification-templates[/:id]` · POST `/:id/preview` `{variables}` | `template.manage` |
 
-### 4.25 Reports
+### 4.25 Reports (designed; as built in §4.42)
 | Method | Path | Permission |
 |---|---|---|
 | GET | `/admin/reports/:reportCode?from&to&companyId&categoryId&city` | `report.read`. Report codes: `registration-funnel`, `registration-revenue`, `job-fulfilment`, `provider-utilisation`, `attendance-summary`, `receivables`, `collections`, `reconciliation-exceptions`, `complaints-sla` |
@@ -484,7 +487,7 @@ All `/admin/*` routes in §4.10–4.13 are platform-only (`@PlatformOnly`): a co
 | POST | `/admin/payroll-lines/:id/mark-paid` `{paidAt, transactionRef}` 🔁 · `/hold` | `payroll.pay` |
 | GET | `/vendors/me/payroll` (per-worker breakdown) | `vendor.manage` ⓢ |
 
-### 4.30 Geography and departments (v2, SRS §18)
+### 4.30 Geography and departments (v2, SRS §18; as built in §4.41 and §4.42)
 | Method | Path | Permission |
 |---|---|---|
 | GET | `/public/geo/states` · `/public/geo/states/:id/districts` · `/public/geo/districts/:id/cities` · `/public/geo/pincodes/:pin` | 🔓 |
@@ -528,7 +531,7 @@ All `/admin/*` routes in §4.10–4.13 are platform-only (`@PlatformOnly`): a co
 | POST | `/public/ads/impression` `{token}` | 🔓 Valid once per token. Returns `204` even when the event is filtered, so nothing leaks to bots. |
 | GET | `/ad/click/:token` | 🔓 Records the click, then `302` to the destination URL. Outside `/api/v1`. |
 
-### 4.34 CMS (v2, SRS §18.4)
+### 4.34 CMS (v2, SRS §18.4; as built in §4.41)
 | Method | Path | Permission |
 |---|---|---|
 | GET | `/public/cms/pages/:slug` · `/public/cms/menus/:key` · `/public/site` (contact, footer, SEO defaults) | 🔓 (ETag, CDN cached) |
@@ -536,7 +539,7 @@ All `/admin/*` routes in §4.10–4.13 are platform-only (`@PlatformOnly`): a co
 | GET/PUT | `/admin/cms/menus/:key` | `cms.manage` |
 | POST | `/admin/cms/media/upload-intent` · `/complete` · GET `/admin/cms/media` | `cms.manage` |
 
-### 4.35 Reports (v2 additions)
+### 4.35 Reports (v2 additions; as built in §4.42)
 Report codes added: `employee-registrations`, `active-manpower`, `client-pipeline` (requirements → quotations → projects), `deployment`, `revenue`, `payroll-summary`, `vendor-payments`, `advertising-revenue`, `campaign-performance`, `geo-performance` (state and city). All accept `stateId` and `cityId` filters, and results are geo-scoped automatically for scoped admins.
 
 ---
@@ -685,6 +688,117 @@ This is what was built for SRS §17 on top of the 8a engine. It replaces the des
 `PUT /admin/ad-placements/:placementId` also takes `dailyCapacity` (0–50, or null for `ads.marketplace.defaultDailyCapacity`). Ad packages take `exclusive`.
 
 **Errors:** `ADVERTISER_PROFILE_EXISTS` (409), `ADVERTISER_PROFILE_MISSING` (404), `ADVERTISER_NOT_APPROVED` (422), `AD_INVENTORY_UNAVAILABLE` (409; at submit, approval or payment), `AD_CAMPAIGN_NOT_PAYABLE` (422). Invalid state changes return `INVALID_STATE_TRANSITION` (422) and stale versions return `STATE_CONFLICT` (409).
+
+### 4.41 Geography, CMS and push (Phase 9, built 2026-12-06)
+As built; this replaces the designs in §4.30 (geography part) and §4.34. List endpoints return `meta` pagination where noted.
+
+**Geography** (public responses `Cache-Control: public, max-age=3600`):
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/public/geo/states` · `/public/geo/states/:id/districts` · `/public/geo/districts/:id/cities` · `/public/geo/cities?stateCode&q` · `/public/geo/pincodes/:pin` | 🔓 |
+| GET/POST | `/admin/geo/states` · `/admin/geo/districts?stateId&q&includeInactive` · `/admin/geo/cities?stateId&districtId&q&includeInactive` · GET `/admin/geo/pincodes/:pin` · POST `/admin/geo/pincodes` (upsert) | `geo.manage` |
+| PATCH | `/admin/geo/states/:id` · `/districts/:id` · `/cities/:id` (rename, activate or deactivate) | `geo.manage` |
+| POST | `/admin/geo/import` `{csv, dryRun}`: header `state_gst_code,district,city,pin_code,lat,lng`, at most 20,000 rows. Returns `{rows, districtsCreated, citiesCreated, pinCodesCreated, pinCodesUpdated, errors[{row, message}]}`. Re-importing is idempotent. | `geo.manage` |
+| POST | `/admin/geo/backfill-addresses` (also runs daily as `geo.backfill`) | `geo.manage` |
+
+**CMS** (public responses `Cache-Control: public, max-age=60` with ETag):
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/public/cms/page?path=/locations/pune` · `/public/cms/pages/:slug` (single segment; `home` is `/`) | 🔓 (404 when nothing is published) |
+| GET | `/public/cms/menus/:key` (`header`, `footer`, `footer-legal`) · `/public/cms/city-pages?stateId` · `/public/site` (contact, social, SEO defaults and the three menus) | 🔓 |
+| GET | `/public/cms/media/:id` (image bytes, immutable, one-year cache) · `/public/cms/sitemap.xml` · `/public/cms/robots.txt` (the web server also serves them at `/sitemap.xml` and `/robots.txt`) | 🔓 |
+| GET/POST | `/admin/cms/pages?status&type&q` (paged) · POST `/admin/cms/pages` | `cms.manage` |
+| GET/PATCH/DELETE | `/admin/cms/pages/:id` (PATCH saves the draft, `If-Match: <version>`; DELETE 204, only for a page never published and not linked from the site) | `cms.manage` |
+| POST | `/admin/cms/pages/:id/publish` · `/admin/cms/pages/:id/unpublish` | `cms.publish` |
+| GET/POST | `/admin/cms/pages/:id/versions` · POST `/admin/cms/pages/:id/versions/:publishNo/restore` (copies into the draft) | `cms.manage` |
+| GET/PUT | `/admin/cms/menus/:key` (PUT with `If-Match`) | `cms.manage` |
+| GET/POST/PATCH | `/admin/cms/media?q&tag` (paged) · POST `/admin/cms/media/upload-intent` · POST `/admin/cms/media/:id/complete` · PATCH `/admin/cms/media/:id` `{alt, tags}` | `cms.manage` |
+
+Slugs under `login`, `admin`, `app`, `company`, `provider`, `advertiser`, `api`, `health`, `forgot-password`, `reset-password`, `notifications`, `i` and `ad` are reserved. Publishing fails with `CMS_BLOCK_INVALID` when an image is not ready or a city page has no city.
+
+**Push** (auth):
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/notifications/push` | `{enabled, publicKey, subscriptions}`; disabled when VAPID keys are not set or `notification.webPushEnabled` is off |
+| POST | `/notifications/push/subscriptions` `{endpoint, keys{p256dh, auth}}` | Only FCM, Mozilla, Windows and Apple push endpoints; at most 10 per user |
+| POST | `/notifications/push/unsubscribe` `{endpoint}` | |
+
+**Errors:** `SLUG_TAKEN` (409), `CMS_BLOCK_INVALID` (422), `STATE_CONFLICT` (409, stale `If-Match`), `VALIDATION_FAILED` (400, including unsafe links and a CSV over the size limit).
+
+
+### 4.42 Departments, location scopes and reports (Phase 10, built 2026-12-06)
+As built. This replaces the designs in §4.25, §4.30 (the departments part) and §4.35.
+
+**Departments and users:**
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/admin/departments` → `DepartmentView[]` (with `memberCount`) | `user.read` |
+| POST | `/admin/departments` `{code, name, description?, roleCodes[]}` | `department.manage` |
+| PATCH | `/admin/departments/:id` `{name?, description?, roleCodes?, isActive?}` with `If-Match: <version>` | `department.manage` |
+| DELETE | `/admin/departments/:id`: 409 `DEPARTMENT_IN_USE` while it has members; system departments cannot be deleted | `department.manage` |
+| PUT | `/admin/users/:id/departments` `{departmentIds[]}` (admin users only) | `user.manage` |
+| POST | `/admin/users/:id/department-template` `{departmentId, scope:{type:'PLATFORM'} \| {type:'STATE', stateId} \| {type:'CITY', cityId}}` → 200 user detail. Grants each template role in one transaction and adds the membership. | `role.manage` |
+| POST | `/admin/users/:id/role-assignments`: `scope` also accepts `{type:'STATE', stateId}` and `{type:'CITY', cityId}`. Location scopes are allowed only for platform roles other than `SUPER_ADMIN` and `PROFESSIONAL` (422). An unknown state or city returns 404. | `role.manage` |
+| GET | `/admin/users?roleCode&departmentId&stateId&cityId&...`: `stateId` and `cityId` match users holding an assignment in that state or city | `user.read` |
+
+**Location-limited access:**
+- A STATE or CITY assignment grants only these location-scopable permissions: `provider.read`, `company.read`, `enquiry.manage`, `job.read`, `work_order.read`, `report.read` and `report.export`.
+- `/auth/me` returns the location scopes (`{type:'STATE', stateId}` or `{type:'CITY', cityId}`).
+- These routes filter by location: the admin professionals, vendors, companies, enquiries, jobs and work-orders lists and details, plus every reports route. A record outside the caller's locations returns 404.
+- Every other route refuses a location-limited permission with 403.
+
+**Reports** (all `@PlatformOnly`, filtered by location):
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/admin/reports`: the catalogue the caller can run (`REPORT_DEFINITIONS`) | `report.read` |
+| GET | `/admin/reports/:key?from&to&companyId&categoryId&stateId&cityId&providerType&groupBy` → `ReportResult {columns, rows, totals?, truncated, chart?, locationLimited?}`. At most `report.maxRows` rows. | `report.read` (plus `payment.read` for `registration-revenue`, `invoice.read` for `receivables`, `reconciliation.manage` for `reconciliation-exceptions`, `ledger.read` for `revenue-payouts`, `ad.analytics.read` for `advertising`) |
+| POST | `/admin/reports/exports` `{reportKey, format:'CSV'\|'XLSX', filters}` → 201 `{id, status:'QUEUED'}` | `report.read` + `report.export` |
+| GET | `/admin/reports/exports`: the caller's own recent exports | `report.export` |
+| GET | `/admin/reports/exports/:id/download` → `{url}` (short-lived). Owner only, otherwise 404. Returns 409 `EXPORT_NOT_READY` until the export is `READY`. | `report.export` |
+| GET | `/admin/dashboard/kpis` → `AdminKpisView`. Money tiles appear only with `invoice.read`. | `report.read` |
+
+Report keys:
+- `registration-funnel`, `registration-revenue`, `job-fulfilment`
+- `provider-utilisation`, `attendance-summary`, `receivables`
+- `reconciliation-exceptions`, `complaints`, `employees`
+- `clients`, `deployment`, `revenue-payouts`
+- `advertising`, `by-location`
+
+How exports run:
+- The `reports.export` job builds the file under the requester's access at the time it runs.
+- Files are kept for `report.exportRetentionDays`, up to `report.exportMaxRows` rows.
+- A five-minute `reports.exports.tick` job re-queues stuck exports and expires old ones.
+
+**Errors:**
+- `DEPARTMENT_IN_USE` (409)
+- `REPORT_TOO_LARGE` (422)
+- `EXPORT_NOT_READY` (409)
+
+
+### 4.43 Privacy (DPDP) (Phase 11, built 2026-12-06)
+SRS §10.4. Data access is the instant self-service export; erasure is a request reviewed by staff.
+
+**The person's own rights** (any signed-in user):
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/me/privacy` → `MyPrivacyView {consents[], requests[], hasOpenRequest, grievanceEmail?}`. Consents come from sign-up terms and wizard declarations (policy code, version, time, IP, user agent). | signed in |
+| GET | `/me/privacy/export` → one JSON document: account, profiles, documents list, assignments, attendance, payments and more. Encrypted values, hashes and storage keys are never included (last four digits only). Audited as `privacy.export`. Rate limited 10 per hour. | signed in |
+| POST | `/me/privacy/erasure-requests` `{reason?, confirm: true}` → 201 `PrivacyRequestView`. 409 `PRIVACY_REQUEST_OPEN` while one is pending. Rate limited 5 per hour. | signed in |
+| DELETE | `/me/privacy/erasure-requests/:id`: withdraw a pending request (someone else's → 404) | signed in |
+
+**Staff queue** (`@PlatformOnly`):
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/admin/privacy-requests?status&q&page&pageSize` → paginated `PrivacyRequestView` (pending ones carry `blockers[]`) | `privacy.manage` |
+| POST | `/admin/privacy-requests` `{userId, reason}`: record a request received by email or letter | `privacy.manage` |
+| GET | `/admin/privacy-requests/:id` | `privacy.manage` |
+| POST | `/admin/privacy-requests/:id/complete` `{note}` → 200. 422 `ERASURE_BLOCKED` while a blocker remains (`LAST_SUPER_ADMIN`, `ACTIVE_ASSIGNMENTS`, `UNPAID_PAYROLL`). Anonymises in one transaction and returns `summary` counts. | `privacy.manage` |
+| POST | `/admin/privacy-requests/:id/reject` `{note}` → 200; the person sees the note | `privacy.manage` |
+
+**Errors:** `PRIVACY_REQUEST_OPEN` (409), `ERASURE_BLOCKED` (422).
+
+**Release tooling (not HTTP):** `pnpm --filter @bijliwala/api launch:check` (go-live check of the environment), `db:backup` and `db:restore` scripts (docs/handover/BACKUP_RESTORE.md).
+
 
 ## 5. Worked Examples
 

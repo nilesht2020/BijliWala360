@@ -33,6 +33,7 @@ export function toUserView(u: UserDoc, roleCodes: string[] = []): UserView {
     ...(u.lastLoginAt ? { lastLoginAt: u.lastLoginAt.toISOString() } : {}),
     createdAt: u.createdAt.toISOString(),
     roleCodes,
+    ...(u.departmentIds?.length ? { departmentIds: u.departmentIds.map((d) => d.toHexString()) } : {}),
   };
 }
 
@@ -95,7 +96,14 @@ export class UsersService {
 
   /** Mobile-OTP self sign-up (FR-AUTH-01). The mobile number is already verified by OTP. */
   async createSelfSignup(
-    input: { mobile: string; name: string; userType: SelfSignupUserType; email?: string; ip?: string },
+    input: {
+      mobile: string;
+      name: string;
+      userType: SelfSignupUserType;
+      email?: string;
+      ip?: string;
+      userAgent?: string;
+    },
     session?: ClientSession,
   ): Promise<UserDoc> {
     const now = new Date();
@@ -109,7 +117,14 @@ export class UsersService {
             mobile: input.mobile,
             mobileVerifiedAt: now,
             ...(input.email ? { email: input.email } : {}),
-            consent: [{ termsVersion: TERMS_VERSION, acceptedAt: now, ip: input.ip }],
+            consent: [
+              {
+                termsVersion: TERMS_VERSION,
+                acceptedAt: now,
+                ip: input.ip,
+                ...(input.userAgent ? { userAgent: input.userAgent.slice(0, 300) } : {}),
+              },
+            ],
           },
         ],
         { session },
@@ -178,6 +193,7 @@ export class UsersService {
     if (query.userType) filter.userType = query.userType;
     if (query.status) filter.status = query.status;
     if (userIdsWithRole) filter._id = { $in: userIdsWithRole };
+    if (query.departmentId) filter.departmentIds = new Types.ObjectId(query.departmentId);
     if (query.q) {
       const rx = new RegExp(escapeRegex(query.q), 'i');
       filter.$or = [{ name: rx }, { email: rx }, { mobile: rx }];

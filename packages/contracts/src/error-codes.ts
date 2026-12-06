@@ -146,6 +146,20 @@ export const ERROR_CODES = {
   ADVERTISER_NOT_APPROVED: 422,
   AD_INVENTORY_UNAVAILABLE: 409,
   AD_CAMPAIGN_NOT_PAYABLE: 422,
+
+  // geography and CMS (v2, Phase 9)
+  GEO_IN_USE: 409,
+  SLUG_TAKEN: 409,
+  CMS_BLOCK_INVALID: 422,
+
+  // departments and reports (Phase 10)
+  DEPARTMENT_IN_USE: 409,
+  REPORT_TOO_LARGE: 422,
+  EXPORT_NOT_READY: 409,
+
+  // privacy (Phase 11)
+  PRIVACY_REQUEST_OPEN: 409,
+  ERASURE_BLOCKED: 422,
 } as const satisfies Record<string, number>;
 
 export type ErrorCode = keyof typeof ERROR_CODES;

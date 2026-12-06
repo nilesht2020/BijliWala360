@@ -24,8 +24,13 @@ export class UserAdminService {
   ) {}
 
   async list(query: UserListQuery): Promise<{ items: UserView[]; meta: PageMeta }> {
-    const withRole = query.roleCode ? await this.roles.userIdsWithRole(query.roleCode) : undefined;
-    const { items, meta } = await this.users.list(query, withRole);
+    let ids = query.roleCode ? await this.roles.userIdsWithRole(query.roleCode) : undefined;
+    if (query.stateId || query.cityId) {
+      const located = await this.roles.userIdsInLocation(query.stateId, query.cityId);
+      const keep = new Set(located.map((i) => i.toHexString()));
+      ids = ids ? ids.filter((i) => keep.has(i.toHexString())) : located;
+    }
+    const { items, meta } = await this.users.list(query, ids);
     const codes = await this.roles.roleCodesByUser(items.map((u) => u._id));
     return { items: items.map((u) => toUserView(u, codes.get(u._id.toHexString()) ?? [])), meta };
   }
@@ -35,9 +40,14 @@ export class UserAdminService {
     const assignments = await this.roles.activeAssignmentsFor(user._id);
     const roles = await this.roles.findByCodes(assignments.map((a) => a.roleCode));
     const names = new Map(roles.map((r) => [r.code, r.name]));
+    const labels = await this.roles.scopeLabels(assignments);
     return {
       ...toUserView(user, [...new Set(assignments.map((a) => a.roleCode))].sort()),
-      assignments: assignments.map((a) => toAssignmentView(a, names.get(a.roleCode))),
+      assignments: assignments.map((a) => {
+        const view = toAssignmentView(a, names.get(a.roleCode));
+        const label = labels.get(a._id.toHexString());
+        return label ? { ...view, scopeLabel: label } : view;
+      }),
       ...(user.lockedUntil && user.lockedUntil > new Date()
         ? { lockedUntil: user.lockedUntil.toISOString() }
         : {}),

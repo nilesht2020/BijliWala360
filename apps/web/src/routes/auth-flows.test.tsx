@@ -179,6 +179,7 @@ describe('admin sign-in', () => {
     // Navigation shows only what the admin may access, and the unread badge is visible.
     expect(await screen.findByRole('link', { name: 'Users' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Roles' })).not.toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Notifications, 3 unread' })).toBeInTheDocument();
+    // findBy is the assertion: the portal may re-render (and replace the node) right after it is found.
+    await screen.findByRole('link', { name: 'Notifications, 3 unread' }, { timeout: 3000 });
   });
 });

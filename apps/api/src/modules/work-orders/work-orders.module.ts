@@ -44,7 +44,8 @@ import {
   type AuditContext,
 } from '../../core/audit/audit.service';
 import type { AuthUser } from '../../core/auth/auth.types';
-import { CurrentUser, PlatformOnly, RequirePermissions } from '../../core/auth/decorators';
+import { CurrentUser, GeoScoped, PlatformOnly, RequirePermissions } from '../../core/auth/decorators';
+import { GeoScopeService } from '../../core/auth/geo-scope.service';
 import { BusinessConfigService } from '../../core/business-config/business-config.service';
 import { findPage } from '../../core/database/query';
 import { SequenceService } from '../../core/database/sequence.service';
@@ -485,8 +486,9 @@ export class WorkOrdersService implements OnModuleInit {
 
   async adminList(
     q: z.infer<typeof workOrderListQuerySchema>,
+    scope: FilterQuery<WorkOrderDoc> = {},
   ): Promise<{ items: WorkOrderView[]; meta: PageMeta }> {
-    const filter: FilterQuery<WorkOrderDoc> = {};
+    const filter: FilterQuery<WorkOrderDoc> = { ...scope };
     if (q.status) filter.status = q.status;
     if (q.companyId) filter.companyId = new Types.ObjectId(q.companyId);
     if (q.jobId) filter.jobId = new Types.ObjectId(q.jobId);
@@ -870,13 +872,24 @@ class CompanyListDto extends createZodDto(companyWorkOrderListQuerySchema) {}
 @PlatformOnly()
 @Controller('admin')
 export class AdminWorkOrdersController {
-  constructor(private readonly orders: WorkOrdersService) {}
+  constructor(
+    private readonly orders: WorkOrdersService,
+    private readonly geo: GeoScopeService,
+  ) {}
+
+  /** Work orders are placed by their site (FR-DEP-02). */
+  private async inScope(user: AuthUser, id: string): Promise<void> {
+    const scope = await this.geo.siteFilter(this.geo.areasFor(user, 'work_order.read'));
+    await this.geo.assertMatch('work_orders', id, scope, 'Work order');
+  }
 
   @Get('work-orders')
+  @GeoScoped()
   @RequirePermissions('work_order.read')
   @ApiZodQuery(AdminListDto)
-  async list(@Query() q: AdminListDto): Promise<PagedResult<WorkOrderView>> {
-    const { items, meta } = await this.orders.adminList(q);
+  async list(@Query() q: AdminListDto, @CurrentUser() user: AuthUser): Promise<PagedResult<WorkOrderView>> {
+    const scope = await this.geo.siteFilter(this.geo.areasFor(user, 'work_order.read'));
+    const { items, meta } = await this.orders.adminList(q, scope);
     return new PagedResult(items, meta);
   }
 
@@ -891,8 +904,10 @@ export class AdminWorkOrdersController {
   }
 
   @Get('work-orders/:id')
+  @GeoScoped()
   @RequirePermissions('work_order.read')
-  async get(@Param('id') id: string): Promise<WorkOrderView> {
+  async get(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<WorkOrderView> {
+    await this.inScope(user, id);
     return this.orders.toView(await this.orders.getDoc(id));
   }
 
@@ -947,8 +962,10 @@ export class AdminWorkOrdersController {
   }
 
   @Get('work-orders/:id/pdf-url')
+  @GeoScoped()
   @RequirePermissions('work_order.read')
-  async pdf(@Param('id') id: string): Promise<{ url: string }> {
+  async pdf(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<{ url: string }> {
+    await this.inScope(user, id);
     return this.orders.pdfUrl(await this.orders.getDoc(id));
   }
 }

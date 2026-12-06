@@ -63,3 +63,37 @@
     -webkit-box-decoration-break: clone;
   }
 }
+
+/* CMS rich text (sanitised server-side and again on render; see packages/contracts/src/cms.ts). */
+@layer components {
+  .cms-prose {
+    @apply max-w-none text-base leading-7 text-foreground;
+  }
+  .cms-prose h2 {
+    @apply mt-8 text-2xl font-bold tracking-tight;
+  }
+  .cms-prose h3 {
+    @apply mt-6 text-xl font-semibold;
+  }
+  .cms-prose h4 {
+    @apply mt-4 text-lg font-semibold;
+  }
+  .cms-prose p {
+    @apply mt-4;
+  }
+  .cms-prose ul {
+    @apply mt-4 list-disc space-y-1 pl-6;
+  }
+  .cms-prose ol {
+    @apply mt-4 list-decimal space-y-1 pl-6;
+  }
+  .cms-prose a {
+    @apply font-medium text-primary underline;
+  }
+  .cms-prose blockquote {
+    @apply mt-4 border-l-4 border-bolt pl-4 italic text-muted-foreground;
+  }
+  .cms-prose > :first-child {
+    @apply mt-0;
+  }
+}

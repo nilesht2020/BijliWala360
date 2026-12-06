@@ -603,6 +603,7 @@ All reports can be filtered by date, company, category and location, and exporte
 
 ### 10.4 Privacy and Compliance
 - DPDP Act 2023: consent capture at sign-up, purpose limitation, and data export or deletion requests. Deletion anonymises PII but keeps financial and audit records as the law requires.
+- **Built (Phase 11, 2026-12-06):** every user's "Privacy and my data" page shows their consent history, downloads all data held about them as one JSON file (secrets masked), and raises an erasure request; staff with `privacy.manage` review requests in Admin › Privacy requests (respond-by date `privacy.responseDays`, blockers for the last Super Admin, live assignments and unpaid payroll). Erasure anonymises the account in one transaction and keeps financial, attendance and audit records (DATABASE §15.15, API §4.43). Backups expire on schedule so erased data leaves them too (docs/handover/BACKUP_RESTORE.md).
 - GST invoicing compliance.
 - Aadhaar handling: masked copies only. The full number is never stored.
 
@@ -880,6 +881,28 @@ The first delivery of Module C is managed by Bijli Wala staff, with no advertise
 | FR-RPT-13 | Advertising revenue and campaign performance. |
 | FR-RPT-14 | Performance by state and by city across all of the above. |
 
+### 18.6 Implementation status (Phase 10, 2026-12-06)
+- **Built:**
+  - FR-SAU-02 user filters (role, department, state, city).
+  - FR-DEP-01 to FR-DEP-05.
+  - FR-GEO-02.
+  - FR-RPT-01 to FR-RPT-14: the admin Reports hub with a common filter (dates, company, category, state, city), charts, totals, and asynchronous CSV/XLSX export.
+- **Department scope (FR-DEP-02):** departments are a membership plus a role template, not an assignment scope.
+  - A department's roles are granted to a member in one step, platform-wide or limited to a state or city.
+  - Records carry a location, not a department, so location is the only data boundary.
+- **Location-limited permissions:** a STATE or CITY assignment grants only `provider.read`, `company.read`, `enquiry.manage`, `job.read`, `work_order.read`, `report.read` and `report.export`. Other permissions in the role are dropped for that assignment.
+  - Allocation, execution and finance actions need a platform-wide assignment.
+  - Enquiry creation also needs a platform-wide assignment.
+- **Where records are located:**
+  - Technicians: by their address.
+  - Vendors: by their registered address.
+  - Clients: by their billing address or any of their sites.
+  - Jobs, work orders and attendance: by their site.
+  - Website leads: by the typed city name, matched against the cities master.
+- **Sensitive permissions (FR-DEP-03):** the role editor marks the financial, document and export groups.
+  - Financial reports need their finance permission in addition to `report.read`.
+  - Exports are rebuilt under the requester's access at the time they run.
+
 ---
 
 ## 19. Website Structure, Acceptance and Handover (requirement doc §10, §14, §16, §17, §18)
@@ -923,13 +946,13 @@ The project is accepted only when all of the following pass in UAT. Status is as
 | AC-14 | Advertisers can pay online | Built (8b, 2026-12-05): Razorpay, settled only by the webhook, GST invoice |
 | AC-15 | Admin can approve campaigns | Built: staff approve each advertisement (8a) and review advertiser campaigns (approve, request changes, reject; 8b, 2026-12-05) |
 | AC-16 | Ads activate and expire automatically | Built (8a): an activated ad serves only from its start time and stops at its end; the expiry job marks it `EXPIRED`. Advertiser campaigns go live on their start date, expire after the end date and lapse when unpaid (8b, 2026-12-05) |
-| AC-17 | Dynamic ad spaces work on all configured pages | Partial: 7 placements on Home, service category pages and every public page (8a); CMS-placed slots in Phase 9 |
+| AC-17 | Dynamic ad spaces work on all configured pages | Built (Phase 9, 2026-12-06): 7 placements on Home, service category pages and every public page (8a), plus editor-placed `adSlot` blocks on any CMS page. Impression and click recording still pending (8a step 7) |
 | AC-18 | Advertisers can view campaign analytics | Partial: staff dashboard, analytics and export built (8a); no data until impression/click tracking is added; advertiser-facing view built (8b, 2026-12-05) |
-| AC-19 | Super Admin controls all users, permissions and modules | Partial: departments and geo scopes in Phase 10 |
-| AC-20 | Data is protected with proper access control | Built for existing modules; enforced for each new module (Phase 5: tenant-scoped work orders, invitations and assignments, tested) |
-| AC-21 | All dashboards display actual database records | Admin, company and provider dashboards still have placeholders |
-| AC-22 | All modules work on desktop and mobile | Ongoing |
-| AC-23 | Complete source code and documentation are delivered | Phase 11 |
+| AC-19 | Super Admin controls all users, permissions and modules | Built (Phase 10, 2026-12-06): departments with role templates, roles scoped to a state or city, user filters by role, department, state and city, separate finance, document and export permissions |
+| AC-20 | Data is protected with proper access control | Built for existing modules; enforced for each new module (Phase 5: tenant-scoped work orders, invitations and assignments, tested). Phase 10 (2026-12-06): state/city-scoped admins see only records in their locations (404 outside them); routes without a location filter refuse location-limited permissions. Phase 11 (2026-12-06): security review, cross-tenant IDOR sweep, log redaction fix and dependency upgrades (docs/handover/SECURITY_REVIEW.md); external penetration test recommended before launch |
+| AC-21 | All dashboards display actual database records | Built (checked 2026-12-06): admin, company, provider, vendor and advertiser dashboards read live records. Admin Reports hub (14 reports, charts, CSV/XLSX export) and dashboard KPI tiles built (Phase 10, 2026-12-06) |
+| AC-22 | All modules work on desktop and mobile | Built: responsive layouts, mobile-first provider portal; automated axe accessibility checks (Phase 11, 2026-12-06). Final check on real phones in UAT |
+| AC-23 | Complete source code and documentation are delivered | Built (2026-12-06): handover pack in `docs/handover/` (runbook, environment, integrations, backup and restore, security review, test report, UAT scripts, training, costs, credentials process). Delivered at sign-off |
 
 ### 19.4 Handover (requirement doc §17)
 The following are handed over:
@@ -947,6 +970,8 @@ The following are handed over:
 
 All third-party, hosting, API and maintenance costs must be disclosed separately. No hidden recurring service dependency is added without client approval.
 
+**As built (Phase 11, 2026-12-06):** the handover pack is in `docs/handover/` (index in its README, mapped item by item to this list). Costs: `docs/handover/THIRD_PARTY_COSTS.md`. Credentials: `docs/handover/CREDENTIALS_HANDOVER.md` (process only; no secrets in the repository).
+
 ---
 
 ## 20. Requirement Document Traceability and Open Items
@@ -959,27 +984,27 @@ All third-party, hosting, API and maintenance costs must be disclosed separately
 | §3 User type 1: Employee / Technician | 4.1–4.7, 14 | Registration (5A), work offers and assignments (5), attendance, leave, complaints and performance (6) built; earnings tab built (7, 2026-12-05) |
 | §3 User type 2: Corporate client | 5, 15 | Registration, requirements, quotation decisions (Phase 5A), work orders and assigned-staff view (Phase 5) built |
 | §3 User type 3: Advertiser | 17.1, 17.3 | Built (Phase 8b, 2026-12-05); per-slot preview and city targeting pending |
-| §4 Super Admin | 3.2, 18 | Partial |
+| §4 Super Admin | 3.2, 18 | Built: geography masters and CMS (Phase 9, 2026-12-06); departments, state/city scopes, reports and exports (Phase 10, 2026-12-06) |
 | §5 Dynamic ad engine | 17.2–17.5 | Partial: admin-managed engine (17.5) and advertiser marketplace (8b, 2026-12-05) built; impression and click recording pending |
 | §6 Manpower operations | 6, 15.2, 15.3 | Built (Phases 5–6, 2026-12-05) |
 | §7 Attendance and payroll | 6.7, 16.1, 16.2 | Attendance built (Phase 6, 2026-12-05); payroll built (Phase 7, 2026-12-05) |
 | §8 Payment management | 7, 16.3 | Partial: registration and business payments, invoices, refunds and reconciliation built (Phase 7, 2026-12-05); advertiser payments built (8b, 2026-12-05) |
-| §9 Notification engine | 8.1 (+ push channel) | Partial (console adapters only) |
-| §10 Website structure | 19.1 | Partial |
+| §9 Notification engine | 8.1 (+ push channel) | Built (Phase 9, 2026-12-06): HTTP SMS (DLT template ids), Meta WhatsApp Cloud API and SMTP email adapters chosen by env, console fallback; web push; duty reminder template |
+| §10 Website structure | 19.1 | Built (Phase 9, 2026-12-06): every FR-WEB-01 page is a CMS page with seed content, portal sign-in pages, sitemap and robots |
 | §11 Database | DATABASE.md | Mapped to MongoDB |
 | §12 Technical architecture | 2.3, ARCHITECTURE.md | Deviation recorded |
-| §13 Security and compliance | 10.3, 10.4, 18.2 | Built for existing modules |
+| §13 Security and compliance | 10.3, 10.4, 18.2 | Built: geo-scoped access and sensitive permission groups (Phase 10, 2026-12-06); DPDP privacy rights, security review, IDOR sweep, log redaction and dependency upgrades (Phase 11, 2026-12-06) |
 | §14 UI/UX | 10.7, FR-WEB-03 | Ongoing |
 | §15 Milestones | DEVELOPMENT_PLAN.md | Re-planned |
 | §16 Acceptance criteria | 19.3 | Tracked |
-| §17 Handover | 19.4 | Phase 11 |
+| §17 Handover | 19.4 | Built (Phase 11, 2026-12-06): `docs/handover/`; handed over at sign-off |
 | §18 Commercial and business rules | 9, 19.2 | — |
 | §19 Recommendation (approve UI, ER, workflows and commercial proposal first; phase the work, but design the DB for the whole platform) | DEVELOPMENT_PLAN.md preamble | — |
 
 ### 20.2 Open items
 | # | Item | Proposed default |
 |---|---|---|
-| O-01 | SEO for CMS-driven public pages on a Vite SPA | Prerender public CMS routes at build time and on publish, served by Nginx, with server-generated sitemap and meta tags. Revisit SSR if needed. |
+| O-01 | SEO for CMS-driven public pages on a Vite SPA | **Decided (2026-12-06):** the Node server injects the published page's head tags and block HTML into `index.html` and generates `sitemap.xml` and `robots.txt` (ARCHITECTURE T-24). Revisit SSR if needed. |
 | O-02 | Does a technician registration fee still apply? | Configurable per plan; a zero-fee plan skips payment (FR-TEC-08). |
 | O-03 | Push notifications | Web push (VAPID) for the employee PWA; native push when mobile apps arrive. |
 | O-04 | Can the client see proposed candidates before deployment? | Masked profiles (skills, experience, badges) before confirmation. |

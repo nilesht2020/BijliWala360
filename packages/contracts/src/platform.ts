@@ -172,3 +172,24 @@ export interface NotificationRequestPayload {
   /** Optional explicit channel order; defaults to config `notification.channelPriority`. */
   channels?: NotificationChannel[];
 }
+
+/* ================================================================ web push (Phase 9, ARCHITECTURE §11.7) */
+
+export const pushSubscriptionSchema = z
+  .object({
+    endpoint: z.string().url().max(1000),
+    keys: z.object({ p256dh: z.string().min(80).max(120), auth: z.string().min(16).max(40) }).strict(),
+  })
+  .strict();
+export type PushSubscriptionInput = z.infer<typeof pushSubscriptionSchema>;
+
+export const pushUnsubscribeSchema = z.object({ endpoint: z.string().url().max(1000) }).strict();
+
+export interface PushConfigView {
+  /** False when the server has no VAPID keys or push is switched off in settings. */
+  enabled: boolean;
+  /** The VAPID public key, base64url: `applicationServerKey` for PushManager.subscribe(). */
+  publicKey?: string;
+  /** How many browsers this user has subscribed. */
+  subscriptions: number;
+}

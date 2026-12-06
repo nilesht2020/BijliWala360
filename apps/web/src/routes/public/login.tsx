@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import {
   emailSchema,
@@ -50,6 +50,61 @@ const USER_TYPE_OPTIONS: Record<SelfSignupUserType, { title: string; text: strin
   ADVERTISER: { title: 'An advertiser', text: 'I want to advertise my products or services.' },
 };
 
+/** Login entry points (FR-WEB-02). All use the same OTP sign-in; after it, `homePathFor` sends each
+ * user to their own portal whatever entry they used. A portal preselects the account type for new users. */
+export const LOGIN_PORTALS = {
+  employee: {
+    label: 'Employee',
+    title: 'Employee sign-in',
+    type: 'PROFESSIONAL',
+    text: 'Technicians: offers, work, attendance and earnings.',
+  },
+  client: {
+    label: 'Client',
+    title: 'Client sign-in',
+    type: 'COMPANY',
+    text: 'Businesses: enquiries, staff, attendance and invoices.',
+  },
+  vendor: {
+    label: 'Vendor',
+    title: 'Vendor sign-in',
+    type: 'VENDOR',
+    text: 'Contractors: your workers, offers and payments.',
+  },
+  advertiser: {
+    label: 'Advertiser',
+    title: 'Advertiser sign-in',
+    type: 'ADVERTISER',
+    text: 'Campaigns, payments and results.',
+  },
+} as const satisfies Record<string, { label: string; title: string; type: SelfSignupUserType; text: string }>;
+export type LoginPortal = keyof typeof LOGIN_PORTALS;
+
+function PortalSwitcher({ current }: { current?: LoginPortal }) {
+  return (
+    <nav aria-label="Sign-in portals" className="mb-4 flex flex-wrap justify-center gap-1.5">
+      {(Object.keys(LOGIN_PORTALS) as LoginPortal[]).map((key) => (
+        <Link
+          key={key}
+          to={`/login/${key}`}
+          aria-current={current === key ? 'page' : undefined}
+          className={cn(
+            'rounded-full border px-3 py-1 text-sm transition-colors',
+            current === key
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'bg-background hover:bg-accent',
+          )}
+        >
+          {LOGIN_PORTALS[key].label}
+        </Link>
+      ))}
+      <Link to="/admin/login" className="rounded-full border bg-background px-3 py-1 text-sm hover:bg-accent">
+        Admin
+      </Link>
+    </nav>
+  );
+}
+
 type Step =
   | { kind: 'mobile' }
   | { kind: 'otp'; challenge: OtpChallengeResponse; mobile: string }
@@ -64,8 +119,13 @@ export default function LoginPage() {
   const [code, setCode] = useState('');
   // `/login?as=ADVERTISER` (from "Advertise with us") preselects the account type for new users.
   const [search] = useSearchParams();
+  const params = useParams<{ portal?: string }>();
+  const portal = params.portal && params.portal in LOGIN_PORTALS ? (params.portal as LoginPortal) : undefined;
   const asParam = search.get('as')?.toUpperCase();
-  const presetType: SelfSignupUserType = SELF_SIGNUP_USER_TYPES.find((t) => t === asParam) ?? 'COMPANY';
+  const presetType: SelfSignupUserType = portal
+    ? LOGIN_PORTALS[portal].type
+    : (SELF_SIGNUP_USER_TYPES.find((t) => t === asParam) ?? 'COMPANY');
+  const signupTypes = portal ? [LOGIN_PORTALS[portal].type] : SELF_SIGNUP_USER_TYPES;
 
   const finish = async (accessToken: string, user: SessionUser) => {
     await signIn(accessToken, user);
@@ -133,11 +193,19 @@ export default function LoginPage() {
 
   return (
     <section className="container flex max-w-md flex-col py-12 sm:py-20">
+      {step.kind === 'mobile' && <PortalSwitcher {...(portal ? { current: portal } : {})} />}
       <Card>
         <CardHeader>
           <CardTitle className="text-2xl">
-            {step.kind === 'signup' ? 'Create your account' : 'Sign in'}
+            {step.kind === 'signup'
+              ? 'Create your account'
+              : portal
+                ? LOGIN_PORTALS[portal].title
+                : 'Sign in'}
           </CardTitle>
+          {portal && step.kind === 'mobile' && (
+            <p className="text-sm text-muted-foreground">{LOGIN_PORTALS[portal].text}</p>
+          )}
           <CardDescription>
             {step.kind === 'mobile' && 'Use your mobile number. We will send you a one-time code.'}
             {step.kind === 'otp' && `Enter the 6-digit code sent to ${formatMobile(step.mobile)}.`}
@@ -226,7 +294,7 @@ export default function LoginPage() {
             >
               <fieldset className="flex flex-col gap-2">
                 <legend className="mb-1 text-sm font-medium">I am</legend>
-                {SELF_SIGNUP_USER_TYPES.map((type) => {
+                {signupTypes.map((type) => {
                   const selected = signupForm.watch('userType') === type;
                   return (
                     <label

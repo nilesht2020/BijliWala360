@@ -16,7 +16,10 @@ import {
 import {
   useInbox,
   useMarkRead,
+  pushSupported,
   usePreferences,
+  usePushConfig,
+  usePushToggle,
   useSavePreferences,
   useUnreadCount,
 } from '@/features/notifications/api';
@@ -161,9 +164,37 @@ export function NotificationsPage() {
                 </label>
               ))}
             {savePrefs.error && <Alert>{(savePrefs.error as ApiError).message}</Alert>}
+            <BrowserPushToggle />
           </CardContent>
         </Card>
       </div>
     </>
+  );
+}
+
+/** Browser notifications on this device (Web Push). Hidden when the browser or server cannot do it. */
+function BrowserPushToggle() {
+  const config = usePushConfig();
+  const toggle = usePushToggle();
+  if (!pushSupported() || !config.data?.enabled) return null;
+  const granted = typeof Notification !== 'undefined' && Notification.permission === 'granted';
+  const on = granted && config.data.subscriptions > 0;
+  return (
+    <div className="border-t pt-3">
+      <label className="flex items-center justify-between gap-3 text-sm">
+        Notifications in this browser
+        <Checkbox
+          checked={on}
+          disabled={toggle.isPending}
+          onChange={(e) =>
+            toggle.mutate({
+              on: e.target.checked,
+              ...(config.data?.publicKey ? { publicKey: config.data.publicKey } : {}),
+            })
+          }
+        />
+      </label>
+      {toggle.error && <Alert className="mt-2">{(toggle.error as Error).message}</Alert>}
+    </div>
   );
 }

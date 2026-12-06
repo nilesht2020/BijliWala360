@@ -10,6 +10,7 @@ import {
   USER_TYPES,
   type CreateAdminUserInput,
   type RoleView,
+  type UserDetailView,
   type UserView,
 } from '@bijliwala/contracts';
 import { useCan } from '@/app/auth';
@@ -49,6 +50,8 @@ import {
   useUserAction,
   useUsers,
 } from '@/features/admin/api';
+import { useApplyDepartmentTemplate, useDepartments, useSetUserDepartments } from '@/features/admin/org-api';
+import { useGeoCitiesByStateCode, useGeoStates } from '@/features/cms/api';
 import type { ApiError } from '@/lib/api-client';
 import { formatDateTime, formatMobile, humanize } from '@/lib/format';
 
@@ -94,8 +97,16 @@ const columns: ColumnDef<UserView, unknown>[] = [
 export function UsersPage() {
   const navigate = useNavigate();
   const canManage = useCan('user.manage');
-  const { page, pageSize, filters, setPage, setFilter } = useListParams(['q', 'userType', 'status'] as const);
+  const { page, pageSize, filters, setPage, setFilter } = useListParams([
+    'q',
+    'userType',
+    'status',
+    'departmentId',
+    'stateId',
+  ] as const);
   const users = useUsers({ page, pageSize, ...filters });
+  const departments = useDepartments();
+  const states = useGeoStates();
   const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState(filters.q ?? '');
 
@@ -160,6 +171,32 @@ export function UsersPage() {
               {USER_STATUSES.map((s) => (
                 <option key={s} value={s}>
                   {humanize(s)}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Department"
+              className="sm:w-44"
+              value={filters.departmentId ?? ''}
+              onChange={(e) => setFilter('departmentId', e.target.value || undefined)}
+            >
+              <option value="">All departments</option>
+              {(departments.data ?? []).map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Assigned state"
+              className="sm:w-44"
+              value={filters.stateId ?? ''}
+              onChange={(e) => setFilter('stateId', e.target.value || undefined)}
+            >
+              <option value="">Any location</option>
+              {(states.data ?? []).map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.name}
                 </option>
               ))}
             </Select>
@@ -305,6 +342,7 @@ export function UserDetailPage() {
   const [reason, setReason] = useState('');
   const [roleToGrant, setRoleToGrant] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [scope, setScope] = useState<GrantScope>({ type: 'PLATFORM' });
 
   if (user.isLoading) return <Skeleton className="h-64 w-full" />;
   if (user.error || !user.data)
@@ -322,8 +360,9 @@ export function UserDetailPage() {
 
   const grantable = (roles.data ?? []).filter(
     (r) =>
-      !u.roleCodes.includes(r.code) &&
+      (scope.type !== 'PLATFORM' || !u.roleCodes.includes(r.code)) &&
       r.scopeType === 'PLATFORM' &&
+      (scope.type === 'PLATFORM' || r.code !== 'SUPER_ADMIN') &&
       (u.userType === 'ADMIN' ? r.code !== 'PROFESSIONAL' : r.code === 'PROFESSIONAL'),
   );
 
@@ -434,11 +473,15 @@ export function UserDetailPage() {
                     <p className="text-xs text-muted-foreground">
                       {a.scope.type === 'PLATFORM'
                         ? 'Platform-wide'
-                        : a.scope.type === 'COMPANY'
-                          ? `Company ${a.scope.companyId}`
-                          : a.scope.type === 'VENDOR'
-                            ? `Vendor ${a.scope.vendorId}`
-                            : `Advertiser ${a.scope.advertiserId}`}{' '}
+                        : a.scope.type === 'STATE'
+                          ? `State: ${a.scopeLabel ?? a.scope.stateId}`
+                          : a.scope.type === 'CITY'
+                            ? `City: ${a.scopeLabel ?? a.scope.cityId}`
+                            : a.scope.type === 'COMPANY'
+                              ? `Company ${a.scope.companyId}`
+                              : a.scope.type === 'VENDOR'
+                                ? `Vendor ${a.scope.vendorId}`
+                                : `Advertiser ${a.scope.advertiserId}`}{' '}
                       · granted {formatDateTime(a.grantedAt)}
                     </p>
                   </div>
@@ -469,7 +512,7 @@ export function UserDetailPage() {
                   if (!roleToGrant) return;
                   setError(null);
                   grant.mutate(
-                    { roleCode: roleToGrant, scope: { type: 'PLATFORM' } },
+                    { roleCode: roleToGrant, scope },
                     {
                       onSuccess: () => setRoleToGrant(''),
                       onError: (err) => setError((err as ApiError).message),
@@ -489,14 +532,25 @@ export function UserDetailPage() {
                     </option>
                   ))}
                 </Select>
-                <Button type="submit" variant="outline" disabled={!roleToGrant} loading={grant.isPending}>
+                <Button
+                  type="submit"
+                  variant="outline"
+                  disabled={
+                    !roleToGrant ||
+                    (scope.type === 'STATE' && !scope.stateId) ||
+                    (scope.type === 'CITY' && !scope.cityId)
+                  }
+                  loading={grant.isPending}
+                >
                   Add role
                 </Button>
               </form>
             )}
+            {canRoles && u.userType === 'ADMIN' && <ScopePicker value={scope} onChange={setScope} />}
           </CardContent>
         </Card>
       </div>
+      {u.userType === 'ADMIN' && <DepartmentsCard user={u} />}
 
       <ConfirmDialog
         open={!!pending}
@@ -529,5 +583,173 @@ export function UserDetailPage() {
         {error && <Alert>{error}</Alert>}
       </ConfirmDialog>
     </>
+  );
+}
+
+type GrantScope =
+  | { type: 'PLATFORM' }
+  | { type: 'STATE'; stateId: string }
+  | { type: 'CITY'; cityId: string };
+
+/**
+ * Where a new role applies (FR-DEP-02): platform-wide, or limited to one state or one city. A
+ * limited role only shows records in that place, and only its read and report permissions apply.
+ */
+function ScopePicker({ value, onChange }: { value: GrantScope; onChange: (s: GrantScope) => void }) {
+  const states = useGeoStates();
+  const [stateId, setStateId] = useState(value.type === 'STATE' ? value.stateId : '');
+  const state = states.data?.find((s) => s.id === stateId);
+  const cities = useGeoCitiesByStateCode(value.type === 'CITY' ? state?.gstStateCode : undefined);
+  return (
+    <fieldset className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
+      <legend className="px-1 text-xs font-semibold uppercase text-muted-foreground">Applies to</legend>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Select
+          aria-label="Role applies to"
+          value={value.type}
+          onChange={(e) => {
+            const type = e.target.value as GrantScope['type'];
+            if (type === 'PLATFORM') onChange({ type });
+            else if (type === 'STATE') onChange({ type, stateId });
+            else onChange({ type, cityId: '' });
+          }}
+        >
+          <option value="PLATFORM">Everywhere</option>
+          <option value="STATE">One state</option>
+          <option value="CITY">One city</option>
+        </Select>
+        {value.type !== 'PLATFORM' && (
+          <Select
+            aria-label="State"
+            value={stateId}
+            onChange={(e) => {
+              setStateId(e.target.value);
+              onChange(
+                value.type === 'STATE'
+                  ? { type: 'STATE', stateId: e.target.value }
+                  : { type: 'CITY', cityId: '' },
+              );
+            }}
+          >
+            <option value="">Choose a state…</option>
+            {(states.data ?? []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </Select>
+        )}
+        {value.type === 'CITY' && (
+          <Select
+            aria-label="City"
+            value={value.cityId}
+            disabled={!stateId}
+            onChange={(e) => onChange({ type: 'CITY', cityId: e.target.value })}
+          >
+            <option value="">Choose a city…</option>
+            {(cities.data ?? []).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        )}
+      </div>
+      {value.type !== 'PLATFORM' && (
+        <p className="text-xs text-muted-foreground">
+          Limited roles show only clients, technicians, enquiries, jobs, work orders and reports in that
+          place. Their other permissions do not apply.
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+/** Department membership and "apply department roles" (FR-DEP-01). */
+function DepartmentsCard({ user }: { user: UserDetailView }) {
+  const departments = useDepartments();
+  const canManage = useCan('user.manage');
+  const canRoles = useCan('role.manage');
+  const setDepartments = useSetUserDepartments(user.id);
+  const apply = useApplyDepartmentTemplate(user.id);
+  const [templateId, setTemplateId] = useState('');
+  const [scope, setScope] = useState<GrantScope>({ type: 'PLATFORM' });
+  const [error, setError] = useState<string | null>(null);
+  const member = new Set(user.departmentIds ?? []);
+  const active = (departments.data ?? []).filter((d) => d.isActive && d.roleCodes.length > 0);
+
+  return (
+    <Card className="mt-6">
+      <CardHeader>
+        <CardTitle>Departments</CardTitle>
+        <CardDescription>Membership groups people. Applying a department gives its roles.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {error && <Alert>{error}</Alert>}
+        <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+          {(departments.data ?? []).map((d) => (
+            <label key={d.id} className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={member.has(d.id)}
+                disabled={!canManage || setDepartments.isPending}
+                onChange={(e) => {
+                  const next = new Set(member);
+                  if (e.target.checked) next.add(d.id);
+                  else next.delete(d.id);
+                  setError(null);
+                  setDepartments.mutate([...next], { onError: (err) => setError((err as ApiError).message) });
+                }}
+              />
+              {d.name}
+            </label>
+          ))}
+        </div>
+        {canRoles && active.length > 0 && (
+          <form
+            className="flex flex-col gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!templateId) return;
+              setError(null);
+              apply.mutate(
+                { departmentId: templateId, scope },
+                {
+                  onSuccess: () => setTemplateId(''),
+                  onError: (err) => setError((err as ApiError).message),
+                },
+              );
+            }}
+          >
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Select
+                aria-label="Department roles to apply"
+                value={templateId}
+                onChange={(e) => setTemplateId(e.target.value)}
+              >
+                <option value="">Apply a department's roles…</option>
+                {active.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </Select>
+              <Button
+                type="submit"
+                variant="outline"
+                loading={apply.isPending}
+                disabled={
+                  !templateId ||
+                  (scope.type === 'STATE' && !scope.stateId) ||
+                  (scope.type === 'CITY' && !scope.cityId)
+                }
+              >
+                Apply roles
+              </Button>
+            </div>
+            <ScopePicker value={scope} onChange={setScope} />
+          </form>
+        )}
+      </CardContent>
+    </Card>
   );
 }

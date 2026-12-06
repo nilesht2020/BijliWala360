@@ -11,6 +11,7 @@ interface CachedAccess {
   roleCodes: string[];
   permissions: string[];
   scopes: RoleScope[];
+  geo?: ResolvedAccess['geo'];
 }
 
 /**
@@ -35,7 +36,8 @@ export class PermissionResolverService implements PermissionResolver {
     const user = await this.users.findAuthState(userId);
     if (!user || user.status !== 'ACTIVE' || user.permVersion !== permVersion) return null;
 
-    const key = `acl:${userId}:${permVersion}`;
+    // v2: entries carry the location limits (Phase 10); older entries are never read.
+    const key = `acl2:${userId}:${permVersion}`;
     try {
       const cached = await this.redis.get(key);
       if (cached) return this.fromCache(JSON.parse(cached) as CachedAccess);
@@ -48,6 +50,7 @@ export class PermissionResolverService implements PermissionResolver {
       roleCodes: access.roleCodes,
       permissions: [...access.permissions],
       scopes: access.scopes,
+      ...(access.geo ? { geo: access.geo } : {}),
     };
     await this.redis.set(key, JSON.stringify(toCache), 'EX', CACHE_TTL_SECONDS).catch(() => undefined);
     return access;
@@ -58,6 +61,7 @@ export class PermissionResolverService implements PermissionResolver {
       roleCodes: c.roleCodes,
       permissions: new Set(c.permissions.filter(isPermission) as Permission[]),
       scopes: c.scopes,
+      ...(c.geo ? { geo: c.geo } : {}),
     };
   }
 }

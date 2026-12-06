@@ -126,6 +126,20 @@ node --env-file=../../.env scripts/upload-local-storage-to-mongo.mjs --dry-run
 node --env-file=../../.env scripts/upload-local-storage-to-mongo.mjs
 ```
 
+## Release, operations and handover
+
+The handover pack is in [docs/handover/](docs/handover/README.md): production runbook, environment
+variables, integrations, backup and restore, security review, test report, UAT scripts and training.
+
+```sh
+pnpm --filter @bijliwala/api launch:check            # go-live check of the environment (after build)
+cd apps/api && node scripts/backup-db.mjs --out ../../backups        # logical backup (MONGO_URI)
+cd apps/api && node scripts/restore-db.mjs --from <dir> --confirm <db>  # restore into the MONGO_URI database
+cd apps/api && node scripts/backup-drill.mjs        # backup/restore drill on a throwaway database
+node apps/api/scripts/seed-uat.mjs --base https://<staging> --otp 123456   # UAT accounts (staging only)
+k6 run -e BASE_URL=https://<staging> infra/k6/public-site.js              # load test (see infra/k6/README.md)
+```
+
 ## Quality gates
 
 ```bash

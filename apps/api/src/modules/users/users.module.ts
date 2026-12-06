@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { AdminDepartmentsController, DepartmentsService } from './departments';
 import { PermissionResolverService } from './permission-resolver.service';
 import { RolesService } from './roles.service';
 import { USER_SCHEMAS } from './schemas';
@@ -13,8 +14,8 @@ import { UsersService } from './users.service';
  */
 @Module({
   imports: [MongooseModule.forFeature(USER_SCHEMAS)],
-  controllers: [AdminUsersController, AdminRolesController, MeController],
-  providers: [UsersService, RolesService, UserAdminService, PermissionResolverService],
+  controllers: [AdminUsersController, AdminRolesController, MeController, AdminDepartmentsController],
+  providers: [UsersService, RolesService, UserAdminService, PermissionResolverService, DepartmentsService],
   exports: [UsersService, RolesService, PermissionResolverService],
 })
 export class UsersModule {}

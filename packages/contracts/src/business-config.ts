@@ -461,6 +461,18 @@ export const BUSINESS_CONFIG = {
     }),
     { enabled: true, startMin: 21 * 60, endMin: 8 * 60 },
   ),
+  'notification.dutyReminderHour': def(
+    'Notifications',
+    'Hour (IST, 0–23) from which technicians are reminded of the next day duty; set it before quiet hours',
+    z.number().int().min(0).max(23),
+    18,
+  ),
+  'notification.webPushEnabled': def(
+    'Notifications',
+    'Send browser push notifications to users who allowed them (needs VAPID keys in the environment)',
+    z.boolean(),
+    true,
+  ),
 
   'documents.downloadUrlTtlSeconds': def(
     'Documents',
@@ -620,6 +632,129 @@ export const BUSINESS_CONFIG = {
       .max(10)
       .regex(/^[A-Z0-9-]+$/),
     'ADI',
+  ),
+
+  // website and CMS (Phase 9, SRS §18.4)
+  'site.contact': def(
+    'Website',
+    'Contact details shown on the public site (header, footer, Contact Us)',
+    z
+      .object({
+        phone: z.string().max(30),
+        email: z.string().max(120),
+        whatsapp: z.string().max(30),
+        address: z.string().max(300),
+        hours: z.string().max(120),
+      })
+      .strict(),
+    {
+      phone: '+91 20 0000 0000',
+      email: 'support@bijliwala.in',
+      whatsapp: '+91 90000 00000',
+      address: 'Pune, Maharashtra, India',
+      hours: 'Mon–Sat, 9:00–19:00 IST',
+    },
+  ),
+  'site.social': def(
+    'Website',
+    'Social media links in the footer',
+    z
+      .array(
+        z
+          .object({
+            label: z.string().min(1).max(40),
+            href: z
+              .string()
+              .url()
+              .regex(/^https:\/\//),
+          })
+          .strict(),
+      )
+      .max(10),
+    [],
+  ),
+  'site.seo': def(
+    'Website',
+    'SEO defaults: title suffix and the description used when a page has none',
+    z.object({ titleSuffix: z.string().max(60), description: z.string().max(170) }).strict(),
+    {
+      titleSuffix: ' | BijliWala360',
+      description:
+        'Verified electricians, plumbers, HVAC and civil technicians for businesses across India, on demand.',
+    },
+  ),
+  'site.publicBaseUrl': def(
+    'Website',
+    'Public site address used in the sitemap, canonical links and share images (https, no trailing slash)',
+    z
+      .string()
+      .url()
+      .regex(/^https?:\/\/[^/]+$/, 'Use the site origin only, e.g. https://www.bijliwala.in'),
+    'https://www.bijliwala.in',
+  ),
+  'cms.maxMediaBytes': def(
+    'Website',
+    'Largest image the CMS accepts, in bytes',
+    z
+      .number()
+      .int()
+      .min(50 * 1024)
+      .max(20 * 1024 * 1024),
+    3 * 1024 * 1024,
+  ),
+  'cms.maxMediaDimension': def(
+    'Website',
+    'Largest CMS image width or height, in pixels',
+    z.number().int().min(200).max(10000),
+    4000,
+  ),
+  'report.maxRows': def(
+    'Reports',
+    'Most rows a report shows on screen; larger results must be exported',
+    z.number().int().min(100).max(10000),
+    2000,
+  ),
+  'report.exportMaxRows': def(
+    'Reports',
+    'Most rows in one CSV or XLSX export',
+    z.number().int().min(1000).max(500000),
+    100000,
+  ),
+  'report.exportRetentionDays': def(
+    'Reports',
+    'Days a finished export file can be downloaded before it is deleted',
+    z.number().int().min(1).max(90),
+    7,
+  ),
+  'report.receivablesAgeingBucketsDays': def(
+    'Reports',
+    'Upper bounds (days past due) of the receivables ageing buckets',
+    z.array(z.number().int().min(1).max(3650)).min(1).max(8),
+    [30, 60, 90],
+  ),
+
+  // privacy (DPDP Act 2023, SRS §10.4, Phase 11)
+  'privacy.requestPrefix': def(
+    'Privacy',
+    'Data request number prefix',
+    z
+      .string()
+      .min(1)
+      .max(10)
+      .regex(/^[A-Z0-9-]+$/),
+    'DPR',
+  ),
+  'privacy.responseDays': def(
+    'Privacy',
+    'Days staff have to act on an erasure request (shown as its due date)',
+    z.number().int().min(1).max(90),
+    30,
+  ),
+  'privacy.grievanceEmail': def(
+    'Privacy',
+    'Grievance officer email shown on the privacy page (DPDP Act section 13)',
+    z.string().email().max(120),
+    'grievance@bijliwala.in',
   ),
 } as const;
 

@@ -5,6 +5,7 @@ import { CatalogModule } from '../../src/modules/catalog/catalog.module';
 import { CompaniesModule } from '../../src/modules/companies/companies.module';
 import { DocumentsModule } from '../../src/modules/documents/documents.module';
 import { EnquiriesModule } from '../../src/modules/enquiries/enquiries.module';
+import { AttendanceService } from '../../src/modules/execution/attendance.service';
 import { ExecutionJobs, ExecutionModule } from '../../src/modules/execution/execution.module';
 import { JobsModule } from '../../src/modules/jobs/jobs.module';
 import { NotificationsModule } from '../../src/modules/notifications/notifications.module';
@@ -255,6 +256,27 @@ describe('Phase 6: attendance, complaints, ratings, leave and daily operations',
     const late = await checkIn(p.token, a as string, atSite).expect(201);
     expect(late.body.data).toMatchObject({ noShow: false, late: true });
     expect(late.body.data.id).toBe(rec?._id.toHexString());
+  });
+
+  it('reminds assignees of the next day duty once, in the evening (requirement doc §9)', async () => {
+    const c = await fx.activeCompany();
+    const job = await fx.signedJob(c, 1, runningSchedule(30));
+    const p = await fx.professional('Ira');
+    const [a] = await fx.staff(job, [p]);
+    const attendance = t.app.get(AttendanceService);
+    const today = istNow().date;
+    const reminders = () =>
+      t.connection.collection('outbox_events').countDocuments({
+        type: 'notification.requested',
+        'payload.eventType': 'assignment.duty_reminder',
+        'payload.data.id': a,
+      });
+    expect(await attendance.sendDutyReminders(new Date(`${today}T10:00:00+05:30`))).toBe(0); // too early
+    expect(await reminders()).toBe(0);
+    expect(await attendance.sendDutyReminders(new Date(`${today}T19:00:00+05:30`))).toBeGreaterThanOrEqual(1);
+    expect(await reminders()).toBe(1);
+    await attendance.sendDutyReminders(new Date(`${today}T20:00:00+05:30`)); // the hourly job runs again
+    expect(await reminders()).toBe(1);
   });
 
   it('lets a vendor admin mark proxy attendance for a worker (FR-ATT-03)', async () => {

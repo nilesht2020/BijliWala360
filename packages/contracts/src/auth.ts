@@ -65,8 +65,10 @@ export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
 /** Session principal returned by GET /auth/me. */
 export interface SessionScope {
-  type: 'PLATFORM' | 'COMPANY' | 'VENDOR' | 'ADVERTISER';
+  type: 'PLATFORM' | 'COMPANY' | 'VENDOR' | 'ADVERTISER' | 'STATE' | 'CITY';
   companyId?: string;
+  stateId?: string;
+  cityId?: string;
   vendorId?: string;
   advertiserId?: string;
   siteIds?: string[];

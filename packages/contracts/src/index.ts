@@ -23,3 +23,8 @@ export * from './finance';
 export * from './dashboard';
 export * from './ads';
 export * from './advertisers';
+export * from './geography';
+export * from './cms';
+export * from './departments';
+export * from './reports';
+export * from './privacy';

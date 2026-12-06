@@ -28,6 +28,10 @@ import { VendorsModule } from './modules/vendors/vendors.module';
 import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PlatformModule } from './modules/platform/platform.module';
+import { GeographyModule } from './modules/geography/geography.module';
+import { CmsModule } from './modules/cms/cms.module';
+import { ReportsModule } from './modules/reports/reports.module';
+import { PrivacyModule } from './modules/privacy/privacy.module';
 import { PermissionResolverService } from './modules/users/permission-resolver.service';
 import { UsersModule } from './modules/users/users.module';
 
@@ -46,6 +50,10 @@ import { UsersModule } from './modules/users/users.module';
     AuthModule,
     NotificationsModule,
     PlatformModule,
+    GeographyModule,
+    CmsModule,
+    ReportsModule,
+    PrivacyModule,
     CatalogModule,
     DocumentsModule,
     PlansModule,

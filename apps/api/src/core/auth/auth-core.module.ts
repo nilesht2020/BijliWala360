@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { AppConfig } from '../config/app-config';
 import { PERMISSION_RESOLVER, type PermissionResolver } from './auth.types';
+import { GeoScopeService } from './geo-scope.service';
 import { JwtAuthGuard, PermissionsGuard } from './guards';
 import { RateLimitGuard } from './rate-limit';
 
@@ -56,11 +57,12 @@ export class AuthCoreModule {
       ],
       providers: [
         resolverProvider,
+        GeoScopeService,
         { provide: APP_GUARD, useClass: RateLimitGuard },
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: APP_GUARD, useClass: PermissionsGuard },
       ],
-      exports: [PERMISSION_RESOLVER],
+      exports: [PERMISSION_RESOLVER, GeoScopeService],
     };
   }
 }

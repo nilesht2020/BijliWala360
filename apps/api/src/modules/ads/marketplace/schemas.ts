@@ -42,6 +42,9 @@ const gstAddressSchema = new Schema<GstAddress>(
     stateCode: { type: String, required: true },
     pincode: { type: String, required: true },
     country: { type: String, default: 'IN' },
+    stateId: String,
+    districtId: String,
+    cityId: String,
   },
   { _id: false },
 );

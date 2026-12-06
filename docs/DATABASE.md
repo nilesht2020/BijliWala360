@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.5 (Phases 1–6 collections implemented, including work orders, the allocation core (§15.9) and execution (§15.10); other v2 collections designed in §15) |
+| Version | 0.7 (Phases 1–11 collections implemented, including privacy requests (§15.15), including departments and report exports (§15.14), including work orders, the allocation core (§15.9) and execution (§15.10); other v2 collections designed in §15) |
 | Date | 2026-11-18 |
 | Source | `SRS.md` v2.0, `ARCHITECTURE.md` v0.2, `bijli wala .docx` §11 |
 
@@ -696,8 +696,8 @@ The requirement document lists the minimum entities as relational tables. Bijli 
 | Requirement doc entity | Bijli Wala collection | Status |
 |---|---|---|
 | users, roles, permissions, user_roles, role_permissions | `users`, `roles` (permissions embedded as codes), `role_assignments`. The permission catalogue lives in `packages/contracts`. | Built |
-| departments | `departments` + `role_assignments.departmentId` + `users.departmentIds` | New |
-| states, districts, cities, pin_codes | `states`, `districts`, `cities`, `pin_codes` | New |
+| departments | `departments` + `users.departmentIds` (see §15.14) | Built (Phase 10, 2026-12-06) |
+| states, districts, cities, pin_codes | `states`, `districts`, `cities`, `pin_codes` | Built (Phase 9, §15.13) |
 | technicians | `professionals`, `vendor_workers`, with identity in `persons`; `employeeNo` added | Built (+ fields) |
 | technician_skills | `professionals.skills[]`, `vendor_workers.skills[]` | Built |
 | qualifications, experience_records | `professionals.qualifications[]`, `professionals.experience[]` (new embedded arrays) | New fields |
@@ -718,7 +718,7 @@ The requirement document lists the minimum entities as relational tables. Bijli 
 | campaign_targeting | `ad_campaigns.targeting` (embedded) | New |
 | ad_impressions, ad_clicks | `ad_events` (`type: IMPRESSION`/`CLICK`, TTL) + `ad_stats_hourly` | New |
 | notifications | `notifications`, `notification_templates`, `notification_preferences`, `push_subscriptions` | Built (+ push) |
-| cms_pages, cms_media | `cms_pages`, `cms_media`, `cms_menus` | New |
+| cms_pages, cms_media | `cms_pages`, `cms_page_versions`, `cms_media`, `cms_menus` | Built (Phase 9, §15.13) |
 | audit_logs | `audit_logs` | Built |
 | system_settings | `business_settings` | Built |
 
@@ -939,3 +939,64 @@ This is what was built for §15.5. The 8a collections (`ad_placements`, `ad_camp
 | Refund approve | `ad_refunds` (conditional on `REQUESTED`), `ad_payments.refundedPaise`, `ledger_entries` (ADVERTISING reversal, split between revenue and GST), audit |
 
 Configuration (`business_config`): `ads.marketplace.paymentHoldHours` (72), `minLeadDays`, `maxDurationDays`, `defaultDailyCapacity`, `sacCode`, and the number prefixes for advertisers, campaigns, payments and invoices.
+
+### 15.13 Geography, CMS and push (Phase 9, built 2026-12-06)
+This is what was built for §15.2 (geography part) and §15.6. All collections have `createdAt`/`updatedAt`; editable ones have `version`.
+
+| Collection | Key fields | Indexes |
+|---|---|---|
+| `states` | `code` (e.g. MH), `name`, `gstStateCode` (2 digits), `isUT`, `isActive` | U `{code}`, U `{gstStateCode}` |
+| `districts` | `stateId`, `name`, `nameKey` (lower-case, spaces collapsed), `isActive` | U `{stateId, nameKey}` |
+| `cities` | `stateId`, `districtId`, `name`, `nameKey`, `slug`, `location` (GeoJSON point), `isActive` | U `{stateId, slug}`, `{districtId, nameKey}`, 2dsphere `{location}` (sparse) |
+| `pin_codes` | `pinCode`, `stateId`, `districtId`, `cityId?`, `location?` | U `{pinCode}`, `{cityId}` |
+| `cms_pages` | `slug` (nested with `/`, `home` for `/`), `type`, `status` (DRAFT, PUBLISHED, ARCHIVED), `draft {title, seo, blocks[]}`, `published {title, seo, blocks[], publishNo}`, `publishNo`, `draftRev`, `publishedDraftRev`, `publishedAt`, `publishedBy`, `cityId?`, `categoryId?`, `showInSitemap`, `isSystem`, `createdBy`, `updatedBy`, `version` | U `{slug}`, `{type, status}`, S `{cityId}` |
+| `cms_page_versions` | `pageId`, `publishNo`, `title`, `seo`, `blocks[]`, `publishedAt`, `publishedBy` (immutable) | U `{pageId, publishNo:-1}` |
+| `cms_menus` | `key` (HEADER, FOOTER, FOOTER_LEGAL), `items[{label, href, children[{label, href}]}]`, `updatedBy`, `version` | U `{key}` |
+| `cms_media` | `storageKey` (`quarantine/<id>` then `public/<id>`), `status` (PENDING_UPLOAD, CHECKING, READY, REJECTED), `fileName`, `mimeType`, `fileSize`, `width`, `height`, `sha256`, `alt`, `tags[]`, `rejectionReason?`, `uploadedBy` | `{tags}`, `{status, createdAt:-1}` |
+| `push_subscriptions` | `userId`, `endpoint`, `keys {p256dh, auth}`, `userAgent?`, `lastSeenAt`, `failures` | U `{endpoint}`, `{userId}` |
+| `duty_reminders` | `assignmentId`, `date`, `at` (marker so the hourly reminder job sends once) | U `{assignmentId, date}`, TTL `{at}` 7 days |
+
+- **Addresses:** `companies.address`/`billingAddress`, `company_sites.address`, `professionals.address`/`currentAddress`, `vendors.registeredAddress` and `advertisers.address` gain optional `stateId`, `districtId` and `cityId`. The text fields stay the display copy. Forms send the ids when they match; the daily `geo.backfill` job fills the rest and sets `stateId: null` on addresses it cannot resolve, so they are not retried.
+- **Transactions:** a CMS publish writes `cms_pages`, `cms_page_versions`, `audit_logs` and the `cms.page_published` outbox event in one transaction. Unpublish writes the page, audit and the `cms.page_unpublished` outbox event together; restore copies a version into the draft and writes an audit record. (§15.7 said the outbox triggers a prerender; there is no prerender, see ARCHITECTURE T-24.)
+- **Configuration (`business_config`):** `site.contact`, `site.social`, `site.seo`, `site.publicBaseUrl`, `cms.maxMediaBytes` (3 MB), `cms.maxMediaDimension` (4000 px), `notification.dutyReminderHour` (18), `notification.webPushEnabled` (true).
+
+### 15.14 Departments, location scopes and reports (Phase 10, built 2026-12-06)
+This is what was built for §15.2 (departments part) and §12 `report_exports`.
+
+| Collection | Key fields | Indexes |
+|---|---|---|
+| `departments` | `code` (UPPER_SNAKE), `name`, `description?`, `roleCodes[]` (role template), `isActive`, `isSystem` (the ten seeds of SRS FR-DEP-01), `createdBy`, `updatedBy`, `version` | U `{code}` |
+| `users` (added) | `departmentIds[]` (admin users only) | `{departmentIds}` S |
+| `role_assignments` (added) | `scope` also `{type:'STATE', stateId}` or `{type:'CITY', cityId}`; `scopeKey` `STATE:<id>` / `CITY:<id>` | `{'scope.stateId', active}` S, `{'scope.cityId', active}` S |
+| `report_exports` | `reportKey`, `format` (CSV, XLSX), `filters`, `status` (QUEUED, RUNNING, READY, FAILED, EXPIRED), `requestedBy`, `attempts`, `storageKey?` (`exports/<id>`), `fileName?`, `rowCount?`, `truncated?`, `error?`, `startedAt?`, `completedAt?`, `expiresAt?` | `{requestedBy, createdAt:-1}`, `{status, createdAt}`, `{status, expiresAt}` |
+
+- **Deviations from §15.2:**
+  - There is no `role_assignments.departmentId`; departments are membership plus a role template (SRS §18.6).
+  - A location scope holds one `stateId` or `cityId`, not arrays. Grant one assignment per location.
+- **Exports:**
+  - Files are written through the storage driver (S3, local or GridFS).
+  - They are not TTL-deleted. The five-minute `reports.exports.tick` job deletes the file after `report.exportRetentionDays` and marks the record `EXPIRED`, so the history stays.
+- **Transactions:** "apply department roles" inserts each role assignment, bumps `users.permVersion`, adds the membership and writes the audit record in one transaction.
+- **Configuration (`business_config`):**
+  - `report.maxRows` (2,000)
+  - `report.exportMaxRows` (100,000)
+  - `report.exportRetentionDays` (7)
+  - `report.receivablesAgeingBucketsDays` ([30, 60, 90])
+
+### 15.15 Privacy requests (Phase 11, built 2026-12-06)
+SRS §10.4 (DPDP Act 2023). API: API.md §4.43.
+
+| Collection | Key fields | Indexes |
+|---|---|---|
+| `privacy_requests` | `requestNo` (prefix `privacy.requestPrefix`), `type` (ERASURE), `status` (PENDING, COMPLETED, REJECTED, CANCELLED), `channel` (SELF, STAFF), `userId`, `userName` and `userType` (snapshot, kept after anonymisation), `reason?`, `requestedBy`, `dueBy` (requested + `privacy.responseDays`), `decidedAt?`, `decidedBy?`, `decidedByName?`, `decisionNote?`, `summary?` (counts of what erasure changed), `version` | U `{requestNo}`, `{status, dueBy}`, `{userId, createdAt:-1}`, U partial `{userId, type}` where `status = PENDING` (one open request per person) |
+
+- **Consent records** are the existing `users.consent[]` (sign-up terms) and `professionals.declarations[]` (wizard); nothing new is stored. They survive erasure as proof of consent.
+- **Erasure (one transaction):**
+  - `users`: name replaced, mobile, email, password, MFA and departments removed, status `DEACTIVATED`, `erasedAt` set; role assignments revoked; refresh tokens, in-app notifications, notification preferences and push subscriptions deleted; OTP challenges for the mobile deleted.
+  - `professionals`: personal, address, bank, identity, qualification and emergency-contact fields cleared; `persons`: hashes cleared so the same ID number or mobile can register again later.
+  - `documents` owned by the profile are deleted (files removed from storage after the commit; a failed file delete is logged and does not undo the erasure).
+  - `attendance_records` stay (they back invoices and wages) without location or selfie; the raiser's name on complaints and the contact details on public enquiry leads are redacted.
+  - Company, vendor and advertiser **business** records (legal name, PAN, GSTIN, sites) are not erased with a person's account: they belong to the organisation. Only the person's own account is anonymised.
+  - Invoices, payments, payroll lines, ledger entries and audit logs are **kept** (legal retention) and point at the anonymised account.
+- **Blockers** (checked before erasure): the last active Super Admin, live assignments, unpaid payroll lines.
+- **Configuration (`business_config`):** `privacy.requestPrefix`, `privacy.responseDays`, `privacy.grievanceEmail`.

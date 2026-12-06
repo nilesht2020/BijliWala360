@@ -41,6 +41,10 @@ export const addressSchema = z.object({
   stateCode: z.string().length(2).optional(),
   pincode: z.string().regex(/^\d{6}$/, 'Must be a 6-digit pincode'),
   country: z.string().default('IN'),
+  /** Geography master references (SRS FR-GEO-03, Phase 9). The text fields above stay the display copy. */
+  stateId: objectIdSchema.optional(),
+  districtId: objectIdSchema.optional(),
+  cityId: objectIdSchema.optional(),
 });
 export type Address = z.infer<typeof addressSchema>;
 

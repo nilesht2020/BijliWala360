@@ -5,6 +5,7 @@ import type { AuthUser } from './auth.types';
 export const IS_PUBLIC = 'auth:isPublic';
 export const REQUIRED_PERMISSIONS = 'auth:permissions';
 export const PLATFORM_ONLY = 'auth:platformOnly';
+export const GEO_SCOPED = 'auth:geoScoped';
 
 /** Opt a route out of JWT authentication. */
 export const Public = (): MethodDecorator & ClassDecorator => SetMetadata(IS_PUBLIC, true);
@@ -23,3 +24,10 @@ export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionConte
  * portal roles (e.g. `job.read` is held by Company Admins too): /admin routes must never serve them.
  */
 export const PlatformOnly = (): MethodDecorator & ClassDecorator => SetMetadata(PLATFORM_ONLY, true);
+
+/**
+ * Marks a route whose records are filtered by the caller's STATE or CITY grants (FR-DEP-02). A
+ * permission held only through a location-scoped grant is refused on every route without this mark,
+ * so a route that does not filter by location can never leak records outside the caller's area.
+ */
+export const GeoScoped = (): MethodDecorator & ClassDecorator => SetMetadata(GEO_SCOPED, true);

@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react';
 import {
   PERMISSIONS,
   roleCodeSchema,
+  sensitiveGroupOf,
+  type CreateRoleInput,
   type Permission,
   type RoleView,
   type ScopeType,
@@ -110,7 +112,7 @@ export function RolesPage() {
             code: draft.code,
             name: draft.name,
             description: draft.description || undefined,
-            scopeType: draft.scopeType,
+            scopeType: draft.scopeType as CreateRoleInput['scopeType'],
             permissions,
           },
         });
@@ -228,29 +230,40 @@ export function RolesPage() {
               {superAdmin ? (
                 <Alert tone="info">Super Admin always has every permission.</Alert>
               ) : (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {Object.entries(GROUPS).map(([group, perms]) => (
-                    <fieldset key={group} className="rounded-lg border p-3">
-                      <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {humanize(group)}
-                      </legend>
-                      {perms.map((p) => (
-                        <label key={p} className="flex items-center gap-2 py-0.5 text-sm">
-                          <Checkbox
-                            checked={draft.permissions.has(p)}
-                            onChange={(e) => {
-                              const next = new Set(draft.permissions);
-                              if (e.target.checked) next.add(p);
-                              else next.delete(p);
-                              setDraft({ ...draft, permissions: next });
-                            }}
-                          />
-                          <span className="font-mono text-xs">{p}</span>
-                        </label>
-                      ))}
-                    </fieldset>
-                  ))}
-                </div>
+                <>
+                  <p className="text-xs text-muted-foreground">
+                    Financial, document and export permissions are marked: they are separate so a role can
+                    work without seeing money, documents or bulk data.
+                  </p>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {Object.entries(GROUPS).map(([group, perms]) => (
+                      <fieldset key={group} className="rounded-lg border p-3">
+                        <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          {humanize(group)}
+                        </legend>
+                        {perms.map((p) => (
+                          <label key={p} className="flex items-center gap-2 py-0.5 text-sm">
+                            <Checkbox
+                              checked={draft.permissions.has(p)}
+                              onChange={(e) => {
+                                const next = new Set(draft.permissions);
+                                if (e.target.checked) next.add(p);
+                                else next.delete(p);
+                                setDraft({ ...draft, permissions: next });
+                              }}
+                            />
+                            <span className="font-mono text-xs">{p}</span>
+                            {sensitiveGroupOf(p) && (
+                              <Badge tone="warning" title="Sensitive: give only to roles that need it">
+                                {humanize(sensitiveGroupOf(p)!)}
+                              </Badge>
+                            )}
+                          </label>
+                        ))}
+                      </fieldset>
+                    ))}
+                  </div>
+                </>
               )}
               {error && <Alert>{error}</Alert>}
               <DialogFooter>
