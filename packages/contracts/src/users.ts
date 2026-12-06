@@ -1,14 +1,7 @@
 import { z } from 'zod';
 import { emailSchema } from './auth';
 import { mobileSchema, objectIdSchema, paginationQuerySchema } from './common';
-import {
-  SCOPE_TYPES,
-  USER_STATUSES,
-  USER_TYPES,
-  type ScopeType,
-  type UserStatus,
-  type UserType,
-} from './enums';
+import { USER_STATUSES, USER_TYPES, type ScopeType, type UserStatus, type UserType } from './enums';
 import { PERMISSIONS, type Permission } from './permissions';
 
 export const userListQuerySchema = paginationQuerySchema
@@ -17,6 +10,10 @@ export const userListQuerySchema = paginationQuerySchema
     userType: z.enum(USER_TYPES).optional(),
     status: z.enum(USER_STATUSES).optional(),
     roleCode: z.string().max(50).optional(),
+    /** FR-SAU-02: admins by department, and by the state or city of their scoped grants. */
+    departmentId: objectIdSchema.optional(),
+    stateId: objectIdSchema.optional(),
+    cityId: objectIdSchema.optional(),
   })
   .strict();
 export type UserListQuery = z.infer<typeof userListQuerySchema>;
@@ -53,6 +50,8 @@ export const roleScopeSchema = z.discriminatedUnion('type', [
     .strict(),
   z.object({ type: z.literal('VENDOR'), vendorId: objectIdSchema }).strict(),
   z.object({ type: z.literal('ADVERTISER'), advertiserId: objectIdSchema }).strict(),
+  z.object({ type: z.literal('STATE'), stateId: objectIdSchema }).strict(),
+  z.object({ type: z.literal('CITY'), cityId: objectIdSchema }).strict(),
 ]);
 export type RoleScopeInput = z.infer<typeof roleScopeSchema>;
 
@@ -65,7 +64,8 @@ export const createRoleSchema = z
     code: roleCodeSchema,
     name: z.string().trim().min(2).max(100),
     description: z.string().trim().max(500).optional(),
-    scopeType: z.enum(SCOPE_TYPES),
+    /** STATE and CITY are grant scopes of PLATFORM roles, not role types. */
+    scopeType: z.enum(['PLATFORM', 'COMPANY', 'VENDOR', 'ADVERTISER']),
     permissions: z.array(z.enum(PERMISSIONS)).max(PERMISSIONS.length),
   })
   .strict();
@@ -101,6 +101,8 @@ export interface RoleAssignmentView {
   roleCode: string;
   roleName?: string;
   scope: RoleScopeInput;
+  /** Display name of the STATE or CITY of a location-scoped grant. */
+  scopeLabel?: string;
   grantedBy: string;
   grantedAt: string;
 }
@@ -116,6 +118,7 @@ export interface UserView {
   lastLoginAt?: string;
   createdAt: string;
   roleCodes: string[];
+  departmentIds?: string[];
 }
 
 export interface UserDetailView extends UserView {

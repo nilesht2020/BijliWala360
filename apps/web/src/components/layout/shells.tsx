@@ -1,10 +1,12 @@
 import type { LucideIcon } from 'lucide-react';
-import { LogOut, Menu, X } from 'lucide-react';
-import { APP_NAME, APP_TAGLINE, APP_WORDMARK, type Permission } from '@bijliwala/contracts';
+import { ChevronDown, LogOut, Menu, X } from 'lucide-react';
+import { APP_NAME, APP_TAGLINE, APP_WORDMARK, type CmsMenuItem, type Permission } from '@bijliwala/contracts';
 import { Fragment, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Advertisement, AdSlotsProvider, isAdFreePath } from '@/components/ads/advertisement';
 import { useAuth } from '@/app/auth';
+import { SiteLink } from '@/components/cms/site-link';
+import { useSite } from '@/features/cms/api';
 import { NotificationBell } from '@/routes/shared/notifications';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -66,12 +68,44 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
-/** Public marketing layout. */
-const PUBLIC_LINKS = [
-  { to: '/request-a-quote', label: 'Hire Us' },
-  { to: '/become-a-provider', label: 'Register' },
-  { to: '/advertise', label: 'Advertise' },
-] as const;
+/** Header links used until the CMS menu loads (or when the CMS cannot be reached). */
+const PUBLIC_LINKS: CmsMenuItem[] = [
+  { href: '/request-a-quote', label: 'Hire Us', children: [] },
+  { href: '/become-a-provider', label: 'Register', children: [] },
+  { href: '/advertise', label: 'Advertise', children: [] },
+];
+
+const menuLinkClass =
+  'inline-flex h-10 items-center gap-1 rounded-lg px-3 text-sm font-medium transition-colors hover:bg-muted';
+
+/** A desktop header entry; entries with children open a small menu on hover or keyboard focus. */
+function HeaderMenuItem({ item }: { item: CmsMenuItem }) {
+  if (!item.children?.length)
+    return (
+      <SiteLink href={item.href} className={menuLinkClass}>
+        {item.label}
+      </SiteLink>
+    );
+  return (
+    <div className="group relative">
+      <SiteLink href={item.href} className={menuLinkClass}>
+        {item.label}
+        <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
+      </SiteLink>
+      <div className="invisible absolute left-0 top-full z-50 min-w-56 pt-1 opacity-0 transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+        <ul className="rounded-xl border bg-popover p-1 shadow-lg">
+          {item.children.map((child) => (
+            <li key={child.href + child.label}>
+              <SiteLink href={child.href} className="block rounded-lg px-3 py-2 text-sm hover:bg-muted">
+                {child.label}
+              </SiteLink>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
 
 export function PublicLayout() {
   const { status } = useAuth();
@@ -79,17 +113,19 @@ export function PublicLayout() {
   const showAds = !isAdFreePath(pathname);
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
+  const site = useSite();
+  const header = site.data?.header.length ? site.data.header : PUBLIC_LINKS;
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur">
         <div className="container flex h-16 items-center justify-between gap-4">
           <Logo />
           <nav className="flex items-center gap-2" aria-label="Main">
-            {PUBLIC_LINKS.map((link) => (
-              <Button key={link.to} asChild variant="ghost" className="hidden md:inline-flex">
-                <Link to={link.to}>{link.label}</Link>
-              </Button>
-            ))}
+            <div className="hidden items-center gap-1 lg:flex">
+              {header.map((item) => (
+                <HeaderMenuItem key={item.href + item.label} item={item} />
+              ))}
+            </div>
             {status === 'authenticated' ? (
               <Button asChild>
                 <Link to="/app" onClick={closeMenu}>
@@ -106,7 +142,7 @@ export function PublicLayout() {
             <Button
               variant="ghost"
               size="icon"
-              className="md:hidden"
+              className="lg:hidden"
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
               aria-controls="public-mobile-menu"
@@ -117,24 +153,42 @@ export function PublicLayout() {
           </nav>
         </div>
         {menuOpen && (
-          <nav id="public-mobile-menu" className="border-t bg-background md:hidden" aria-label="Mobile">
-            <div className="container flex flex-col gap-1 py-3">
-              {PUBLIC_LINKS.map((link) => (
-                <NavLink
-                  key={link.to}
-                  to={link.to}
-                  onClick={closeMenu}
-                  className={({ isActive }) =>
-                    cn(
-                      'rounded-lg px-3 py-2.5 text-base font-medium text-foreground transition-colors hover:bg-muted',
-                      isActive && 'bg-accent text-primary',
-                    )
-                  }
-                >
-                  {link.label}
-                </NavLink>
+          <nav
+            id="public-mobile-menu"
+            className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t bg-background lg:hidden"
+            aria-label="Mobile"
+          >
+            <ul className="container flex flex-col gap-1 py-3">
+              {header.map((item) => (
+                <li key={item.href + item.label}>
+                  <SiteLink
+                    href={item.href}
+                    onClick={closeMenu}
+                    className={cn(
+                      'block rounded-lg px-3 py-2.5 text-base font-medium text-foreground transition-colors hover:bg-muted',
+                      pathname === item.href && 'bg-accent text-primary',
+                    )}
+                  >
+                    {item.label}
+                  </SiteLink>
+                  {item.children?.length > 0 && (
+                    <ul className="ml-3 border-l pl-2">
+                      {item.children.map((child) => (
+                        <li key={child.href + child.label}>
+                          <SiteLink
+                            href={child.href}
+                            onClick={closeMenu}
+                            className="block rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted"
+                          >
+                            {child.label}
+                          </SiteLink>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
               ))}
-            </div>
+            </ul>
           </nav>
         )}
       </header>
@@ -151,11 +205,44 @@ export function PublicLayout() {
         {showAds && <MobileStickyAd />}
       </AdSlotsProvider>
       <footer className="border-t-4 border-bolt bg-primary text-primary-foreground">
-        <div className="container flex flex-col gap-2 py-8 text-sm text-primary-foreground/75 sm:flex-row sm:justify-between">
+        {(site.data?.footer.length ?? 0) > 0 && (
+          <nav aria-label="Footer" className="container grid gap-8 py-10 sm:grid-cols-2 lg:grid-cols-4">
+            {site.data?.footer.map((group) => (
+              <div key={group.href + group.label}>
+                <h2 className="text-sm font-semibold text-primary-foreground">{group.label}</h2>
+                <ul className="mt-3 space-y-2 text-sm">
+                  {(group.children?.length ? group.children : [group]).map((link) => (
+                    <li key={link.href + link.label}>
+                      <SiteLink
+                        href={link.href}
+                        className="text-primary-foreground/75 hover:text-primary-foreground hover:underline"
+                      >
+                        {link.label}
+                      </SiteLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+        )}
+        <div className="container flex flex-col gap-3 border-t border-primary-foreground/10 py-6 text-sm text-primary-foreground/75 sm:flex-row sm:items-center sm:justify-between">
           <span className="font-semibold text-primary-foreground">
             © {new Date().getFullYear()} {APP_NAME}
           </span>
-          <span>{APP_TAGLINE}</span>
+          {(site.data?.footerLegal.length ?? 0) > 0 ? (
+            <ul className="flex flex-wrap gap-x-4 gap-y-1">
+              {site.data?.footerLegal.map((link) => (
+                <li key={link.href + link.label}>
+                  <SiteLink href={link.href} className="hover:text-primary-foreground hover:underline">
+                    {link.label}
+                  </SiteLink>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <span>{APP_TAGLINE}</span>
+          )}
         </div>
       </footer>
     </div>

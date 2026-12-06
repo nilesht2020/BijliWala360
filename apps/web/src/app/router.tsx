@@ -2,7 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, type RouteObject } from 'react-router-dom';
 import { PublicLayout, type NavItem } from '@/components/layout/shells';
 import { Skeleton } from '@/components/ui/primitives';
-import { BecomeProviderPage, NotFoundPage } from '@/routes/public/simple-pages';
+import { BecomeProviderPage } from '@/routes/public/simple-pages';
 import {
   ADMIN_NAV,
   ADVERTISER_NAV,
@@ -34,6 +34,10 @@ const UserDetailPage = lazy(() =>
   import('@/routes/admin/users').then((m) => ({ default: m.UserDetailPage })),
 );
 const RolesPage = lazy(() => import('@/routes/admin/roles').then((m) => ({ default: m.RolesPage })));
+const DepartmentsPage = lazy(() =>
+  import('@/routes/admin/departments').then((m) => ({ default: m.DepartmentsPage })),
+);
+const ReportsPage = lazy(() => import('@/routes/admin/reports').then((m) => ({ default: m.ReportsPage })));
 const AuditLogPage = lazy(() => import('@/routes/admin/platform').then((m) => ({ default: m.AuditLogPage })));
 const SettingsPage = lazy(() => import('@/routes/admin/platform').then((m) => ({ default: m.SettingsPage })));
 const TemplatesPage = lazy(() =>
@@ -58,6 +62,9 @@ const ProviderHomePage = lazy(() =>
 const WorkersPage = lazy(() => import('@/routes/provider/pages').then((m) => ({ default: m.WorkersPage })));
 const CategoryPage = lazy(() => import('@/routes/provider/pages').then((m) => ({ default: m.CategoryPage })));
 const RequestQuotePage = lazy(() => import('@/routes/public/request-quote'));
+const cmsPages = () => import('@/routes/public/cms-page');
+const CmsRoute = lazy(() => cmsPages().then((m) => ({ default: m.CmsRoute })));
+const CmsOverride = lazy(() => cmsPages().then((m) => ({ default: m.CmsOverride })));
 const company = () => import('@/routes/company/pages');
 const CompanyHomePage = lazy(() => company().then((m) => ({ default: m.CompanyHomePage })));
 const SitesPage = lazy(() => company().then((m) => ({ default: m.SitesPage })));
@@ -115,6 +122,14 @@ const NewAdPage = lazy(() => ads().then((m) => ({ default: m.NewAdPage })));
 const EditAdPage = lazy(() => ads().then((m) => ({ default: m.EditAdPage })));
 const AdDetailPage = lazy(() => ads().then((m) => ({ default: m.AdDetailPage })));
 const AdSettingsPage = lazy(() => ads().then((m) => ({ default: m.AdSettingsPage })));
+const website = () => import('@/routes/admin/website');
+const WebsitePagesPage = lazy(() => website().then((m) => ({ default: m.WebsitePagesPage })));
+const WebsitePageEditor = lazy(() => website().then((m) => ({ default: m.WebsitePageEditor })));
+const WebsiteMenusPage = lazy(() => website().then((m) => ({ default: m.WebsiteMenusPage })));
+const WebsiteMediaPage = lazy(() => website().then((m) => ({ default: m.WebsiteMediaPage })));
+const GeographyPage = lazy(() =>
+  import('@/routes/admin/geography').then((m) => ({ default: m.GeographyPage })),
+);
 const adAnalytics = () => import('@/routes/admin/ads/analytics');
 const AdDashboardPage = lazy(() => adAnalytics().then((m) => ({ default: m.AdDashboardPage })));
 const AdAnalyticsPage = lazy(() => adAnalytics().then((m) => ({ default: m.AdAnalyticsPage })));
@@ -199,16 +214,32 @@ export const routes: RouteObject[] = [
   {
     element: <PublicLayout />,
     children: [
-      { index: true, element: withSuspense(<HomePage />) },
+      {
+        index: true,
+        element: withSuspense(
+          <CmsOverride>
+            <HomePage />
+          </CmsOverride>,
+        ),
+      },
       { path: 'login', element: withSuspense(<LoginPage />) },
+      { path: 'login/:portal', element: withSuspense(<LoginPage />) },
       { path: 'admin/login', element: withSuspense(<AdminLoginPage />) },
       { path: 'forgot-password', element: withSuspense(<ForgotPasswordPage />) },
       { path: 'reset-password', element: withSuspense(<ResetPasswordPage />) },
       { path: 'become-a-provider', element: <BecomeProviderPage /> },
       { path: 'request-a-quote', element: withSuspense(<RequestQuotePage />) },
       { path: 'advertise', element: withSuspense(<AdvertisePage />) },
-      { path: 'services/:slug', element: withSuspense(<CategoryPage />) },
-      { path: '*', element: <NotFoundPage /> },
+      {
+        path: 'services/:slug',
+        element: withSuspense(
+          <CmsOverride>
+            <CategoryPage />
+          </CmsOverride>,
+        ),
+      },
+      // Every other public path is a CMS page (about, contact, locations/pune...) or "Page not found".
+      { path: '*', element: withSuspense(<CmsRoute />) },
     ],
   },
   { path: 'app', element: <AppHomeRedirect /> },
@@ -220,11 +251,15 @@ export const routes: RouteObject[] = [
         '/admin',
         '/admin/users',
         '/admin/roles',
+        '/admin/departments',
+        '/admin/reports',
         '/admin/audit',
         '/admin/templates',
         '/admin/settings',
         '/admin/verification',
         '/admin/catalogue',
+        '/admin/website',
+        '/admin/geography',
         '/admin/finance',
         '/admin/invoices',
         '/admin/business-payments',
@@ -253,6 +288,11 @@ export const routes: RouteObject[] = [
         '/admin/advertising/payments',
       ]),
       { index: true, element: withSuspense(<AdminDashboardPage />) },
+      { path: 'website', element: withSuspense(<WebsitePagesPage />) },
+      { path: 'website/pages/:id', element: withSuspense(<WebsitePageEditor />) },
+      { path: 'website/menus', element: withSuspense(<WebsiteMenusPage />) },
+      { path: 'website/media', element: withSuspense(<WebsiteMediaPage />) },
+      { path: 'geography', element: withSuspense(<GeographyPage />) },
       { path: 'companies', element: withSuspense(<CompaniesPage />) },
       { path: 'companies/:id', element: withSuspense(<CompanyDetailPage />) },
       { path: 'enquiries', element: withSuspense(<EnquiriesInboxPage />) },
@@ -287,6 +327,8 @@ export const routes: RouteObject[] = [
       { path: 'users', element: withSuspense(<UsersPage />) },
       { path: 'users/:id', element: withSuspense(<UserDetailPage />) },
       { path: 'roles', element: withSuspense(<RolesPage />) },
+      { path: 'departments', element: withSuspense(<DepartmentsPage />) },
+      { path: 'reports', element: withSuspense(<ReportsPage />) },
       { path: 'audit', element: withSuspense(<AuditLogPage />) },
       { path: 'templates', element: withSuspense(<TemplatesPage />) },
       { path: 'settings', element: withSuspense(<SettingsPage />) },

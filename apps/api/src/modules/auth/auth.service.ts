@@ -114,6 +114,7 @@ export class AuthService {
           userType: input.userType,
           ...(input.email ? { email: input.email } : {}),
           ip: ctx.ip,
+          userAgent: ctx.userAgent,
         },
         session,
       );

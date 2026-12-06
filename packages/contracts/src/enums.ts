@@ -15,7 +15,13 @@ export type UserType = (typeof USER_TYPES)[number];
 export const USER_STATUSES = ['ACTIVE', 'SUSPENDED', 'DEACTIVATED'] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 
-export const SCOPE_TYPES = ['PLATFORM', 'COMPANY', 'VENDOR', 'ADVERTISER'] as const;
+/**
+ * Role-assignment scopes. STATE and CITY (Phase 10, FR-DEP-02) narrow a platform role to one
+ * location: the holder sees only records in that state or city.
+ */
+export const SCOPE_TYPES = ['PLATFORM', 'COMPANY', 'VENDOR', 'ADVERTISER', 'STATE', 'CITY'] as const;
+/** Scopes a PLATFORM role may be granted with. */
+export const PLATFORM_GRANT_SCOPES = ['PLATFORM', 'STATE', 'CITY'] as const;
 export type ScopeType = (typeof SCOPE_TYPES)[number];
 
 export const PROVIDER_TYPES = ['PROFESSIONAL', 'VENDOR'] as const;

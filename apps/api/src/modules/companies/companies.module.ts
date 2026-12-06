@@ -51,7 +51,8 @@ import {
   type AuditContext,
 } from '../../core/audit/audit.service';
 import type { AuthUser } from '../../core/auth/auth.types';
-import { CurrentUser, PlatformOnly, RequirePermissions } from '../../core/auth/decorators';
+import { CurrentUser, GeoScoped, PlatformOnly, RequirePermissions } from '../../core/auth/decorators';
+import { GeoScopeService } from '../../core/auth/geo-scope.service';
 import { companyIdsOf } from '../../core/auth/guards';
 import { FieldCrypto, type EncryptedValue } from '../../core/crypto/field-crypto';
 import { containsText, findPage } from '../../core/database/query';
@@ -485,10 +486,14 @@ export class CompaniesService implements OnModuleInit {
 
   /* ---------------------------------------------------------------- admin (FR-CMP-02, 04) */
 
-  async list(q: z.infer<typeof companyListQuerySchema>): Promise<{ items: CompanyView[]; meta: PageMeta }> {
+  async list(
+    q: z.infer<typeof companyListQuerySchema>,
+    scope: FilterQuery<CompanyDoc> = {},
+  ): Promise<{ items: CompanyView[]; meta: PageMeta }> {
     const filter: FilterQuery<CompanyDoc> = {};
     if (q.status) filter.status = q.status;
     if (q.q) filter.$or = [{ legalName: containsText(q.q) }, { gstin: q.q.toUpperCase() }];
+    if (Object.keys(scope).length) filter.$and = [scope];
     const { docs, meta } = await findPage(this.companies, filter, q);
     return { items: await Promise.all(docs.map((d) => this.toView(d))), meta };
   }
@@ -955,25 +960,42 @@ export class CompaniesController {
 @PlatformOnly()
 @Controller('admin/companies')
 export class AdminCompaniesController {
-  constructor(private readonly companies: CompaniesService) {}
+  constructor(
+    private readonly companies: CompaniesService,
+    private readonly geo: GeoScopeService,
+  ) {}
+
+  /** A client is in a location when its billing address or any of its sites is there. */
+  private scope(user: AuthUser) {
+    return this.geo.companyFilter(this.geo.areasFor(user, 'company.read'), '_id');
+  }
+
+  private async assertInScope(user: AuthUser, id: string): Promise<void> {
+    await this.geo.assertMatch('companies', id, await this.scope(user), 'Company');
+  }
 
   @Get()
+  @GeoScoped()
   @RequirePermissions('company.read')
   @ApiZodQuery(CompanyListDto)
-  async list(@Query() q: CompanyListDto): Promise<PagedResult<CompanyView>> {
-    const { items, meta } = await this.companies.list(q);
+  async list(@Query() q: CompanyListDto, @CurrentUser() user: AuthUser): Promise<PagedResult<CompanyView>> {
+    const { items, meta } = await this.companies.list(q, await this.scope(user));
     return new PagedResult(items, meta);
   }
 
   @Get(':id')
+  @GeoScoped()
   @RequirePermissions('company.read')
-  async get(@Param('id') id: string): Promise<CompanyView> {
+  async get(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<CompanyView> {
+    await this.assertInScope(user, id);
     return this.companies.toView(await this.companies.getById(id));
   }
 
   @Get(':id/sites')
+  @GeoScoped()
   @RequirePermissions('company.read')
-  async sites(@Param('id') id: string): Promise<SiteView[]> {
+  async sites(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<SiteView[]> {
+    await this.assertInScope(user, id);
     const c = await this.companies.getById(id);
     return this.companies.listSites(c._id.toHexString(), { includeInactive: true });
   }
@@ -992,8 +1014,10 @@ export class AdminCompaniesController {
   }
 
   @Get(':id/users')
+  @GeoScoped()
   @RequirePermissions('company.read')
-  async users(@Param('id') id: string): Promise<CompanyUserView[]> {
+  async users(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<CompanyUserView[]> {
+    await this.assertInScope(user, id);
     const c = await this.companies.getById(id);
     return this.companies.listUsers(c._id.toHexString());
   }

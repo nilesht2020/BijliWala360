@@ -22,7 +22,7 @@ import type { AuthUser } from '../../core/auth/auth.types';
 import { isPlatformUser } from '../../core/auth/guards';
 import { BusinessConfigService } from '../../core/business-config/business-config.service';
 import { AppConfig } from '../../core/config/app-config';
-import { findPage, todayIn } from '../../core/database/query';
+import { addDays, findPage, todayIn } from '../../core/database/query';
 import { TransactionRunner } from '../../core/database/transaction-runner';
 import { DomainError, NotFoundError } from '../../core/errors/domain-error';
 import { OutboxService } from '../../core/outbox/outbox.service';
@@ -667,6 +667,70 @@ export class AttendanceService {
    * grace period ago without a check-in, writes a no-show placeholder (once, by the unique index)
    * and alerts Ops and the provider. A later check-in fills the placeholder.
    */
+  /**
+   * Duty reminder (requirement doc §9): from `notification.dutyReminderHour` IST the evening before,
+   * each assignee with a working day tomorrow (not on approved leave) is reminded once. The marker in
+   * `duty_reminders` (unique per assignment and date, kept 7 days) makes the hourly job idempotent.
+   */
+  async sendDutyReminders(now = new Date()): Promise<number> {
+    const fromHour = await this.config.get('notification.dutyReminderHour');
+    const hour = Number(
+      new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        hourCycle: 'h23',
+      }).format(now),
+    );
+    if (hour < fromHour) return 0;
+    const tomorrow = addDays(todayIn('Asia/Kolkata', now), 1);
+    const weekday = new Date(`${tomorrow}T00:00:00Z`).getUTCDay();
+    const due = (await this.assignments.liveCovering(tomorrow)).filter(
+      (a) => a.schedule.weekdays.includes(weekday) && !(a.schedule.excludedDates ?? []).includes(tomorrow),
+    );
+    if (due.length === 0) return 0;
+    const onLeave = await this.leave.onLeaveOn(
+      due.map((a) => a.personId),
+      tomorrow,
+    );
+    const markers = this.records.db.collection('duty_reminders');
+    await markers.createIndex({ assignmentId: 1, date: 1 }, { unique: true });
+    await markers.createIndex({ at: 1 }, { expireAfterSeconds: 7 * 86_400 });
+    const pad = (m: number) =>
+      `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    let sent = 0;
+    for (const a of due) {
+      if (onLeave.has(a.personId.toHexString())) continue;
+      const recipients = a.assigneeUserId
+        ? [a.assigneeUserId.toHexString()]
+        : a.vendorId
+          ? (await this.providers.vendorAdminUserIds(a.vendorId)).map(String)
+          : [];
+      if (recipients.length === 0) continue;
+      const marked = await markers
+        .insertOne({ assignmentId: a._id, date: tomorrow, at: now })
+        .then(() => true)
+        .catch((err: { code?: number }) => {
+          if (err.code === 11000) return false;
+          throw err;
+        });
+      if (!marked) continue;
+      await this.notifications.requestNow({
+        eventType: 'assignment.duty_reminder',
+        priority: 'NORMAL',
+        recipients: recipients.map((userId) => ({ userId })),
+        data: {
+          assignmentNo: a.assignmentNo,
+          name: a.assigneeName,
+          date: tomorrow,
+          shift: `${pad(a.schedule.shift.startMin)}–${pad(a.schedule.shift.endMin)}`,
+          id: a._id.toHexString(),
+        },
+      });
+      sent += 1;
+    }
+    return sent;
+  }
+
   async sweepNoShows(now = new Date()): Promise<number> {
     const grace = await this.config.get('attendance.noShowGraceMinutes');
     const today = todayIn('Asia/Kolkata', now);

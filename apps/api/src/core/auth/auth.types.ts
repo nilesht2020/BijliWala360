@@ -11,12 +11,25 @@ export type RoleScope =
   | { type: Extract<ScopeType, 'PLATFORM'> }
   | { type: Extract<ScopeType, 'COMPANY'>; companyId: string; siteIds?: string[] }
   | { type: Extract<ScopeType, 'VENDOR'>; vendorId: string }
-  | { type: Extract<ScopeType, 'ADVERTISER'>; advertiserId: string };
+  | { type: Extract<ScopeType, 'ADVERTISER'>; advertiserId: string }
+  | { type: Extract<ScopeType, 'STATE'>; stateId: string }
+  | { type: Extract<ScopeType, 'CITY'>; cityId: string };
+
+/** Locations a permission is limited to: a record matches when it is in any listed state or city. */
+export interface GeoArea {
+  stateIds: string[];
+  cityIds: string[];
+}
 
 export interface ResolvedAccess {
   roleCodes: string[];
   permissions: Set<Permission>;
   scopes: RoleScope[];
+  /**
+   * Permissions held only through STATE or CITY grants (FR-DEP-02), with the locations they cover.
+   * A permission missing here is unrestricted by location.
+   */
+  geo?: Partial<Record<Permission, GeoArea>>;
 }
 
 /** The authenticated principal attached to `req.user`. */

@@ -101,10 +101,69 @@ export const PERMISSIONS = [
   'advertiser.manage',
   'advertiser.campaign.manage',
   'advertiser.billing',
+  // geography masters and website CMS (v2, Phase 9)
+  'geo.manage',
+  'cms.manage',
+  'cms.publish',
+  // departments (v2, Phase 10)
+  'department.manage',
+  // DPDP data requests (Phase 11)
+  'privacy.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
 
 export function isPermission(value: string): value is Permission {
   return (PERMISSIONS as readonly string[]).includes(value);
+}
+
+/**
+ * Permissions that may be held through a STATE or CITY scoped grant (FR-DEP-02). Every admin route
+ * that requires one of them filters its records by the holder's locations (`@GeoScoped()`); any
+ * other permission in a location-scoped role is ignored, so a location-scoped admin can never reach
+ * records or settings outside their area (FR-DEP-05).
+ */
+export const GEO_SCOPABLE_PERMISSIONS = [
+  'provider.read',
+  'company.read',
+  'enquiry.manage',
+  'job.read',
+  'work_order.read',
+  'report.read',
+  'report.export',
+] as const satisfies readonly Permission[];
+
+export function isGeoScopable(p: string): boolean {
+  return (GEO_SCOPABLE_PERMISSIONS as readonly string[]).includes(p);
+}
+
+/**
+ * Sensitive permission families (FR-DEP-03). Each is a separate permission, so a role can be given
+ * operational rights without money, documents or bulk data leaving the system.
+ */
+export const SENSITIVE_PERMISSION_GROUPS = {
+  FINANCIAL: [
+    'invoice.read',
+    'invoice.manage',
+    'payment.read',
+    'payment.record_offline',
+    'payment.verify',
+    'refund.request',
+    'refund.approve',
+    'reconciliation.manage',
+    'ledger.read',
+    'payroll.read',
+    'payroll.prepare',
+    'payroll.approve',
+    'payroll.pay',
+  ],
+  DOCUMENTS: ['document.read', 'document.verify'],
+  EXPORTS: ['report.export', 'ad.analytics.export'],
+} as const satisfies Record<string, readonly Permission[]>;
+export type SensitiveGroup = keyof typeof SENSITIVE_PERMISSION_GROUPS;
+
+export function sensitiveGroupOf(p: string): SensitiveGroup | undefined {
+  return (Object.keys(SENSITIVE_PERMISSION_GROUPS) as SensitiveGroup[]).find((g) =>
+    (SENSITIVE_PERMISSION_GROUPS[g] as readonly string[]).includes(p),
+  );
 }

@@ -48,7 +48,8 @@ import {
 } from '@bijliwala/contracts';
 import { actorFromUser, AuditService, type AuditContext } from '../../core/audit/audit.service';
 import type { AuthUser } from '../../core/auth/auth.types';
-import { CurrentUser, RequirePermissions } from '../../core/auth/decorators';
+import { CurrentUser, GeoScoped, RequirePermissions } from '../../core/auth/decorators';
+import { GeoScopeService } from '../../core/auth/geo-scope.service';
 import { vendorIdsOf } from '../../core/auth/guards';
 import { FieldCrypto, type EncryptedValue } from '../../core/crypto/field-crypto';
 import { todayIn } from '../../core/database/query';
@@ -557,13 +558,16 @@ export class VendorsService implements OnModuleInit {
     );
   }
 
-  async list(q: {
-    page: number;
-    pageSize: number;
-    status?: ProviderStatus;
-    q?: string;
-  }): Promise<{ items: VendorView[]; meta: PageMeta }> {
-    const filter: FilterQuery<VendorDoc> = {};
+  async list(
+    q: {
+      page: number;
+      pageSize: number;
+      status?: ProviderStatus;
+      q?: string;
+    },
+    scope: FilterQuery<VendorDoc> = {},
+  ): Promise<{ items: VendorView[]; meta: PageMeta }> {
+    const filter: FilterQuery<VendorDoc> = { ...scope };
     if (q.status) filter.status = q.status;
     if (q.q) filter.legalName = new RegExp(q.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     const [docs, total] = await Promise.all([
@@ -1144,26 +1148,40 @@ export class AdminVendorsController {
   constructor(
     private readonly vendors: VendorsService,
     private readonly workers: WorkersService,
+    private readonly geo: GeoScopeService,
   ) {}
 
+  private scope(user: AuthUser) {
+    return this.geo.vendorFilter(this.geo.areasFor(user, 'provider.read'));
+  }
+
   @Get('vendors')
+  @GeoScoped()
   @RequirePermissions('provider.read')
   @ApiZodQuery(ProviderListDto)
-  async list(@Query() q: ProviderListDto): Promise<PagedResult<VendorView>> {
-    const { items, meta } = await this.vendors.list(q);
+  async list(@Query() q: ProviderListDto, @CurrentUser() user: AuthUser): Promise<PagedResult<VendorView>> {
+    const { items, meta } = await this.vendors.list(q, this.scope(user));
     return new PagedResult(items, meta);
   }
 
   @Get('vendors/:id')
+  @GeoScoped()
   @RequirePermissions('provider.read')
-  async get(@Param('id') id: string): Promise<VendorView> {
+  async get(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<VendorView> {
+    await this.geo.assertMatch('vendors', id, this.scope(user), 'Vendor');
     return this.vendors.toView(await this.vendors.getById(id));
   }
 
   @Get('vendors/:id/workers')
+  @GeoScoped()
   @RequirePermissions('provider.read')
   @ApiZodQuery(WorkerListDto)
-  async vendorWorkers(@Param('id') id: string, @Query() q: WorkerListDto): Promise<PagedResult<WorkerView>> {
+  async vendorWorkers(
+    @Param('id') id: string,
+    @Query() q: WorkerListDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PagedResult<WorkerView>> {
+    await this.geo.assertMatch('vendors', id, this.scope(user), 'Vendor');
     const v = await this.vendors.getById(id);
     const { items, meta } = await this.workers.list(v._id, q);
     return new PagedResult(items, meta);

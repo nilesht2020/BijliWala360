@@ -14,10 +14,14 @@ import { AdMarketplaceModule } from './modules/ads/marketplace/marketplace.modul
 import { DocumentsModule, DocumentsService } from './modules/documents/documents.module';
 import { ExecutionJobs, ExecutionModule } from './modules/execution/execution.module';
 import { FinanceJobs, FinanceOpsModule } from './modules/finance/finance-ops.module';
+import { CmsMediaService } from './modules/cms/media.service';
+import { CmsModule } from './modules/cms/cms.module';
+import { GeographyModule, GeographyService } from './modules/geography/geography.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { NotificationsService, type DeliveryJob } from './modules/notifications/notifications.service';
 import { QuotationsModule, QuotationsService } from './modules/quotations/quotations.module';
 import { RegistrationsModule } from './modules/registrations/registrations.module';
+import { ReportExportsService, ReportsModule } from './modules/reports/reports.module';
 
 const SIX_HOURS = 6 * 60 * 60 * 1000;
 const ONE_HOUR = 60 * 60 * 1000;
@@ -49,6 +53,9 @@ export class BackgroundService {
     private readonly allocation: AllocationLifecycle,
     private readonly execution: ExecutionJobs,
     private readonly finance: FinanceJobs,
+    private readonly geo: GeographyService,
+    private readonly cmsMedia: CmsMediaService,
+    private readonly reportExports: ReportExportsService,
   ) {}
 
   async start(): Promise<void> {
@@ -74,10 +81,16 @@ export class BackgroundService {
         if (job.name === 'ads.marketplace.tick') await this.advCampaigns.tick();
         if (job.name === 'invitations.expire') await this.allocation.expireInvitations();
         if (job.name === 'attendance.no_show') await this.execution.sweepNoShows();
+        if (job.name === 'assignments.duty_reminder') await this.execution.sendDutyReminders();
         if (job.name === 'complaints.sla') await this.execution.escalateComplaints();
         if (job.name === 'performance.recompute') await this.execution.recomputePerformance();
         if (job.name === 'invoices.overdue') await this.finance.overdueAndReminders();
         if (job.name === 'reconciliation.daily') await this.finance.dailyReconciliation();
+        if (job.name === 'geo.backfill') await this.geo.backfillAddresses();
+        if (job.name === 'cms.media.cleanup') await this.cmsMedia.cleanup();
+        if (job.name === 'reports.export')
+          await this.reportExports.run((job.data as { exportId?: string }).exportId ?? '');
+        if (job.name === 'reports.exports.tick') await this.reportExports.tick();
       },
       1,
     );
@@ -89,10 +102,14 @@ export class BackgroundService {
     await this.queues.schedule(QUEUES.SCHEDULED, 'ads.marketplace.tick', ONE_MINUTE);
     await this.queues.schedule(QUEUES.SCHEDULED, 'invitations.expire', 5 * ONE_MINUTE);
     await this.queues.schedule(QUEUES.SCHEDULED, 'attendance.no_show', 5 * ONE_MINUTE);
+    await this.queues.schedule(QUEUES.SCHEDULED, 'assignments.duty_reminder', ONE_HOUR);
     await this.queues.schedule(QUEUES.SCHEDULED, 'complaints.sla', 15 * ONE_MINUTE);
     await this.queues.schedule(QUEUES.SCHEDULED, 'performance.recompute', ONE_DAY);
     await this.queues.schedule(QUEUES.SCHEDULED, 'invoices.overdue', SIX_HOURS);
     await this.queues.schedule(QUEUES.SCHEDULED, 'reconciliation.daily', SIX_HOURS);
+    await this.queues.schedule(QUEUES.SCHEDULED, 'geo.backfill', ONE_DAY);
+    await this.queues.schedule(QUEUES.SCHEDULED, 'cms.media.cleanup', ONE_DAY);
+    await this.queues.schedule(QUEUES.SCHEDULED, 'reports.exports.tick', 5 * ONE_MINUTE);
     this.relay.start();
     this.logger.log(`Background processing started (${this.queues.inline ? 'inline' : 'queue'} mode)`);
   }
@@ -122,6 +139,9 @@ export class InlineBackgroundStarter implements OnApplicationBootstrap {
     AllocationModule,
     ExecutionModule,
     FinanceOpsModule,
+    GeographyModule,
+    CmsModule,
+    ReportsModule,
   ],
   providers: [BackgroundService],
   exports: [BackgroundService],

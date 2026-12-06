@@ -1,6 +1,6 @@
 import { LocateFixed } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import type { Control, FieldPath, FieldValues } from 'react-hook-form';
+import { useWatch, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
 import {
   INDIAN_STATES,
   type BillUnit,
@@ -11,6 +11,7 @@ import {
   type Shift,
 } from '@bijliwala/contracts';
 import { FormField } from '@/components/forms/form-field';
+import { lookupPinCode, useGeoCitiesByStateCode } from '@/features/cms/api';
 import { openDocument } from '@/features/providers/api';
 import { PhoneInput } from '@/components/forms/inputs';
 import { Button } from '@/components/ui/button';
@@ -86,7 +87,11 @@ export function StateSelect({
   );
 }
 
-/** Address with GST state code, bound to `${prefix}.*` of a React Hook Form form. */
+/**
+ * Address with GST state code, bound to `${prefix}.*` of a React Hook Form form. City names are
+ * suggested from the geography masters and a known PIN code fills the state; the matching master
+ * ids (`stateId`, `districtId`, `cityId`) are stored with the text (FR-GEO-03).
+ */
 export function GstAddressFields<T extends FieldValues>({
   control,
   prefix,
@@ -99,6 +104,34 @@ export function GstAddressFields<T extends FieldValues>({
   label?: string;
 }) {
   const p = (k: string) => `${prefix}.${k}` as FieldPath<T>;
+  const stateCode = useWatch({ control, name: p('stateCode') }) as string | undefined;
+  const cities = useGeoCitiesByStateCode(stateCode);
+  const listId = `${prefix.replace(/\W/g, '-')}-cities`;
+  const set = (k: string, v: unknown) => setValue(p(k), v as never);
+
+  /** Links the typed city to the master when the name matches one in the chosen state. */
+  const linkCity = (name: string) => {
+    const match = cities.data?.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
+    set('cityId', match?.id);
+    set('districtId', match?.districtId);
+    if (match) set('stateId', match.stateId);
+  };
+
+  const fillFromPin = async (pin: string) => {
+    if (!/^\d{6}$/.test(pin)) return;
+    const found = await lookupPinCode(pin);
+    if (!found) return;
+    if (!stateCode) {
+      set('stateCode', found.state.gstStateCode);
+      set('state', found.state.name);
+    }
+    if (!stateCode || stateCode === found.state.gstStateCode) {
+      set('stateId', found.state.id);
+      set('districtId', found.district.id);
+      if (found.city) set('cityId', found.city.id);
+    }
+  };
+
   return (
     <>
       <FormField
@@ -114,7 +147,28 @@ export function GstAddressFields<T extends FieldValues>({
         name={p('city')}
         label="City"
         required
-        render={(f, a) => <Input {...a} {...f} value={f.value ?? ''} />}
+        render={(f, a) => (
+          <>
+            <Input
+              {...a}
+              {...f}
+              value={f.value ?? ''}
+              list={cities.data?.length ? listId : undefined}
+              autoComplete="address-level2"
+              onChange={(e) => {
+                f.onChange(e);
+                linkCity(e.target.value);
+              }}
+            />
+            {cities.data && cities.data.length > 0 && (
+              <datalist id={listId}>
+                {cities.data.map((c) => (
+                  <option key={c.id} value={c.name} />
+                ))}
+              </datalist>
+            )}
+          </>
+        )}
       />
       <FormField
         control={control}
@@ -127,7 +181,11 @@ export function GstAddressFields<T extends FieldValues>({
             value={f.value}
             onChange={(code, name) => {
               f.onChange(code);
-              setValue(p('state'), name as never);
+              set('state', name);
+              // A different state invalidates the linked masters; the city is matched again.
+              set('stateId', undefined);
+              set('districtId', undefined);
+              set('cityId', undefined);
             }}
           />
         )}
@@ -137,7 +195,20 @@ export function GstAddressFields<T extends FieldValues>({
         name={p('pincode')}
         label="Pincode"
         required
-        render={(f, a) => <Input {...a} {...f} value={f.value ?? ''} inputMode="numeric" maxLength={6} />}
+        render={(f, a) => (
+          <Input
+            {...a}
+            {...f}
+            value={f.value ?? ''}
+            inputMode="numeric"
+            maxLength={6}
+            autoComplete="postal-code"
+            onBlur={(e) => {
+              f.onBlur();
+              void fillFromPin(e.target.value);
+            }}
+          />
+        )}
       />
     </>
   );

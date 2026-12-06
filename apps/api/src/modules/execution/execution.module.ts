@@ -44,6 +44,11 @@ export class ExecutionJobs {
     return this.attendance.sweepNoShows();
   }
 
+  /** Requirement doc §9: duty reminder the evening before. */
+  sendDutyReminders(): Promise<number> {
+    return this.attendance.sendDutyReminders();
+  }
+
   /** FR-CMPL-02 */
   escalateComplaints(): Promise<number> {
     return this.complaints.escalateDue();

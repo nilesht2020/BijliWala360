@@ -17,8 +17,11 @@ import { Link } from 'react-router-dom';
 import type { WorkQueueItem, WorkQueueKey } from '@bijliwala/contracts';
 import { PageHeader } from '@/components/layout/page-parts';
 import { Alert, Card, CardContent, Skeleton } from '@/components/ui/primitives';
+import type { AdminKpisView } from '@bijliwala/contracts';
+import { useCan } from '@/app/auth';
 import { useWorkQueue } from '@/features/admin/dashboard-api';
-import { formatDateTime } from '@/lib/format';
+import { useAdminKpis } from '@/features/admin/org-api';
+import { formatDateTime, formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 interface QueueMeta {
@@ -157,8 +160,63 @@ function QueueTile({ item }: { item: WorkQueueItem }) {
   );
 }
 
+const KPI_TILES: Array<{ key: keyof AdminKpisView; label: string; to: string; money?: boolean }> = [
+  { key: 'activeManpower', label: 'Active manpower', to: '/admin/reports?report=employees' },
+  { key: 'presentToday', label: 'Present today', to: '/admin/reports?report=deployment' },
+  { key: 'activeProjects', label: 'Active projects', to: '/admin/jobs' },
+  { key: 'openEnquiries', label: 'Open enquiries', to: '/admin/enquiries' },
+  { key: 'activeClients', label: 'Active clients', to: '/admin/companies' },
+  { key: 'approvedTechnicians', label: 'Approved technicians', to: '/admin/professionals' },
+  { key: 'approvedVendors', label: 'Approved vendors', to: '/admin/vendors' },
+  { key: 'outstandingPaise', label: 'Outstanding receivables', to: '/admin/receivables', money: true },
+  {
+    key: 'collectedThisMonthPaise',
+    label: 'Collected this month',
+    to: '/admin/reports?report=revenue-payouts',
+    money: true,
+  },
+];
+
+/** Headline figures from live records (AC-21), limited to the admin's locations when scoped. */
+function KpiTiles() {
+  const kpis = useAdminKpis(true);
+  if (kpis.isLoading) return <Skeleton className="mb-8 h-24" />;
+  if (!kpis.data) return null;
+  const data = kpis.data;
+  const tiles = KPI_TILES.filter((t) => typeof data[t.key] === 'number');
+  return (
+    <section aria-labelledby="kpi-heading" className="mb-8">
+      <h2 id="kpi-heading" className="mb-3 text-sm font-semibold uppercase text-muted-foreground">
+        At a glance{data.locationLimited ? ' · your locations' : ''}
+      </h2>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        {tiles.map((t) => {
+          const value = data[t.key] as number;
+          return (
+            <Link
+              key={t.key}
+              to={t.to}
+              className="rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Card className="h-full transition-colors hover:border-primary">
+                <CardContent className="pt-4">
+                  <p className="text-xs font-medium text-muted-foreground">{t.label}</p>
+                  <p className="text-2xl font-bold tabular">
+                    {t.money ? formatMoney(value) : value.toLocaleString('en-IN')}
+                  </p>
+                </CardContent>
+              </Card>
+            </Link>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 /** Admin home: what is waiting for this admin, grouped by area, each tile linking to the list. */
 export function AdminDashboardPage() {
+  const canReports = useCan('report.read');
   const queue = useWorkQueue();
   const items = queue.data?.items ?? [];
   const total = items.reduce((sum, i) => sum + i.count, 0);
@@ -173,6 +231,7 @@ export function AdminDashboardPage() {
             : 'What is waiting for you'
         }
       />
+      {canReports && <KpiTiles />}
       {queue.isLoading && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }, (_, i) => (

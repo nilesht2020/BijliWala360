@@ -7,6 +7,7 @@ import {
   NotificationWebhooksController,
 } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
+import { PUSH_SUBSCRIPTION_MODEL, PushService, pushSubscriptionSchema } from './push.service';
 import { NOTIFICATION_SCHEMAS } from './schemas';
 import { TemplatesService } from './templates.service';
 
@@ -15,9 +16,15 @@ import { TemplatesService } from './templates.service';
  * inside their transaction; delivery happens in the worker process.
  */
 @Module({
-  imports: [MongooseModule.forFeature(NOTIFICATION_SCHEMAS), UsersModule],
+  imports: [
+    MongooseModule.forFeature([
+      ...NOTIFICATION_SCHEMAS,
+      { name: PUSH_SUBSCRIPTION_MODEL, schema: pushSubscriptionSchema },
+    ]),
+    UsersModule,
+  ],
   controllers: [NotificationsController, NotificationTemplatesController, NotificationWebhooksController],
-  providers: [NotificationsService, TemplatesService],
-  exports: [NotificationsService],
+  providers: [NotificationsService, TemplatesService, PushService],
+  exports: [NotificationsService, PushService],
 })
 export class NotificationsModule {}

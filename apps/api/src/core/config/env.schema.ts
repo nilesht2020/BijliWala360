@@ -78,10 +78,32 @@ export const envSchema = z.object({
   CLAMAV_HOST: z.string().default('localhost'),
   CLAMAV_PORT: z.coerce.number().int().default(3310),
 
-  SMS_PROVIDER: z.enum(['console']).default('console'),
-  WHATSAPP_PROVIDER: z.enum(['console']).default('console'),
+  /**
+   * SMS (Phase 9). `http`: any DLT gateway with an HTTP send URL. SMS_HTTP_URL is a template with
+   * {to} (digits, country code, no +), {message}, {templateId} (DLT) and {sender}, each URL-encoded,
+   * e.g. https://api.example.in/send?key=XXX&to={to}&text={message}&dlt={templateId}&from={sender}.
+   */
+  SMS_PROVIDER: z.enum(['console', 'http']).default('console'),
+  SMS_HTTP_URL: z.string().url().optional(),
+  SMS_HTTP_METHOD: z.enum(['GET', 'POST']).default('GET'),
+  SMS_SENDER_ID: z.string().max(11).default('BIJLWL'),
+  /** Dotted path of the message id in the gateway's JSON reply (e.g. "data.id"); optional. */
+  SMS_HTTP_ID_FIELD: z.string().max(60).optional(),
+  /** WhatsApp (Phase 9). `meta`: WhatsApp Cloud API with approved templates. */
+  WHATSAPP_PROVIDER: z.enum(['console', 'meta']).default('console'),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+  WHATSAPP_API_VERSION: z
+    .string()
+    .regex(/^v\d+\.\d+$/)
+    .default('v21.0'),
+  /** Email. `smtp`: SMTP_URL = smtps://user:pass@smtp.host:465 (TLS) or smtp://user:pass@host:587 (STARTTLS). */
   EMAIL_PROVIDER: z.enum(['console', 'smtp']).default('console'),
   SMTP_URL: z.string().optional(),
+  /** Web Push (Phase 9). Generate once with `node apps/api/scripts/generate-vapid-keys.mjs`. */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().default('mailto:support@bijliwala.in'),
   EMAIL_FROM: z.string().default('BijliWala360 <no-reply@bijliwala.local>'),
 
   RAZORPAY_KEY_ID: z.string().optional(),
@@ -119,13 +141,28 @@ function productionGuards(env: Env): string[] {
   return problems.map((p) => `  - ${p}`);
 }
 
+/** A chosen provider needs its settings (checked in every environment). */
+function channelGuards(env: Env): string[] {
+  const problems: string[] = [];
+  if (env.SMS_PROVIDER === 'http' && !env.SMS_HTTP_URL) problems.push('SMS_PROVIDER=http needs SMS_HTTP_URL');
+  if (env.WHATSAPP_PROVIDER === 'meta' && (!env.WHATSAPP_PHONE_NUMBER_ID || !env.WHATSAPP_ACCESS_TOKEN))
+    problems.push('WHATSAPP_PROVIDER=meta needs WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_ACCESS_TOKEN');
+  if (env.EMAIL_PROVIDER === 'smtp' && !/^smtps?:\/\//.test(env.SMTP_URL ?? ''))
+    problems.push(
+      'EMAIL_PROVIDER=smtp needs SMTP_URL (smtps://user:pass@host:465 or smtp://user:pass@host:587)',
+    );
+  if (!!env.VAPID_PUBLIC_KEY !== !!env.VAPID_PRIVATE_KEY)
+    problems.push('Set both VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY, or neither');
+  return problems.map((p) => `  - ${p}`);
+}
+
 export function validateEnv(raw: Record<string, unknown>): Env {
   const parsed = envSchema.safeParse(raw);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid environment configuration:\n${issues}`);
   }
-  const guards = productionGuards(parsed.data);
+  const guards = [...channelGuards(parsed.data), ...productionGuards(parsed.data)];
   if (guards.length) throw new Error(`Invalid production configuration:\n${guards.join('\n')}`);
   return parsed.data;
 }

@@ -17,6 +17,7 @@ import {
   Home,
   Image,
   KeyRound,
+  Network,
   Landmark,
   LayoutDashboard,
   LayoutGrid,
@@ -39,6 +40,8 @@ import {
   UserRound,
   Users,
   Wallet,
+  Globe,
+  MapPinned,
 } from 'lucide-react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/app/auth';
@@ -75,9 +78,12 @@ export const ADMIN_NAV: NavItem[] = [
   { to: '/admin/payroll', label: 'Payroll', icon: Banknote, permission: 'payroll.read' },
   { to: '/admin/finance', label: 'Registration fees', icon: Wallet, permission: 'payment.read' },
   { to: '/admin/catalogue', label: 'Catalogue', icon: LayoutGrid, permission: 'category.manage' },
+  { to: '/admin/website', label: 'Website', icon: Globe, permission: 'cms.manage' },
+  { to: '/admin/geography', label: 'Locations', icon: MapPinned, permission: 'geo.manage' },
   { to: '/admin/reports', label: 'Reports', icon: BarChart3, permission: 'report.read' },
   { to: '/admin/users', label: 'Users', icon: Users, permission: 'user.read' },
   { to: '/admin/roles', label: 'Roles', icon: KeyRound, permission: 'role.manage' },
+  { to: '/admin/departments', label: 'Departments', icon: Network, permission: 'user.read' },
   { to: '/admin/audit', label: 'Audit log', icon: ScrollText, permission: 'audit.read' },
   {
     to: '/admin/templates',

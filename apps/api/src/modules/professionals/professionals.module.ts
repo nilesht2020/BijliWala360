@@ -48,7 +48,8 @@ import {
 } from '@bijliwala/contracts';
 import { actorFromUser, AuditService, type AuditContext } from '../../core/audit/audit.service';
 import type { AuthUser } from '../../core/auth/auth.types';
-import { CurrentUser, Public, RequirePermissions } from '../../core/auth/decorators';
+import { CurrentUser, GeoScoped, Public, RequirePermissions } from '../../core/auth/decorators';
+import { GeoScopeService } from '../../core/auth/geo-scope.service';
 import { BusinessConfigService } from '../../core/business-config/business-config.service';
 import { FieldCrypto, type EncryptedValue } from '../../core/crypto/field-crypto';
 import { DomainError, NotFoundError } from '../../core/errors/domain-error';
@@ -637,14 +638,17 @@ export class ProfessionalsService implements OnModuleInit {
 
   /* ------------------------------------------------------------------ admin */
 
-  async list(q: {
-    page: number;
-    pageSize: number;
-    status?: ProviderStatus;
-    q?: string;
-    skillId?: string;
-  }): Promise<{ items: ProfessionalView[]; meta: PageMeta }> {
-    const filter: FilterQuery<ProfessionalDoc> = {};
+  async list(
+    q: {
+      page: number;
+      pageSize: number;
+      status?: ProviderStatus;
+      q?: string;
+      skillId?: string;
+    },
+    scope: FilterQuery<ProfessionalDoc> = {},
+  ): Promise<{ items: ProfessionalView[]; meta: PageMeta }> {
+    const filter: FilterQuery<ProfessionalDoc> = { ...scope };
     if (q.status) filter.status = q.status;
     if (q.skillId) filter['skills.skillId'] = new Types.ObjectId(q.skillId);
     if (q.q) filter.fullName = new RegExp(q.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -798,19 +802,30 @@ export class MyProfessionalController {
 @ApiBearerAuth()
 @Controller('admin/professionals')
 export class AdminProfessionalsController {
-  constructor(private readonly pros: ProfessionalsService) {}
+  constructor(
+    private readonly pros: ProfessionalsService,
+    private readonly geo: GeoScopeService,
+  ) {}
 
   @Get()
+  @GeoScoped()
   @RequirePermissions('provider.read')
   @ApiZodQuery(ListQueryDto)
-  async list(@Query() q: ListQueryDto): Promise<PagedResult<ProfessionalView>> {
-    const { items, meta } = await this.pros.list(q);
+  async list(
+    @Query() q: ListQueryDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PagedResult<ProfessionalView>> {
+    const scope = this.geo.professionalFilter(this.geo.areasFor(user, 'provider.read'));
+    const { items, meta } = await this.pros.list(q, scope);
     return new PagedResult(items, meta);
   }
 
   @Get(':id')
+  @GeoScoped()
   @RequirePermissions('provider.read')
-  async get(@Param('id') id: string): Promise<ProfessionalView> {
+  async get(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<ProfessionalView> {
+    const scope = this.geo.professionalFilter(this.geo.areasFor(user, 'provider.read'));
+    await this.geo.assertMatch('professionals', id, scope, 'Professional');
     return this.pros.toView(await this.pros.getById(id));
   }
 

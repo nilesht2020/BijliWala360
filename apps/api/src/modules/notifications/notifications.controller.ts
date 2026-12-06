@@ -5,6 +5,9 @@ import { z } from 'zod';
 import {
   inboxQuerySchema,
   notificationPreferencesSchema,
+  pushSubscriptionSchema,
+  pushUnsubscribeSchema,
+  type PushConfigView,
   notificationTemplateSchema,
   templatePreviewSchema,
   type InboxItem,
@@ -21,10 +24,13 @@ import { ReqContext } from '../../core/http/request-context';
 import { PagedResult } from '../../core/http/response-envelope.interceptor';
 import { ApiZodBody, ApiZodQuery, createZodDto } from '../../core/http/zod';
 import { NotificationsService } from './notifications.service';
+import { PushService } from './push.service';
 import { toTemplateView, TemplatesService, type RenderedMessage } from './templates.service';
 
 class InboxQueryDto extends createZodDto(inboxQuerySchema) {}
 class PreferencesDto extends createZodDto(notificationPreferencesSchema) {}
+class PushSubscribeDto extends createZodDto(pushSubscriptionSchema) {}
+class PushUnsubscribeDto extends createZodDto(pushUnsubscribeSchema) {}
 class TemplateDto extends createZodDto(notificationTemplateSchema) {}
 class PreviewDto extends createZodDto(templatePreviewSchema) {}
 class DeliveryStatusDto extends createZodDto(
@@ -41,7 +47,34 @@ class DeliveryStatusDto extends createZodDto(
 @ApiBearerAuth()
 @Controller('notifications')
 export class NotificationsController {
-  constructor(private readonly notifications: NotificationsService) {}
+  constructor(
+    private readonly notifications: NotificationsService,
+    private readonly push: PushService,
+  ) {}
+
+  /** Web push (Phase 9): whether it is available, and the VAPID key for PushManager.subscribe(). */
+  @Get('push')
+  pushConfig(@CurrentUser() user: AuthUser): Promise<PushConfigView> {
+    return this.push.publicConfig(user.id);
+  }
+
+  @Post('push/subscriptions')
+  @HttpCode(200)
+  @ApiZodBody(PushSubscribeDto)
+  subscribe(
+    @Body() dto: PushSubscribeDto,
+    @Headers('user-agent') userAgent: string | undefined,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PushConfigView> {
+    return this.push.subscribe(user.id, dto, userAgent);
+  }
+
+  @Post('push/unsubscribe')
+  @HttpCode(200)
+  @ApiZodBody(PushUnsubscribeDto)
+  unsubscribe(@Body() dto: PushUnsubscribeDto, @CurrentUser() user: AuthUser): Promise<PushConfigView> {
+    return this.push.unsubscribe(user.id, dto.endpoint);
+  }
 
   @Get()
   @ApiZodQuery(InboxQueryDto)

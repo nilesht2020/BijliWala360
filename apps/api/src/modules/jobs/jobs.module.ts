@@ -41,7 +41,8 @@ import {
   type AuditContext,
 } from '../../core/audit/audit.service';
 import type { AuthUser } from '../../core/auth/auth.types';
-import { CurrentUser, PlatformOnly, RequirePermissions } from '../../core/auth/decorators';
+import { CurrentUser, GeoScoped, PlatformOnly, RequirePermissions } from '../../core/auth/decorators';
+import { GeoScopeService } from '../../core/auth/geo-scope.service';
 import { BusinessConfigService } from '../../core/business-config/business-config.service';
 import { containsText, findPage, todayIn } from '../../core/database/query';
 import { SequenceService } from '../../core/database/sequence.service';
@@ -578,8 +579,11 @@ export class JobsService {
 
   /* ---------------------------------------------------------------- lists */
 
-  async adminList(q: z.infer<typeof jobListQuerySchema>): Promise<{ items: JobView[]; meta: PageMeta }> {
-    const filter: FilterQuery<JobDoc> = {};
+  async adminList(
+    q: z.infer<typeof jobListQuerySchema>,
+    scope: FilterQuery<JobDoc> = {},
+  ): Promise<{ items: JobView[]; meta: PageMeta }> {
+    const filter: FilterQuery<JobDoc> = { ...scope };
     if (q.status) filter.status = q.status;
     if (q.companyId) filter.companyId = new Types.ObjectId(q.companyId);
     if (q.categoryId) filter.categoryId = new Types.ObjectId(q.categoryId);
@@ -857,13 +861,22 @@ class CompanyListDto extends createZodDto(companyJobListQuerySchema) {}
 @PlatformOnly()
 @Controller('admin/jobs')
 export class AdminJobsController {
-  constructor(private readonly jobs: JobsService) {}
+  constructor(
+    private readonly jobs: JobsService,
+    private readonly geo: GeoScopeService,
+  ) {}
+
+  /** Jobs are placed by their site (FR-DEP-02). */
+  private scope(user: AuthUser) {
+    return this.geo.siteFilter(this.geo.areasFor(user, 'job.read'));
+  }
 
   @Get()
+  @GeoScoped()
   @RequirePermissions('job.read')
   @ApiZodQuery(AdminListDto)
-  async list(@Query() q: AdminListDto): Promise<PagedResult<JobView>> {
-    const { items, meta } = await this.jobs.adminList(q);
+  async list(@Query() q: AdminListDto, @CurrentUser() user: AuthUser): Promise<PagedResult<JobView>> {
+    const { items, meta } = await this.jobs.adminList(q, await this.scope(user));
     return new PagedResult(items, meta);
   }
 
@@ -879,8 +892,10 @@ export class AdminJobsController {
   }
 
   @Get(':id')
+  @GeoScoped()
   @RequirePermissions('job.read')
-  async get(@Param('id') id: string): Promise<JobView> {
+  async get(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<JobView> {
+    await this.geo.assertMatch('jobs', id, await this.scope(user), 'Job');
     return this.jobs.toView(await this.jobs.getDoc(id), true);
   }
 

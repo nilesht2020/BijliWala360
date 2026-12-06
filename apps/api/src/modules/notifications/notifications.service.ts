@@ -33,6 +33,7 @@ import {
   type NotificationDoc,
   type NotificationPreferenceDoc,
 } from './schemas';
+import { PushService } from './push.service';
 import { renderMessage, TemplatesService } from './templates.service';
 
 export const NOTIFICATION_REQUESTED = 'notification.requested';
@@ -87,6 +88,7 @@ export class NotificationsService implements OnModuleInit {
     @Inject(SMS_PROVIDER) private readonly sms: SmsProvider,
     @Inject(WHATSAPP_PROVIDER) private readonly whatsapp: WhatsAppProvider,
     @Inject(EMAIL_PROVIDER) private readonly email: EmailProvider,
+    private readonly push: PushService,
   ) {}
 
   onModuleInit(): void {
@@ -153,7 +155,7 @@ export class NotificationsService implements OnModuleInit {
     const template = await this.templates.find(payload.eventType, 'IN_APP', user.userType);
     if (!template) return;
     const rendered = renderMessage(template, payload.data);
-    await this.notifications.updateOne(
+    const res = await this.notifications.updateOne(
       { eventId, userId: user._id, channel: 'IN_APP' },
       {
         $setOnInsert: {
@@ -168,6 +170,14 @@ export class NotificationsService implements OnModuleInit {
       },
       { upsert: true },
     );
+    // A new in-app message is also pushed to the user's browsers (best effort, never throws).
+    if (res.upsertedCount === 1 && rendered.title)
+      await this.push.sendToUser(user._id, {
+        title: rendered.title,
+        ...(rendered.body ? { body: rendered.body } : {}),
+        ...(rendered.link ? { link: rendered.link } : {}),
+        tag: payload.eventType,
+      });
   }
 
   /** Delivers through the first channel that succeeds. Throws when every attempted channel failed. */

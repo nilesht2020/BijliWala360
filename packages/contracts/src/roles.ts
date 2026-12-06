@@ -168,6 +168,14 @@ export const SYSTEM_ROLES: readonly SystemRoleSeed[] = [
     permissions: ['ad.read', 'ad.analytics.read', 'advertiser.read'],
   },
   {
+    // Website CMS editor: drafts pages, menus and media. Publishing (`cms.publish`) can be added on
+    // the Roles page; by default only the Super Admin publishes.
+    code: 'CMS_EDITOR',
+    name: 'CMS Editor',
+    scopeType: 'PLATFORM',
+    permissions: ['cms.manage'],
+  },
+  {
     code: 'COMPANY_ADMIN',
     name: 'Company Admin',
     scopeType: 'COMPANY',

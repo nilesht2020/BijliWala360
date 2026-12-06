@@ -1,8 +1,11 @@
 import { Global, Injectable, Logger, Module } from '@nestjs/common';
+import { AppConfig } from '../config/app-config';
+import { HttpSmsProvider, MetaWhatsAppProvider, SmtpEmailProvider } from './providers';
 
 /**
- * Provider-agnostic channel adapters (SRS §11.3-11.4, ARCHITECTURE T-15). Concrete vendors
- * (e.g. MSG91, Meta Cloud API, SES) are added as further implementations at integration time.
+ * Provider-agnostic channel adapters (SRS §11.3-11.4, ARCHITECTURE T-15). The environment picks
+ * the implementation (Phase 9): SMS_PROVIDER=http (any DLT gateway), WHATSAPP_PROVIDER=meta
+ * (WhatsApp Cloud API), EMAIL_PROVIDER=smtp. The console adapters are the default everywhere else.
  */
 export interface SendResult {
   providerMessageId: string;
@@ -91,10 +94,56 @@ export class ConsoleEmailProvider implements EmailProvider {
 @Global()
 @Module({
   providers: [
-    { provide: SMS_PROVIDER, useClass: ConsoleSmsProvider },
-    { provide: WHATSAPP_PROVIDER, useClass: ConsoleWhatsAppProvider },
-    { provide: EMAIL_PROVIDER, useClass: ConsoleEmailProvider },
+    ConsoleSmsProvider,
+    ConsoleWhatsAppProvider,
+    ConsoleEmailProvider,
+    {
+      provide: SMS_PROVIDER,
+      inject: [AppConfig, ConsoleSmsProvider],
+      useFactory: (config: AppConfig, fallback: ConsoleSmsProvider): SmsProvider => {
+        const env = config.env;
+        return env.SMS_PROVIDER === 'http' && env.SMS_HTTP_URL
+          ? new HttpSmsProvider({
+              urlTemplate: env.SMS_HTTP_URL,
+              method: env.SMS_HTTP_METHOD,
+              sender: env.SMS_SENDER_ID,
+              ...(env.SMS_HTTP_ID_FIELD ? { idField: env.SMS_HTTP_ID_FIELD } : {}),
+            })
+          : fallback;
+      },
+    },
+    {
+      provide: WHATSAPP_PROVIDER,
+      inject: [AppConfig, ConsoleWhatsAppProvider],
+      useFactory: (config: AppConfig, fallback: ConsoleWhatsAppProvider): WhatsAppProvider => {
+        const env = config.env;
+        return env.WHATSAPP_PROVIDER === 'meta' && env.WHATSAPP_PHONE_NUMBER_ID && env.WHATSAPP_ACCESS_TOKEN
+          ? new MetaWhatsAppProvider({
+              phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID,
+              accessToken: env.WHATSAPP_ACCESS_TOKEN,
+              apiVersion: env.WHATSAPP_API_VERSION,
+            })
+          : fallback;
+      },
+    },
+    {
+      provide: EMAIL_PROVIDER,
+      inject: [AppConfig, ConsoleEmailProvider],
+      useFactory: (config: AppConfig, fallback: ConsoleEmailProvider): EmailProvider => {
+        const env = config.env;
+        return env.EMAIL_PROVIDER === 'smtp' && env.SMTP_URL
+          ? new SmtpEmailProvider(env.SMTP_URL, env.EMAIL_FROM)
+          : fallback;
+      },
+    },
   ],
-  exports: [SMS_PROVIDER, WHATSAPP_PROVIDER, EMAIL_PROVIDER],
+  exports: [
+    SMS_PROVIDER,
+    WHATSAPP_PROVIDER,
+    EMAIL_PROVIDER,
+    ConsoleSmsProvider,
+    ConsoleWhatsAppProvider,
+    ConsoleEmailProvider,
+  ],
 })
 export class ChannelsModule {}

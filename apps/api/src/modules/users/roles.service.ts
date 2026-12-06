@@ -14,7 +14,13 @@ import { AuditService, type AuditActor, type AuditContext } from '../../core/aud
 import { TransactionRunner } from '../../core/database/transaction-runner';
 import { DomainError, NotFoundError } from '../../core/errors/domain-error';
 import type { ResolvedAccess } from '../../core/auth/auth.types';
-import { resolveAccess, roleAllowedForUserType, scopeKeyOf, SUPER_ADMIN } from './domain/access';
+import {
+  resolveAccess,
+  roleAllowedForUserType,
+  scopeAllowedForRole,
+  scopeKeyOf,
+  SUPER_ADMIN,
+} from './domain/access';
 import {
   ROLE_ASSIGNMENT_MODEL,
   ROLE_MODEL,
@@ -51,7 +57,11 @@ export function toAssignmentView(a: RoleAssignmentDoc, roleName?: string): RoleA
         ? { type: 'VENDOR', vendorId: a.scope.vendorId?.toHexString() ?? '' }
         : a.scope.type === 'ADVERTISER'
           ? { type: 'ADVERTISER', advertiserId: a.scope.advertiserId?.toHexString() ?? '' }
-          : { type: 'PLATFORM' };
+          : a.scope.type === 'STATE'
+            ? { type: 'STATE', stateId: a.scope.stateId?.toHexString() ?? '' }
+            : a.scope.type === 'CITY'
+              ? { type: 'CITY', cityId: a.scope.cityId?.toHexString() ?? '' }
+              : { type: 'PLATFORM' };
   return {
     id: a._id.toHexString(),
     roleId: a.roleId.toHexString(),
@@ -261,6 +271,60 @@ export class RolesService implements OnApplicationBootstrap {
       .exec();
   }
 
+  /**
+   * Admins with a grant limited to a location (FR-SAU-02 filter): by city, or by state, which also
+   * covers grants limited to a city of that state.
+   */
+  async userIdsInLocation(stateId?: string, cityId?: string): Promise<Types.ObjectId[]> {
+    const or: Record<string, unknown>[] = [];
+    if (cityId && isObjectId(cityId)) or.push({ 'scope.cityId': new Types.ObjectId(cityId) });
+    else if (stateId && isObjectId(stateId)) {
+      const sid = new Types.ObjectId(stateId);
+      const cities = await this.users.db
+        .collection('cities')
+        .find({ stateId: sid }, { projection: { _id: 1 } })
+        .toArray();
+      or.push({ 'scope.stateId': sid }, { 'scope.cityId': { $in: cities.map((c) => c._id) } });
+    }
+    if (or.length === 0) return [];
+    return (await this.assignments.distinct('userId', { active: true, $or: or })) as Types.ObjectId[];
+  }
+
+  /** Display names of the states and cities of location-scoped grants, keyed by assignment id. */
+  async scopeLabels(assignments: RoleAssignmentDoc[]): Promise<Map<string, string>> {
+    const stateIds = assignments.flatMap((a) => (a.scope.stateId ? [a.scope.stateId] : []));
+    const cityIds = assignments.flatMap((a) => (a.scope.cityId ? [a.scope.cityId] : []));
+    const out = new Map<string, string>();
+    if (!stateIds.length && !cityIds.length) return out;
+    const db = this.users.db;
+    const [states, cities] = await Promise.all([
+      db
+        .collection('states')
+        .find({ _id: { $in: stateIds } }, { projection: { name: 1 } })
+        .toArray(),
+      db
+        .collection('cities')
+        .find({ _id: { $in: cityIds } }, { projection: { name: 1, stateId: 1 } })
+        .toArray(),
+    ]);
+    const cityStates = await db
+      .collection('states')
+      .find({ _id: { $in: cities.map((c) => c.stateId) } }, { projection: { name: 1 } })
+      .toArray();
+    const name = new Map<string, string>();
+    for (const st of [...states, ...cityStates]) name.set(String(st._id), String(st.name));
+    const cityName = new Map(
+      cities.map((c) => [String(c._id), `${c.name}, ${name.get(String(c.stateId)) ?? ''}`]),
+    );
+    for (const a of assignments) {
+      if (a.scope.stateId)
+        out.set(a._id.toHexString(), name.get(a.scope.stateId.toHexString()) ?? 'Unknown state');
+      if (a.scope.cityId)
+        out.set(a._id.toHexString(), cityName.get(a.scope.cityId.toHexString()) ?? 'Unknown city');
+    }
+    return out;
+  }
+
   async userIdsWithRole(roleCode: string): Promise<Types.ObjectId[]> {
     const rows = await this.assignments.find({ roleCode, active: true }, { userId: 1 }).lean().exec();
     return rows.map((r) => r.userId);
@@ -296,12 +360,22 @@ export class RolesService implements OnApplicationBootstrap {
       .lean<RoleDoc[]>()
       .exec();
     if (!role) throw new NotFoundError('Role', input.roleCode);
-    if (role.scopeType !== input.scope.type) {
+    if (!scopeAllowedForRole(role, input.scope.type)) {
       throw new DomainError(
         'ROLE_SCOPE_MISMATCH',
-        `${role.code} must be granted with a ${role.scopeType} scope.`,
+        input.scope.type === 'STATE' || input.scope.type === 'CITY'
+          ? `${role.code} cannot be limited to a state or city.`
+          : `${role.code} must be granted with a ${role.scopeType} scope.`,
         [{ field: 'scope.type' }],
       );
+    }
+    if (input.scope.type === 'STATE' || input.scope.type === 'CITY') {
+      const collection = input.scope.type === 'STATE' ? 'states' : 'cities';
+      const id = input.scope.type === 'STATE' ? input.scope.stateId : input.scope.cityId;
+      const exists = await this.users.db
+        .collection(collection)
+        .findOne({ _id: new Types.ObjectId(id) }, { session, projection: { _id: 1 } });
+      if (!exists) throw new NotFoundError(input.scope.type === 'STATE' ? 'State' : 'City', id);
     }
     const user = isObjectId(userId)
       ? await this.users.findById(userId, undefined, { session }).lean<UserDoc>().exec()
@@ -340,7 +414,11 @@ export class RolesService implements OnApplicationBootstrap {
                   type: 'ADVERTISER' as const,
                   advertiserId: new Types.ObjectId(input.scope.advertiserId),
                 }
-              : { type: 'PLATFORM' as const };
+              : input.scope.type === 'STATE'
+                ? { type: 'STATE' as const, stateId: new Types.ObjectId(input.scope.stateId) }
+                : input.scope.type === 'CITY'
+                  ? { type: 'CITY' as const, cityId: new Types.ObjectId(input.scope.cityId) }
+                  : { type: 'PLATFORM' as const };
       const [doc] = await this.assignments.create(
         [
           {

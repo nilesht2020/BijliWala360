@@ -136,6 +136,8 @@ const STATUS_TONES: Record<string, Tone> = {
   REJECTED_TYPE: 'danger',
   // closed / neutral
   DRAFT: 'neutral',
+  PUBLISHED: 'success',
+  ARCHIVED: 'neutral',
   CANCELLED: 'neutral',
   WITHDRAWN: 'neutral',
   EXPIRED: 'neutral',

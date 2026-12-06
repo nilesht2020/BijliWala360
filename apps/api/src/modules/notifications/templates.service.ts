@@ -357,6 +357,14 @@ function allocationTemplates(): NotificationTemplateInput[] {
       link: '/provider/assignments/{{id}}',
     },
     {
+      eventType: 'assignment.duty_reminder',
+      audiences: ['PROFESSIONAL', 'VENDOR'],
+      title: 'Duty tomorrow: {{assignmentNo}}',
+      body: '{{name}} is on duty on {{date}}, {{shift}}. Check in on arrival.',
+      link: '/provider/assignments/{{id}}',
+      sms: 'BijliWala360: reminder, {{name}} is on duty on {{date}} ({{shift}}) for {{assignmentNo}}. Check in on arrival.',
+    },
+    {
       eventType: 'attendance.no_show',
       audiences: ['ADMIN', 'PROFESSIONAL', 'VENDOR'],
       title: 'No check-in: {{name}}',

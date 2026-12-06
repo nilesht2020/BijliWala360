@@ -35,8 +35,12 @@ export interface UserDoc {
   lockedUntil?: Date;
   lastLoginAt?: Date;
   permVersion: number;
-  consent: { termsVersion: string; acceptedAt: Date; ip?: string }[];
+  consent: { termsVersion: string; acceptedAt: Date; ip?: string; userAgent?: string }[];
+  /** Set when the account was anonymised on a DPDP erasure request (Phase 11). */
+  erasedAt?: Date;
   statusReason?: string;
+  /** Admin users: departments they belong to (FR-DEP-01). */
+  departmentIds?: Types.ObjectId[];
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -75,10 +79,14 @@ export const userSchema = new Schema<UserDoc>(
     lastLoginAt: { type: Date },
     permVersion: { type: Number, required: true, default: 1 },
     consent: {
-      type: [new Schema({ termsVersion: String, acceptedAt: Date, ip: String }, { _id: false })],
+      type: [
+        new Schema({ termsVersion: String, acceptedAt: Date, ip: String, userAgent: String }, { _id: false }),
+      ],
       default: [],
     },
     statusReason: { type: String },
+    departmentIds: { type: [Schema.Types.ObjectId], default: undefined },
+    erasedAt: { type: Date },
     version: { type: Number, required: true, default: 0 },
   },
   { collection: 'users', timestamps: true, versionKey: false },
@@ -88,6 +96,7 @@ userSchema.index({ email: 1 }, { unique: true, partialFilterExpression: { email:
 userSchema.index({ userType: 1, status: 1, createdAt: -1 });
 userSchema.index({ 'passwordReset.tokenHash': 1 }, { sparse: true });
 userSchema.index({ name: 'text', email: 'text' });
+userSchema.index({ departmentIds: 1 }, { sparse: true });
 
 /* ---------------------------------------------------------------- roles */
 
@@ -137,9 +146,11 @@ export interface RoleAssignmentDoc {
     companyId?: Types.ObjectId;
     vendorId?: Types.ObjectId;
     advertiserId?: Types.ObjectId;
+    stateId?: Types.ObjectId;
+    cityId?: Types.ObjectId;
     siteIds?: Types.ObjectId[];
   };
-  /** Normalised scope key: "PLATFORM" | "COMPANY:<id>" | "VENDOR:<id>" | "ADVERTISER:<id>". */
+  /** Normalised scope key: "PLATFORM" | "COMPANY:<id>" | "VENDOR:<id>" | "ADVERTISER:<id>" | "STATE:<id>" | "CITY:<id>". */
   scopeKey: string;
   grantedBy: string;
   /** true until revoked; partial indexes cannot filter on `$exists: false`, so this flag is explicit. */
@@ -161,6 +172,8 @@ export const roleAssignmentSchema = new Schema<RoleAssignmentDoc>(
           companyId: Schema.Types.ObjectId,
           vendorId: Schema.Types.ObjectId,
           advertiserId: Schema.Types.ObjectId,
+          stateId: Schema.Types.ObjectId,
+          cityId: Schema.Types.ObjectId,
           siteIds: { type: [Schema.Types.ObjectId], default: undefined },
         },
         { _id: false },
@@ -181,13 +194,52 @@ roleAssignmentSchema.index({ roleCode: 1, active: 1 });
 roleAssignmentSchema.index({ 'scope.companyId': 1 }, { sparse: true });
 roleAssignmentSchema.index({ 'scope.vendorId': 1 }, { sparse: true });
 roleAssignmentSchema.index({ 'scope.advertiserId': 1 }, { sparse: true });
+roleAssignmentSchema.index({ 'scope.stateId': 1, active: 1 }, { sparse: true });
+roleAssignmentSchema.index({ 'scope.cityId': 1, active: 1 }, { sparse: true });
 // One active grant of a role per user per scope.
 roleAssignmentSchema.index(
   { userId: 1, roleId: 1, scopeKey: 1 },
   { unique: true, partialFilterExpression: { active: true } },
 );
 
+/* ---------------------------------------------------------------- departments (FR-DEP-01) */
+
+export const DEPARTMENT_MODEL = 'Department';
+
+export interface DepartmentDoc {
+  _id: Types.ObjectId;
+  code: string;
+  name: string;
+  description?: string;
+  /** Role template: PLATFORM role codes granted by "apply template". */
+  roleCodes: string[];
+  isActive: boolean;
+  isSystem: boolean;
+  createdBy?: string;
+  updatedBy?: string;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export const departmentSchema = new Schema<DepartmentDoc>(
+  {
+    code: { type: String, required: true },
+    name: { type: String, required: true, trim: true },
+    description: { type: String },
+    roleCodes: { type: [String], default: [] },
+    isActive: { type: Boolean, required: true, default: true },
+    isSystem: { type: Boolean, required: true, default: false },
+    createdBy: String,
+    updatedBy: String,
+    version: { type: Number, required: true, default: 0 },
+  },
+  { collection: 'departments', timestamps: true, versionKey: false },
+);
+departmentSchema.index({ code: 1 }, { unique: true });
+
 export const USER_SCHEMAS = [
+  { name: DEPARTMENT_MODEL, schema: departmentSchema },
   { name: USER_MODEL, schema: userSchema },
   { name: ROLE_MODEL, schema: roleSchema },
   { name: ROLE_ASSIGNMENT_MODEL, schema: roleAssignmentSchema },

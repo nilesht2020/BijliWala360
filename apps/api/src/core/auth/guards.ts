@@ -8,9 +8,10 @@ import {
   PERMISSION_RESOLVER,
   type AccessTokenClaims,
   type AuthUser,
+  type GeoArea,
   type PermissionResolver,
 } from './auth.types';
-import { IS_PUBLIC, PLATFORM_ONLY, REQUIRED_PERMISSIONS } from './decorators';
+import { GEO_SCOPED, IS_PUBLIC, PLATFORM_ONLY, REQUIRED_PERMISSIONS } from './decorators';
 
 type AuthedRequest = Request & { user?: AuthUser };
 
@@ -77,10 +78,17 @@ export class PermissionsGuard implements CanActivate {
     if ((!required || required.length === 0) && !platformOnly) return true;
     const user = context.switchToHttp().getRequest<AuthedRequest>().user;
     if (!user) throw new DomainError('UNAUTHENTICATED', 'Authentication is required.');
-    if (platformOnly && !isPlatformUser(user)) throw new ForbiddenError();
+    const geoScoped = this.reflector.getAllAndOverride<boolean | undefined>(GEO_SCOPED, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (platformOnly && !(isPlatformUser(user) || (geoScoped && isStaffUser(user))))
+      throw new ForbiddenError();
     if (!required) return true;
     const missing = required.filter((p) => !user.permissions.has(p));
     if (missing.length > 0) throw new ForbiddenError();
+    // Location-limited permissions only work on routes that filter by location (FR-DEP-05).
+    if (!geoScoped && required.some((p) => geoAreaOf(user, p))) throw new ForbiddenError();
     return true;
   }
 }
@@ -102,6 +110,23 @@ export function advertiserIdsOf(user: AuthUser): string[] {
   return user.scopes.flatMap((s) => (s.type === 'ADVERTISER' ? [s.advertiserId] : []));
 }
 
+/** Platform staff with at least one platform-wide grant. */
 export function isPlatformUser(user: AuthUser): boolean {
   return user.scopes.some((s) => s.type === 'PLATFORM') && user.userType === 'ADMIN';
+}
+
+/** Platform staff, including staff whose grants are all limited to states or cities. */
+export function isStaffUser(user: AuthUser): boolean {
+  return (
+    user.userType === 'ADMIN' &&
+    user.scopes.some((s) => s.type === 'PLATFORM' || s.type === 'STATE' || s.type === 'CITY')
+  );
+}
+
+/**
+ * The locations a permission is limited to for this user, or null when it is held without a
+ * location limit. Call it with the permission the route requires.
+ */
+export function geoAreaOf(user: AuthUser, permission: Permission): GeoArea | null {
+  return user.geo?.[permission] ?? null;
 }

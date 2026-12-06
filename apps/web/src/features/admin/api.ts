@@ -34,6 +34,8 @@ export interface UserListParams {
   userType?: string;
   status?: string;
   roleCode?: string;
+  departmentId?: string;
+  stateId?: string;
 }
 
 export function useUsers(params: UserListParams) {

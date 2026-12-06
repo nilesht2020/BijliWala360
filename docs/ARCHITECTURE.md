@@ -402,6 +402,7 @@ apps/web/src/
 | T-23 | Invoice and payslip PDFs (2026-12-05) | T-12 chose Playwright. | Phase 7 uses the in-house `SimplePdf` writer already used for quotations and work orders; no headless browser in the worker. |
 | T-21 | Ad module dependencies (2026-11-29) | Image processing, charts and spreadsheet export. | No image library (types and dimensions read from file headers; no WebP conversion). Charts are small hand-written SVG/HTML components. `exceljs` on the API for Excel export. |
 | T-19 | Ad event volume | Impression writes may far exceed business writes. | Raw events go to a TTL `ad_events` collection through a Redis-buffered batch writer, and are rolled up hourly into `ad_stats_hourly`. Spend is debited from the hourly roll-up, never per event inside a transaction. |
+| T-24 | Public SEO rendering (2026-12-06) | §11.6 planned headless-Chromium prerendering; the Hostinger Node host has no Chromium. | **Server-side block rendering in `server.js`:** for any public path the Node server asks `CmsService.seoSnapshot(path)` (60 s in-process cache) for the published page and injects its `<title>`, meta description, canonical, Open Graph tags and a plain-HTML rendering of the blocks into `index.html`; the SPA then renders over it. `/sitemap.xml` and `/robots.txt` are generated from published pages. No prerender job, no stored HTML. |
 
 ---
 
@@ -470,9 +471,12 @@ Scheduler: ACTIVE and (endAt <= now or spent >= budget or impressions >= cap)
 ### 11.6 Public site rendering and SEO (SRS open item O-01)
 The SPA stays as it is for the portals. For public CMS routes, a prerender job in the worker renders each published page to static HTML with headless Chromium (the same engine as T-12 PDFs) and writes it to storage. Nginx serves the prerendered file to crawlers and first loads, and the SPA hydrates over it. The prerender job also generates `sitemap.xml` and `robots.txt`.
 
+**As built (Phase 9, 2026-12-06):** no prerender job; see T-24. Crawlers and first loads get server-rendered head tags and block HTML from `server.js`. Coded pages (home, `/services/:slug`, request-a-quote, advertise, become-a-provider) stay coded but a published CMS page at the same path replaces home and category pages. Media is served same-origin from `GET /api/v1/public/cms/media/:id` (immutable, one-year cache) rather than a CDN bucket.
+
 ### 11.7 Notifications additions
 - A **push** channel (Web Push with VAPID) joins the channel adapters. Users subscribe from the employee PWA.
 - New template keys cover the events in requirement document §9: duty reminder, attendance issue, payment processed, campaign events and admin alerts.
+- **As built (Phase 9, 2026-12-06):** push mirrors the in-app inbox: every new in-app notification is also pushed to the user's subscriptions (best effort, not part of the SMS/WhatsApp/email fallback chain). Encryption (RFC 8291 aes128gcm) and the VAPID JWT use `node:crypto` only; push endpoints are limited to the FCM, Mozilla, Windows and Apple push services (SSRF guard). SMS, WhatsApp and email providers are chosen by env (`SMS_PROVIDER=http`, `WHATSAPP_PROVIDER=meta`, `EMAIL_PROVIDER=smtp`) and fall back to the console adapters; startup refuses a selected provider with missing settings.
 
 ### 11.8 Web app additions
 - **New route groups:**
