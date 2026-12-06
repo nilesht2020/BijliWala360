@@ -1,4 +1,4 @@
-import { Global, Injectable, Logger, Module } from '@nestjs/common';
+import { Global, Injectable, Logger, Module, Optional } from '@nestjs/common';
 import { AppConfig } from '../config/app-config';
 import { HttpSmsProvider, MetaWhatsAppProvider, SmtpEmailProvider } from './providers';
 
@@ -44,7 +44,19 @@ export const SMS_PROVIDER = Symbol('SMS_PROVIDER');
 export const WHATSAPP_PROVIDER = Symbol('WHATSAPP_PROVIDER');
 export const EMAIL_PROVIDER = Symbol('EMAIL_PROVIDER');
 
-const mask = (to: string) => (to.length > 4 ? `${'*'.repeat(to.length - 4)}${to.slice(-4)}` : to);
+export const mask = (to: string) => (to.length > 4 ? `${'*'.repeat(to.length - 4)}${to.slice(-4)}` : to);
+
+/** `ravi@example.in` -> `r***@example.in`: enough to tell recipients apart in a log. */
+export const maskEmail = (to: string) => {
+  const at = to.indexOf('@');
+  return at > 0 ? `${to[0]}***${to.slice(at)}` : mask(to);
+};
+
+/**
+ * Message bodies and template parameters can hold sign-in codes and personal data, so they are
+ * logged only outside production (log redaction check, Phase 11).
+ */
+const logsBodies = (config?: AppConfig) => !(config?.isProduction ?? process.env.NODE_ENV === 'production');
 
 /** Development adapters: log instead of sending. Message bodies are only logged outside production. */
 @Injectable()
@@ -53,9 +65,15 @@ export class ConsoleSmsProvider implements SmsProvider {
   private seq = 0;
   readonly sent: SmsMessage[] = [];
 
+  constructor(@Optional() private readonly config?: AppConfig) {}
+
   async send(message: SmsMessage): Promise<SendResult> {
     this.sent.push(message);
-    this.logger.log(`to=${mask(message.to)} body="${message.body}"`);
+    this.logger.log(
+      logsBodies(this.config)
+        ? `to=${mask(message.to)} body="${message.body}"`
+        : `to=${mask(message.to)} (${message.body.length} chars)`,
+    );
     this.seq += 1;
     return { providerMessageId: `console-sms-${Date.now()}-${this.seq}` };
   }
@@ -67,11 +85,12 @@ export class ConsoleWhatsAppProvider implements WhatsAppProvider {
   private seq = 0;
   readonly sent: WhatsAppMessage[] = [];
 
+  constructor(@Optional() private readonly config?: AppConfig) {}
+
   async send(message: WhatsAppMessage): Promise<SendResult> {
     this.sent.push(message);
-    this.logger.log(
-      `to=${mask(message.to)} template=${message.templateName} params=${JSON.stringify(message.params)}`,
-    );
+    const params = logsBodies(this.config) ? ` params=${JSON.stringify(message.params)}` : '';
+    this.logger.log(`to=${mask(message.to)} template=${message.templateName}${params}`);
     this.seq += 1;
     return { providerMessageId: `console-wa-${Date.now()}-${this.seq}` };
   }
@@ -85,7 +104,7 @@ export class ConsoleEmailProvider implements EmailProvider {
 
   async send(message: EmailMessage): Promise<SendResult> {
     this.sent.push(message);
-    this.logger.log(`to=${message.to} subject="${message.subject}"`);
+    this.logger.log(`to=${maskEmail(message.to)} subject="${message.subject}"`);
     this.seq += 1;
     return { providerMessageId: `console-email-${Date.now()}-${this.seq}` };
   }

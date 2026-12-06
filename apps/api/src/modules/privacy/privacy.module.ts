@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { Module } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { MongooseModule } from '@nestjs/mongoose';
@@ -8,7 +8,6 @@ import {
   privacyRequestListQuerySchema,
   staffErasureRequestSchema,
   type MyPrivacyView,
-  type Paginated,
   type PrivacyRequestView,
 } from '@bijliwala/contracts';
 import type { AuditContext } from '../../core/audit/audit.service';
@@ -16,6 +15,7 @@ import type { AuthUser } from '../../core/auth/auth.types';
 import { CurrentUser, PlatformOnly, RequirePermissions } from '../../core/auth/decorators';
 import { RateLimit } from '../../core/auth/rate-limit';
 import { ReqContext } from '../../core/http/request-context';
+import { PagedResult } from '../../core/http/response-envelope.interceptor';
 import { ApiZodBody, createZodDto } from '../../core/http/zod';
 import { UsersModule } from '../users/users.module';
 import { PRIVACY_REQUEST_MODEL, privacyRequestSchema } from './schemas';
@@ -76,8 +76,9 @@ export class AdminPrivacyController {
   constructor(private readonly privacy: PrivacyService) {}
 
   @Get()
-  list(@Query() q: ListQuery): Promise<Paginated<PrivacyRequestView>> {
-    return this.privacy.list(q);
+  async list(@Query() q: ListQuery): Promise<PagedResult<PrivacyRequestView>> {
+    const { items, meta } = await this.privacy.list(q);
+    return new PagedResult(items, meta);
   }
 
   @Post()
@@ -96,6 +97,7 @@ export class AdminPrivacyController {
   }
 
   @Post(':id/complete')
+  @HttpCode(200)
   @ApiZodBody(DecisionDto)
   complete(
     @Param('id') id: string,
@@ -107,6 +109,7 @@ export class AdminPrivacyController {
   }
 
   @Post(':id/reject')
+  @HttpCode(200)
   @ApiZodBody(DecisionDto)
   reject(
     @Param('id') id: string,

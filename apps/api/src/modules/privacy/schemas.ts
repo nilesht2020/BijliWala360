@@ -10,7 +10,7 @@ import {
   type UserType,
 } from '@bijliwala/contracts';
 
-/* ---------------------------------------------------------------- privacy_requests (DATABASE §15.12) */
+/* ---------------------------------------------------------------- privacy_requests (DATABASE §15.15) */
 
 export const PRIVACY_REQUEST_MODEL = 'PrivacyRequest';
 

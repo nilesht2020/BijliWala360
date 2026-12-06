@@ -34,6 +34,12 @@ const UserDetailPage = lazy(() =>
   import('@/routes/admin/users').then((m) => ({ default: m.UserDetailPage })),
 );
 const RolesPage = lazy(() => import('@/routes/admin/roles').then((m) => ({ default: m.RolesPage })));
+const PrivacyRequestsPage = lazy(() =>
+  import('@/routes/admin/privacy').then((m) => ({ default: m.PrivacyRequestsPage })),
+);
+const MyPrivacyPage = lazy(() =>
+  import('@/routes/shared/privacy').then((m) => ({ default: m.MyPrivacyPage })),
+);
 const DepartmentsPage = lazy(() =>
   import('@/routes/admin/departments').then((m) => ({ default: m.DepartmentsPage })),
 );
@@ -210,6 +216,12 @@ const notificationsRoute: RouteObject = {
   element: withSuspense(<NotificationsPage />),
 };
 
+/** "Privacy and my data" (DPDP), available in every portal. */
+const privacyRoute: RouteObject = {
+  path: 'privacy',
+  element: withSuspense(<MyPrivacyPage />),
+};
+
 export const routes: RouteObject[] = [
   {
     element: <PublicLayout />,
@@ -252,6 +264,7 @@ export const routes: RouteObject[] = [
         '/admin/users',
         '/admin/roles',
         '/admin/departments',
+        '/admin/privacy-requests',
         '/admin/reports',
         '/admin/audit',
         '/admin/templates',
@@ -328,6 +341,7 @@ export const routes: RouteObject[] = [
       { path: 'users/:id', element: withSuspense(<UserDetailPage />) },
       { path: 'roles', element: withSuspense(<RolesPage />) },
       { path: 'departments', element: withSuspense(<DepartmentsPage />) },
+      { path: 'privacy-requests', element: withSuspense(<PrivacyRequestsPage />) },
       { path: 'reports', element: withSuspense(<ReportsPage />) },
       { path: 'audit', element: withSuspense(<AuditLogPage />) },
       { path: 'templates', element: withSuspense(<TemplatesPage />) },
@@ -352,6 +366,7 @@ export const routes: RouteObject[] = [
       { path: 'advertising/inventory', element: withSuspense(<AdInventoryPage />) },
       { path: 'advertising/payments', element: withSuspense(<AdPaymentsPage />) },
       notificationsRoute,
+      privacyRoute,
     ],
   },
   {
@@ -393,6 +408,7 @@ export const routes: RouteObject[] = [
       { path: 'sites', element: withSuspense(<SitesPage />) },
       { path: 'users', element: withSuspense(<TeamPage />) },
       notificationsRoute,
+      privacyRoute,
     ],
   },
   {
@@ -413,6 +429,7 @@ export const routes: RouteObject[] = [
       { path: 'billing', element: withSuspense(<AdvBillingPage />) },
       { path: 'profile', element: withSuspense(<AdvertiserProfilePage />) },
       notificationsRoute,
+      privacyRoute,
     ],
   },
   {
@@ -442,6 +459,7 @@ export const routes: RouteObject[] = [
       { path: 'complaints/new', element: withSuspense(<NewComplaintPage base="/provider/complaints" />) },
       { path: 'complaints/:id', element: withSuspense(<ComplaintDetailPage base="/provider/complaints" />) },
       notificationsRoute,
+      privacyRoute,
     ],
   },
 ];

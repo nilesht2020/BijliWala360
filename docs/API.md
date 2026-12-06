@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.11 (departments, location scopes and reports 10 (§4.42), Phases 1–7 (§4.38, §4.39), advertiser marketplace 8b (§4.40), geography, CMS and push 9 (§4.41), 5A (§4.26–4.27 partly), work orders (§4.28, §4.37) and advertisement management 8a implemented (§4.36); other v2 endpoints designed in §4.26–4.35) |
+| Version | 0.12 (privacy / DPDP 11 (§4.43), departments, location scopes and reports 10 (§4.42), Phases 1–7 (§4.38, §4.39), advertiser marketplace 8b (§4.40), geography, CMS and push 9 (§4.41), 5A (§4.26–4.27 partly), work orders (§4.28, §4.37) and advertisement management 8a implemented (§4.36); other v2 endpoints designed in §4.26–4.35) |
 | Base URL | `/api/v1` |
 | Swagger | `/api/docs` (generated from the `packages/contracts` Zod schemas) |
 | Source | `SRS.md` v2.0, `ARCHITECTURE.md` v0.2, `DATABASE.md` v0.3 |
@@ -69,6 +69,7 @@ Defined in `packages/contracts/permissions.ts`. ⓢ marks a permission that is a
 | Execution | `attendance.mark` ⓢ, `attendance.proxy` ⓢ, `attendance.review` ⓢ, `attendance.correct`, `complaint.create` ⓢ, `complaint.manage`, `rating.create` ⓢ |
 | Finance | `invoice.read` ⓢ, `invoice.manage`, `payment.create` ⓢ, `payment.record_offline` ⓢ, `payment.verify`, `payment.read` ⓢ, `refund.request`, `refund.approve`, `reconciliation.manage`, `ledger.read` |
 | Reports | `report.read`, `report.export` |
+| Privacy (Phase 11, built 2026-12-06) | `privacy.manage` (Super Admin by default): the erasure request queue. A person's own consent history, export and erasure request need no permission (§4.43). |
 | Advertisement management (Phase 8a, built) | `ad.read`, `ad.manage`, `ad.approve`, `ad.publish`, `ad.campaign.manage`, `ad.placement.manage`, `ad.analytics.read`, `ad.analytics.export`, `ad.settings.manage`, `ad.package.manage` (built early from 8b, 2026-12-04). Endpoints: `docs/ad-management/api-specification.md` |
 | Work orders (v2, built 2026-12-05) | `work_order.read` ⓢ, `work_order.manage`, `work_order.sign` ⓢ. Also `allocation.override_offer` (reserved for FR-OFR-03). Granted: Ops Admin and Sales Executive read and manage; Allocation Approver and Finance Admin read; Company Admin read and sign; Company User read. |
 | Payroll (v2) | `payroll.read`, `payroll.prepare`, `payroll.approve`, `payroll.pay` |
@@ -128,6 +129,7 @@ Defined in `packages/contracts/permissions.ts`. ⓢ marks a permission that is a
 | `SLOT_UNAVAILABLE`, `SLOT_EXCLUSIVE_CONFLICT`, `CREATIVE_INVALID_DIMENSIONS`, `CREATIVE_URL_NOT_ALLOWED`, `CAMPAIGN_NOT_PAYABLE`, `CAMPAIGN_DATES_INVALID`, `BUDGET_BELOW_MINIMUM` | Advertising failures (v2) |
 | `SLUG_TAKEN`, `CMS_BLOCK_INVALID` | CMS failures (v2) |
 | `DEPARTMENT_IN_USE` (409), `REPORT_TOO_LARGE`, `EXPORT_NOT_READY` (409) | Departments and reports (Phase 10, built 2026-12-06; see §4.42) |
+| `PRIVACY_REQUEST_OPEN` (409), `ERASURE_BLOCKED` (422) | Privacy requests (Phase 11, built 2026-12-06; see §4.43) |
 
 ---
 
@@ -771,6 +773,31 @@ How exports run:
 - `DEPARTMENT_IN_USE` (409)
 - `REPORT_TOO_LARGE` (422)
 - `EXPORT_NOT_READY` (409)
+
+
+### 4.43 Privacy (DPDP) (Phase 11, built 2026-12-06)
+SRS §10.4. Data access is the instant self-service export; erasure is a request reviewed by staff.
+
+**The person's own rights** (any signed-in user):
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/me/privacy` → `MyPrivacyView {consents[], requests[], hasOpenRequest, grievanceEmail?}`. Consents come from sign-up terms and wizard declarations (policy code, version, time, IP, user agent). | signed in |
+| GET | `/me/privacy/export` → one JSON document: account, profiles, documents list, assignments, attendance, payments and more. Encrypted values, hashes and storage keys are never included (last four digits only). Audited as `privacy.export`. Rate limited 10 per hour. | signed in |
+| POST | `/me/privacy/erasure-requests` `{reason?, confirm: true}` → 201 `PrivacyRequestView`. 409 `PRIVACY_REQUEST_OPEN` while one is pending. Rate limited 5 per hour. | signed in |
+| DELETE | `/me/privacy/erasure-requests/:id`: withdraw a pending request (someone else's → 404) | signed in |
+
+**Staff queue** (`@PlatformOnly`):
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/admin/privacy-requests?status&q&page&pageSize` → paginated `PrivacyRequestView` (pending ones carry `blockers[]`) | `privacy.manage` |
+| POST | `/admin/privacy-requests` `{userId, reason}`: record a request received by email or letter | `privacy.manage` |
+| GET | `/admin/privacy-requests/:id` | `privacy.manage` |
+| POST | `/admin/privacy-requests/:id/complete` `{note}` → 200. 422 `ERASURE_BLOCKED` while a blocker remains (`LAST_SUPER_ADMIN`, `ACTIVE_ASSIGNMENTS`, `UNPAID_PAYROLL`). Anonymises in one transaction and returns `summary` counts. | `privacy.manage` |
+| POST | `/admin/privacy-requests/:id/reject` `{note}` → 200; the person sees the note | `privacy.manage` |
+
+**Errors:** `PRIVACY_REQUEST_OPEN` (409), `ERASURE_BLOCKED` (422).
+
+**Release tooling (not HTTP):** `pnpm --filter @bijliwala/api launch:check` (go-live check of the environment), `db:backup` and `db:restore` scripts (docs/handover/BACKUP_RESTORE.md).
 
 
 ## 5. Worked Examples

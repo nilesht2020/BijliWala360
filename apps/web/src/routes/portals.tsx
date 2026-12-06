@@ -84,6 +84,12 @@ export const ADMIN_NAV: NavItem[] = [
   { to: '/admin/users', label: 'Users', icon: Users, permission: 'user.read' },
   { to: '/admin/roles', label: 'Roles', icon: KeyRound, permission: 'role.manage' },
   { to: '/admin/departments', label: 'Departments', icon: Network, permission: 'user.read' },
+  {
+    to: '/admin/privacy-requests',
+    label: 'Privacy requests',
+    icon: ShieldCheck,
+    permission: 'privacy.manage',
+  },
   { to: '/admin/audit', label: 'Audit log', icon: ScrollText, permission: 'audit.read' },
   {
     to: '/admin/templates',

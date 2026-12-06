@@ -28,11 +28,11 @@ The work is delivered **in phases**, but the database and architecture are desig
 | §6 Manpower operations | Jobs, work orders, matching, invitations, proposals, assignments, double-booking guard, replacements (5, 2026-12-05) | — (attendance-driven tracking built in 6) |
 | §7 Attendance and payroll | Attendance, leave, corrections, no-show alerts, summaries (6, 2026-12-05); payroll runs, approval, payslips, vendor statements (7, 2026-12-05) | Statutory payroll rules beyond configured components; bank payout API |
 | §8 Payments | Razorpay, webhooks, ledger and refunds for registration fees; invoices, client payments, refunds, reconciliation, ageing (7, 2026-12-05) | Settlement matching (advertiser payments built in 8b, 2026-12-05) |
-| §9 Notifications | Templates, in-app inbox, preferences, console adapters | Built (9, 2026-12-06): HTTP SMS, WhatsApp Cloud API and SMTP adapters, web push, duty reminder. Provider accounts and DLT templates to be set up before launch → **11** |
+| §9 Notifications | Templates, in-app inbox, preferences, console adapters | Built (9, 2026-12-06): HTTP SMS, WhatsApp Cloud API and SMTP adapters, web push, duty reminder. Provider accounts and DLT templates: launch step (setup guide in docs/handover/INTEGRATIONS.md, 2026-12-06) |
 | §10 Website structure | Home, login, become-a-provider, request-a-quote, service pages | Built (9, 2026-12-06): CMS-driven pages for all of FR-WEB-01, portal sign-in pages, sitemap and robots (Advertise With Us and the advertiser portal built in 8b, 2026-12-05) |
-| §13 Security | ASVS-style controls, MFA for admins, rate limits, IDOR guards, audit | Geo-scoped access and sensitive permission families built (10, 2026-12-06). Full security test → **11** |
+| §13 Security | ASVS-style controls, MFA for admins, rate limits, IDOR guards, audit | Geo-scoped access and sensitive permission families built (10, 2026-12-06). Security review, IDOR sweep, log redaction, dependency upgrades and DPDP rights built (11, 2026-12-06); external penetration test before launch |
 | §16 Acceptance | AC-01 to AC-09 built (AC-06 to AC-09 on 2026-12-05) | See SRS §19.3 |
-| §17 Handover | — | **11** |
+| §17 Handover | Handover pack in docs/handover/ (11, 2026-12-06) | Handed over at sign-off with the credentials process |
 
 
 ## Context
@@ -64,7 +64,44 @@ There is no existing code to reuse. Everything below is new, and every module us
 | 8b Advertiser marketplace | ✅ Done (2026-12-05) | Advertisers, inventory, campaign wizard and review, payment, scheduling, advertiser portal. See "Phase 8b delivery notes" |
 | 9 CMS, geography, public site, portals | ✅ Done (2026-12-06) | See "Phase 9 delivery notes" below |
 | 10 Departments, scoped RBAC, reports | ✅ Done (2026-12-06) | See "Phase 10 delivery notes" below |
-| 11 Hardening, UAT, launch, handover | ⏭ Next | Security, performance, UAT, production deployment, handover pack |
+| 11 Hardening, UAT, launch, handover | ✅ Built (2026-12-06); launch steps open | See "Phase 11 delivery notes" below. UAT, staging load tests, production infrastructure and provider accounts remain |
+
+### Phase 11 delivery notes (2026-12-06)
+Everything that can be built and checked in the repository is done. The remaining launch steps need the client's accounts, staging and people, and are listed under "Open launch steps" below.
+
+- **DPDP (SRS §10.4):** the privacy module (`modules/privacy`, contracts `privacy.ts`) with consent history, self-service JSON export and erasure requests, reviewed by staff with `privacy.manage` in **Admin › Privacy requests**. Every portal has a shield icon in the header that opens **Privacy and my data** (`routes/shared/privacy.tsx`). Erasure details: DATABASE §15.15. Endpoints: API §4.43.
+  - Fixes made while finishing: the staff list now returns the standard paginated envelope; complete and reject return 200; a test enrolled an authenticator with a code from the future.
+- **Security review:** `docs/handover/SECURITY_REVIEW.md` (OWASP ASVS L2 by chapter).
+  - The IDOR sweep `tenant-isolation.int-spec.ts` makes 68 cross-tenant and cross-role attempts; all were refused.
+  - **Log redaction fix:** the console SMS and WhatsApp adapters logged message bodies, including sign-in codes, in production. Bodies are now logged only outside production, emails are masked, the pino redaction list gained mobile, email, TOTP, MFA token, secret, IFSC and the Razorpay signature header, and signed URL tokens are masked.
+  - **Dependency audit:** 84 advisories down to 8. Upgraded NestJS 11.2.12, Mongoose 8.24.12, AWS SDK 3.1185, Swagger 11.4.8, axios 1.22.0 and React Router 6.30.6. The 8 left need Zod 4 or React Router 7 (accepted risks with mitigations; plan after launch).
+- **Accessibility:** axe-core runs in the Vitest page tests (`a11y.test.tsx`, WCAG 2.1 A/AA, colour contrast excluded in jsdom).
+  - Deviation: the plan said axe in Playwright. Playwright is not installed, so the browser pass with colour contrast moves to UAT.
+- **Load tests:** k6 scripts in `infra/k6/` with the NFR-PERF-01 thresholds (public site, portal reads, portal writes). They have not been run yet; they need staging.
+- **Backup and restore:** `scripts/backup-db.mjs` and `scripts/restore-db.mjs` (also `db:backup` and `db:restore`). The backup is gzipped canonical EJSON per collection plus a manifest, and includes GridFS files. Restore checks `--confirm`, refuses non-empty collections without `--drop` and compares counts.
+  - `scripts/backup-drill.mjs` passed every check on 2026-12-06. The runbook also covers Atlas Cloud Backup.
+- **Release tooling:**
+  - `launch:check` (`core/config/launch-readiness.ts`) lists blockers and warnings for go-live: test sign-in shortcuts, test Razorpay keys, console SMS, local storage, no scanner and a local base URL.
+  - `scripts/seed-uat.mjs` seeds the UAT cast through the API and refuses non-staging hosts.
+- **Public site polish:** CMS images decode asynchronously (they already lazy-load and are cached for a year). SEO tags, sitemap and robots were built in Phase 9.
+- **Handover pack:** `docs/handover/`, with README, RUNBOOK, ENVIRONMENT, INTEGRATIONS, BACKUP_RESTORE, SECURITY_REVIEW, TEST_REPORT, UAT_SCRIPTS, TRAINING, THIRD_PARTY_COSTS and CREDENTIALS_HANDOVER.
+- **Tests:** API `privacy.int-spec.ts` (4), `tenant-isolation.int-spec.ts` (2), `log-redaction.spec.ts` (5), `launch-readiness.spec.ts` (4); web `privacy.test.tsx` (3), `a11y.test.tsx` (4). Totals: see TEST_REPORT.
+- **Open launch steps (need the client or staging):**
+  - Remove the test sign-in shortcuts on the live host.
+  - Production infrastructure: Redis plus the worker, and ClamAV. Shared Node hosting cannot run them.
+  - Razorpay live keys and webhook.
+  - DLT templates and SMS gateway, approved WhatsApp templates, SMTP.
+  - Run the UAT scripts and k6 on staging.
+  - An external penetration test.
+  - Training sessions.
+  - The credentials handover.
+- **Still not built (carried over):**
+  - Ad impression and click recording.
+  - Vendor worker logins (T-10).
+  - Vendor plan upgrades.
+  - Razorpay settlement matching.
+  - Complaint links to payments and invoices.
+  - Per-list location tests (RPT-05).
 
 ### Phase 10 delivery notes (2026-12-06)
 - **Departments (FR-DEP-01):** `departments` in `modules/users/departments.ts`, `packages/contracts/src/departments.ts`.

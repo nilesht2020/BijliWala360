@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { ChevronDown, LogOut, Menu, X } from 'lucide-react';
+import { ChevronDown, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
 import { APP_NAME, APP_TAGLINE, APP_WORDMARK, type CmsMenuItem, type Permission } from '@bijliwala/contracts';
 import { Fragment, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
@@ -347,6 +347,7 @@ export function AppShell({
             <Menu />
           </Button>
           <div className="flex-1" />
+          <PrivacyLink notificationsPath={notificationsPath} />
           <NotificationBell to={notificationsPath} />
           {user && <span className="hidden text-sm font-medium sm:inline">{user.name}</span>}
           <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => void signOut()}>
@@ -356,6 +357,17 @@ export function AppShell({
         <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">{children ?? <Outlet />}</main>
       </div>
     </div>
+  );
+}
+
+/** Header link to the portal's "Privacy and my data" page (a sibling of its notifications page). */
+function PrivacyLink({ notificationsPath }: { notificationsPath: string }) {
+  return (
+    <Button asChild variant="ghost" size="icon" aria-label="Privacy and my data">
+      <Link to={notificationsPath.replace(/notifications$/, 'privacy')}>
+        <ShieldCheck />
+      </Link>
+    </Button>
   );
 }
 
@@ -392,6 +404,7 @@ export function ProviderMobileLayout({
             ))}
           </nav>
           <div className="flex items-center gap-1">
+            <PrivacyLink notificationsPath={notificationsPath} />
             <NotificationBell to={notificationsPath} />
             <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => void signOut()}>
               <LogOut />

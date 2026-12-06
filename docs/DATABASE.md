@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.6 (Phases 1–10 collections implemented, including departments and report exports (§15.14), including work orders, the allocation core (§15.9) and execution (§15.10); other v2 collections designed in §15) |
+| Version | 0.7 (Phases 1–11 collections implemented, including privacy requests (§15.15), including departments and report exports (§15.14), including work orders, the allocation core (§15.9) and execution (§15.10); other v2 collections designed in §15) |
 | Date | 2026-11-18 |
 | Source | `SRS.md` v2.0, `ARCHITECTURE.md` v0.2, `bijli wala .docx` §11 |
 
@@ -982,3 +982,21 @@ This is what was built for §15.2 (departments part) and §12 `report_exports`.
   - `report.exportMaxRows` (100,000)
   - `report.exportRetentionDays` (7)
   - `report.receivablesAgeingBucketsDays` ([30, 60, 90])
+
+### 15.15 Privacy requests (Phase 11, built 2026-12-06)
+SRS §10.4 (DPDP Act 2023). API: API.md §4.43.
+
+| Collection | Key fields | Indexes |
+|---|---|---|
+| `privacy_requests` | `requestNo` (prefix `privacy.requestPrefix`), `type` (ERASURE), `status` (PENDING, COMPLETED, REJECTED, CANCELLED), `channel` (SELF, STAFF), `userId`, `userName` and `userType` (snapshot, kept after anonymisation), `reason?`, `requestedBy`, `dueBy` (requested + `privacy.responseDays`), `decidedAt?`, `decidedBy?`, `decidedByName?`, `decisionNote?`, `summary?` (counts of what erasure changed), `version` | U `{requestNo}`, `{status, dueBy}`, `{userId, createdAt:-1}`, U partial `{userId, type}` where `status = PENDING` (one open request per person) |
+
+- **Consent records** are the existing `users.consent[]` (sign-up terms) and `professionals.declarations[]` (wizard); nothing new is stored. They survive erasure as proof of consent.
+- **Erasure (one transaction):**
+  - `users`: name replaced, mobile, email, password, MFA and departments removed, status `DEACTIVATED`, `erasedAt` set; role assignments revoked; refresh tokens, in-app notifications, notification preferences and push subscriptions deleted; OTP challenges for the mobile deleted.
+  - `professionals`: personal, address, bank, identity, qualification and emergency-contact fields cleared; `persons`: hashes cleared so the same ID number or mobile can register again later.
+  - `documents` owned by the profile are deleted (files removed from storage after the commit; a failed file delete is logged and does not undo the erasure).
+  - `attendance_records` stay (they back invoices and wages) without location or selfie; the raiser's name on complaints and the contact details on public enquiry leads are redacted.
+  - Company, vendor and advertiser **business** records (legal name, PAN, GSTIN, sites) are not erased with a person's account: they belong to the organisation. Only the person's own account is anonymised.
+  - Invoices, payments, payroll lines, ledger entries and audit logs are **kept** (legal retention) and point at the anonymised account.
+- **Blockers** (checked before erasure): the last active Super Admin, live assignments, unpaid payroll lines.
+- **Configuration (`business_config`):** `privacy.requestPrefix`, `privacy.responseDays`, `privacy.grievanceEmail`.

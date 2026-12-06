@@ -603,6 +603,7 @@ All reports can be filtered by date, company, category and location, and exporte
 
 ### 10.4 Privacy and Compliance
 - DPDP Act 2023: consent capture at sign-up, purpose limitation, and data export or deletion requests. Deletion anonymises PII but keeps financial and audit records as the law requires.
+- **Built (Phase 11, 2026-12-06):** every user's "Privacy and my data" page shows their consent history, downloads all data held about them as one JSON file (secrets masked), and raises an erasure request; staff with `privacy.manage` review requests in Admin › Privacy requests (respond-by date `privacy.responseDays`, blockers for the last Super Admin, live assignments and unpaid payroll). Erasure anonymises the account in one transaction and keeps financial, attendance and audit records (DATABASE §15.15, API §4.43). Backups expire on schedule so erased data leaves them too (docs/handover/BACKUP_RESTORE.md).
 - GST invoicing compliance.
 - Aadhaar handling: masked copies only. The full number is never stored.
 
@@ -948,10 +949,10 @@ The project is accepted only when all of the following pass in UAT. Status is as
 | AC-17 | Dynamic ad spaces work on all configured pages | Built (Phase 9, 2026-12-06): 7 placements on Home, service category pages and every public page (8a), plus editor-placed `adSlot` blocks on any CMS page. Impression and click recording still pending (8a step 7) |
 | AC-18 | Advertisers can view campaign analytics | Partial: staff dashboard, analytics and export built (8a); no data until impression/click tracking is added; advertiser-facing view built (8b, 2026-12-05) |
 | AC-19 | Super Admin controls all users, permissions and modules | Built (Phase 10, 2026-12-06): departments with role templates, roles scoped to a state or city, user filters by role, department, state and city, separate finance, document and export permissions |
-| AC-20 | Data is protected with proper access control | Built for existing modules; enforced for each new module (Phase 5: tenant-scoped work orders, invitations and assignments, tested). Phase 10 (2026-12-06): state/city-scoped admins see only records in their locations (404 outside them); routes without a location filter refuse location-limited permissions. Full security review in Phase 11 |
+| AC-20 | Data is protected with proper access control | Built for existing modules; enforced for each new module (Phase 5: tenant-scoped work orders, invitations and assignments, tested). Phase 10 (2026-12-06): state/city-scoped admins see only records in their locations (404 outside them); routes without a location filter refuse location-limited permissions. Phase 11 (2026-12-06): security review, cross-tenant IDOR sweep, log redaction fix and dependency upgrades (docs/handover/SECURITY_REVIEW.md); external penetration test recommended before launch |
 | AC-21 | All dashboards display actual database records | Built (checked 2026-12-06): admin, company, provider, vendor and advertiser dashboards read live records. Admin Reports hub (14 reports, charts, CSV/XLSX export) and dashboard KPI tiles built (Phase 10, 2026-12-06) |
-| AC-22 | All modules work on desktop and mobile | Ongoing |
-| AC-23 | Complete source code and documentation are delivered | Phase 11 |
+| AC-22 | All modules work on desktop and mobile | Built: responsive layouts, mobile-first provider portal; automated axe accessibility checks (Phase 11, 2026-12-06). Final check on real phones in UAT |
+| AC-23 | Complete source code and documentation are delivered | Built (2026-12-06): handover pack in `docs/handover/` (runbook, environment, integrations, backup and restore, security review, test report, UAT scripts, training, costs, credentials process). Delivered at sign-off |
 
 ### 19.4 Handover (requirement doc §17)
 The following are handed over:
@@ -968,6 +969,8 @@ The following are handed over:
 - source code and IP rights as agreed in the contract
 
 All third-party, hosting, API and maintenance costs must be disclosed separately. No hidden recurring service dependency is added without client approval.
+
+**As built (Phase 11, 2026-12-06):** the handover pack is in `docs/handover/` (index in its README, mapped item by item to this list). Costs: `docs/handover/THIRD_PARTY_COSTS.md`. Credentials: `docs/handover/CREDENTIALS_HANDOVER.md` (process only; no secrets in the repository).
 
 ---
 
@@ -990,11 +993,11 @@ All third-party, hosting, API and maintenance costs must be disclosed separately
 | §10 Website structure | 19.1 | Built (Phase 9, 2026-12-06): every FR-WEB-01 page is a CMS page with seed content, portal sign-in pages, sitemap and robots |
 | §11 Database | DATABASE.md | Mapped to MongoDB |
 | §12 Technical architecture | 2.3, ARCHITECTURE.md | Deviation recorded |
-| §13 Security and compliance | 10.3, 10.4, 18.2 | Built for existing modules; geo-scoped access and sensitive permission groups (Phase 10, 2026-12-06); full security review Phase 11 |
+| §13 Security and compliance | 10.3, 10.4, 18.2 | Built: geo-scoped access and sensitive permission groups (Phase 10, 2026-12-06); DPDP privacy rights, security review, IDOR sweep, log redaction and dependency upgrades (Phase 11, 2026-12-06) |
 | §14 UI/UX | 10.7, FR-WEB-03 | Ongoing |
 | §15 Milestones | DEVELOPMENT_PLAN.md | Re-planned |
 | §16 Acceptance criteria | 19.3 | Tracked |
-| §17 Handover | 19.4 | Phase 11 |
+| §17 Handover | 19.4 | Built (Phase 11, 2026-12-06): `docs/handover/`; handed over at sign-off |
 | §18 Commercial and business rules | 9, 19.2 | — |
 | §19 Recommendation (approve UI, ER, workflows and commercial proposal first; phase the work, but design the DB for the whole platform) | DEVELOPMENT_PLAN.md preamble | — |
 

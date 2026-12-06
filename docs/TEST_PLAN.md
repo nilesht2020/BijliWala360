@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.4 (Phase 5 and 6 coverage added) |
-| Date | 2026-12-05 |
+| Version | 0.5 (Phases 7–11 coverage added) |
+| Date | 2026-12-06 |
 | Source | `SRS.md` v2.0 (including the acceptance criteria in §19.3, from `bijli wala .docx` §16), `ARCHITECTURE.md`, `DATABASE.md`, `API.md` |
 
 ---
@@ -374,6 +374,22 @@ API integration tests are in `apps/api/test/modules/departments-reports.int-spec
 | RPT-04 | Reports hub: chart, table with totals, location badge, export request with the current filters, no export buttons without `report.export`; dashboard KPI tiles | Covered (web) |
 | RPT-05 | Location filtering for each individual admin list (professionals, vendors, enquiries, jobs, work orders) | Pending: add one test per list in the Phase 11 security pass |
 
+### 3.24 Hardening, privacy and release status (Phase 11, built 2026-12-06)
+API integration tests: `apps/api/test/modules/privacy.int-spec.ts`, `apps/api/test/modules/tenant-isolation.int-spec.ts`. Unit tests: `apps/api/src/core/log-redaction.spec.ts`, `apps/api/src/core/config/launch-readiness.spec.ts`. Web tests: `apps/web/src/routes/privacy.test.tsx`, `apps/web/src/routes/a11y.test.tsx`. Results: docs/handover/TEST_REPORT.md.
+
+| ID | Scenario | Status |
+|---|---|---|
+| PRV-01 | Consent history (sign-up and declarations) and a data export without encrypted values, hashes or storage keys; the export is audited | Covered |
+| PRV-02 | Erasure request: one open at a time (409), withdraw, staff queue needs `privacy.manage` (403), blocked while a live assignment exists (422), completion anonymises the account, deletes documents and keeps attendance without location | Covered |
+| PRV-03 | Staff record an emailed request and reject it with a note the person sees; the last Super Admin cannot be erased | Covered |
+| PRV-04 | Privacy page: erasure only after the confirmation tick; staff queue disables "Erase" while blockers remain; reject sends the note; the queue is hidden without `privacy.manage` | Covered (web) |
+| SEC-01 | IDOR sweep: another company, a technician and a signed-out caller try 16 reads and writes on a company's enquiries, quotations, jobs, work orders, sites and invoices, plus 10 staff endpoints; every attempt is 401/403/404, nothing changes, and lists never include another tenant's records | Covered |
+| SEC-02 | Log redaction: structured logs hide credentials, codes, mobile, email, bank and ID values; signed URL tokens masked; console message adapters log no bodies or template parameters in production (NFR-S03) | Covered (unit) |
+| SEC-03 | Launch check: test sign-in shortcuts, test Razorpay keys, console SMS, local storage and a local base URL are blockers; conveniences are warnings | Covered (unit) |
+| A11Y-01 | axe-core WCAG 2.1 A/AA rules (except colour contrast, which needs a browser) on the sign-in page, the technician privacy page (mobile layout) and the admin privacy queue; plus a guard test proving axe reports a violation | Covered (web, jsdom). Browser pass with contrast: pending in UAT |
+| BKP-01 | Backup and restore drill: types, indexes (unique, partial), GridFS bytes, refusal of a wrong `--confirm` and of overwriting without `--drop` (`apps/api/scripts/backup-drill.mjs`) | Covered (script) |
+| PERF-01 | k6 scripts for public, portal-read and portal-write load against NFR-PERF-01 (`infra/k6/`) | Scripts ready; run on staging pending |
+
 ## 3A. Acceptance Criteria Coverage (requirement document §16)
 Each acceptance criterion in SRS §19.3 maps to at least one automated test and one UAT script:
 
@@ -385,9 +401,10 @@ Each acceptance criterion in SRS §19.3 maps to at least one automated test and 
 | AC-09 | E2E-05, 3.10; built coverage in 3.19 |
 | AC-10, AC-11 | PAY-01–05, E2E-05, E2E-10; built coverage in 3.20 |
 | AC-12 – AC-18 | 8a: ADM-01–10 (3.17). 8b: ADV-01–11 (3.21, built 2026-12-05). CMS-placed ad slots render through the same `Advertisement` component (no separate test yet). E2E-11 pending |
-| AC-19, AC-20 | SCP-01–03, DEP-01–02 (3.23, built 2026-12-06), 3.8 |
+| AC-19, AC-20 | SCP-01–03, DEP-01–02 (3.23, built 2026-12-06), SEC-01 tenant sweep and PRV-01–04 (3.24, built 2026-12-06), 3.8 |
 | AC-21 | Dashboard smoke tests assert data comes from the API (no static fixtures in production builds): `admin/dashboard.test.tsx`, `admin/reports.test.tsx` (reports hub and KPI tiles), advertiser and portal tests |
-| AC-22 | All E2E journeys at 360 px and desktop |
+| AC-22 | All E2E journeys at 360 px and desktop; A11Y-01 (3.24) |
+| AC-23 | Handover pack in `docs/handover/` (TEST_REPORT, RUNBOOK, BACKUP_RESTORE, SECURITY_REVIEW, UAT_SCRIPTS) |
 
 ---
 

@@ -98,6 +98,7 @@ function HeroBlock({ block, first }: { block: Extract<CmsBlock, { type: 'hero' }
             alt=""
             className="aspect-[4/3] w-full rounded-2xl object-cover shadow-sm"
             loading={first ? 'eager' : 'lazy'}
+            decoding="async"
           />
         )}
       </div>
@@ -286,6 +287,7 @@ function Block({ block, first, pageCategory }: { block: CmsBlock; first: boolean
                       src={cmsMediaUrl(card.imageMediaId)}
                       alt=""
                       loading="lazy"
+                      decoding="async"
                       className="aspect-video w-full rounded-t-xl object-cover"
                     />
                   )}
@@ -350,6 +352,7 @@ function Block({ block, first, pageCategory }: { block: CmsBlock; first: boolean
             src={cmsMediaUrl(block.mediaId)}
             alt={block.alt ?? ''}
             loading="lazy"
+            decoding="async"
             className="w-full rounded-xl"
           />
           {block.caption && (

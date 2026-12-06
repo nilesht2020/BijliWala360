@@ -20,7 +20,7 @@ describe('Privacy (DPDP)', () => {
       imports: [UsersModule, AuthModule, NotificationsModule, PrivacyModule],
     });
     superToken = await adminSignIn(t, t.agent(), await seedAdmin(t, ['SUPER_ADMIN']));
-    opsToken = await adminSignIn(t, t.agent(), await seedAdmin(t, ['OPS_ADMIN']), 2);
+    opsToken = await adminSignIn(t, t.agent(), await seedAdmin(t, ['OPS_ADMIN']));
   });
 
   afterAll(() => t.close());

@@ -9,11 +9,20 @@ import { AppConfig } from '../config/app-config';
 export const REDACT_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',
+  'req.headers["x-razorpay-signature"]',
   'res.headers["set-cookie"]',
   '*.password',
   '*.passwordHash',
   '*.otp',
   '*.code',
+  '*.totp',
+  '*.secret',
+  '*.totpSecret',
+  '*.mfaToken',
+  '*.mobile',
+  '*.phone',
+  '*.email',
+  '*.ifsc',
   '*.token',
   '*.refreshToken',
   '*.accessToken',
@@ -23,6 +32,15 @@ export const REDACT_PATHS = [
   '*.pan',
   '*.razorpay_signature',
 ];
+
+/**
+ * Signed tokens travel in a few URL paths (invitation deep links, ad click redirects); pino-http
+ * logs `req.url`, so the token segment is masked before logging.
+ */
+const TOKEN_PATHS = /^(\/api\/v1\/(?:i|public\/ads\/click))\/[^/?#]+/;
+export function maskUrl(url: string | undefined): string | undefined {
+  return url?.replace(TOKEN_PATHS, '$1/[REDACTED]');
+}
 
 @Module({
   imports: [
@@ -41,6 +59,9 @@ export const REDACT_PATHS = [
               : `req_${randomUUID()}`;
           },
           customProps: () => ({ service: 'api' }),
+          serializers: {
+            req: (req: { url?: string }) => ({ ...req, url: maskUrl(req.url) }),
+          },
           autoLogging: { ignore: (req: IncomingMessage) => req.url?.startsWith('/health') ?? false },
           transport: config.env.LOG_PRETTY
             ? { target: 'pino-pretty', options: { singleLine: true } }
