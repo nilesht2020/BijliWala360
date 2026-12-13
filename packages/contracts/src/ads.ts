@@ -148,9 +148,9 @@ export const AD_PLACEMENT_REGISTRY: readonly AdPlacementDefinition[] = [
   },
   {
     placementId: 'AD_HOME_MIDDLE',
-    name: 'Home — between services and projects',
-    description: 'Banner or native card between the Services and Projects sections.',
-    location: 'Home page, after Services',
+    name: 'Home — services spotlight',
+    description: 'Banner or native card under the Services carousel, before the Budget Planner.',
+    location: 'Home page, under Services',
     pages: ['home'],
     recommendedSize: { width: 970, height: 250 },
     defaults: {
@@ -162,9 +162,9 @@ export const AD_PLACEMENT_REGISTRY: readonly AdPlacementDefinition[] = [
   },
   {
     placementId: 'AD_HOME_BOTTOM',
-    name: 'Home — before blog',
-    description: 'Up to two native cards between the Testimonials and Blog sections.',
-    location: 'Home page, after Testimonials',
+    name: 'Home — after blog',
+    description: 'Up to two native cards between the Blog and Locations sections.',
+    location: 'Home page, after the Blog',
     pages: ['home'],
     recommendedSize: { width: 600, height: 314 },
     defaults: {

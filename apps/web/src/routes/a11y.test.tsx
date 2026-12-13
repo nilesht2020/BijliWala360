@@ -35,6 +35,23 @@ const server = setupServer(
   mswHttp.get(`${base}/auth/me`, () => ok(me)),
   mswHttp.get(`${base}/notifications/unread-count`, () => ok({ count: 2 })),
   mswHttp.get(`${base}/me/privacy`, () => ok(overview)),
+  mswHttp.get(`${base}/public/cms/page`, () => HttpResponse.json({ success: false }, { status: 404 })),
+  mswHttp.get(`${base}/public/site`, () => HttpResponse.json({ success: false }, { status: 404 })),
+  mswHttp.get(`${base}/public/categories`, () =>
+    ok([
+      {
+        id: 'c'.repeat(24),
+        slug: 'electrical',
+        name: 'Electrical',
+        parentId: null,
+        level: 1,
+        displayOrder: 1,
+        isActive: true,
+      },
+    ]),
+  ),
+  mswHttp.get(`${base}/public/geo/states`, () => ok([])),
+  mswHttp.get(`${base}/public/ads/:placementId`, () => ok({ ads: [] })),
   mswHttp.get(`${base}/admin/privacy-requests`, () =>
     HttpResponse.json({ success: true, data: [], meta: { page: 1, pageSize: 20, total: 0, totalPages: 0 } }),
   ),
@@ -96,6 +113,77 @@ describe('accessibility (axe-core, WCAG 2.1 AA)', () => {
       </main>,
     );
     expect((await seriousViolations()).join(' | ')).toMatch(/button-name/);
+  });
+
+  it('home page (header, hero, carousel, forms, footer)', async () => {
+    renderAt('/');
+    await screen.findByRole('heading', { level: 1 }, { timeout: 5000 });
+    await screen.findAllByRole('link', { name: 'Electrical' });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('about page', async () => {
+    renderAt('/about');
+    await screen.findByRole('heading', { level: 1, name: 'About BijliWala360' }, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('how it works page', async () => {
+    renderAt('/how-it-works');
+    await screen.findByRole('heading', { level: 1 }, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('contact page', async () => {
+    renderAt('/contact');
+    await screen.findByRole('form', { name: 'Contact form' }, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('services page', async () => {
+    renderAt('/services');
+    await screen.findAllByRole('article', {}, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('service enquiry page', async () => {
+    renderAt('/service-enquiry?trade=hvac');
+    await screen.findByRole('form', { name: 'Service enquiry' }, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('electrical services page', async () => {
+    renderAt('/electrical-services');
+    await screen.findByRole('heading', { level: 1, name: 'Electrical services' }, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('technical manpower page', async () => {
+    renderAt('/technical-manpower');
+    await screen.findByRole('form', { name: 'Share your requirement' }, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('industries page', async () => {
+    renderAt('/industries');
+    await screen.findByRole(
+      'heading',
+      { level: 1, name: 'Industries & On-Site Environments' },
+      { timeout: 5000 },
+    );
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('service enquiry page — industry and electrical forms', async () => {
+    renderAt('/service-enquiry?for=industry&industry=healthcare');
+    await screen.findByLabelText('Industry Sector *', {}, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('advertise page', async () => {
+    renderAt('/advertise');
+    await screen.findByRole('form', { name: 'Campaign inquiry' }, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
   });
 
   it('sign-in page', async () => {

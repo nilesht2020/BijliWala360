@@ -65,12 +65,6 @@ export const LOGIN_PORTALS = {
     type: 'COMPANY',
     text: 'Businesses: enquiries, staff, attendance and invoices.',
   },
-  vendor: {
-    label: 'Vendor',
-    title: 'Vendor sign-in',
-    type: 'VENDOR',
-    text: 'Contractors: your workers, offers and payments.',
-  },
   advertiser: {
     label: 'Advertiser',
     title: 'Advertiser sign-in',
@@ -79,6 +73,12 @@ export const LOGIN_PORTALS = {
   },
 } as const satisfies Record<string, { label: string; title: string; type: SelfSignupUserType; text: string }>;
 export type LoginPortal = keyof typeof LOGIN_PORTALS;
+
+/**
+ * Account types a new user can pick on this page. Vendor sign-up is no longer offered on the website;
+ * existing vendor accounts still sign in here and are sent to their own portal.
+ */
+const WEB_SIGNUP_TYPES = SELF_SIGNUP_USER_TYPES.filter((t) => t !== 'VENDOR');
 
 function PortalSwitcher({ current }: { current?: LoginPortal }) {
   return (
@@ -124,8 +124,8 @@ export default function LoginPage() {
   const asParam = search.get('as')?.toUpperCase();
   const presetType: SelfSignupUserType = portal
     ? LOGIN_PORTALS[portal].type
-    : (SELF_SIGNUP_USER_TYPES.find((t) => t === asParam) ?? 'COMPANY');
-  const signupTypes = portal ? [LOGIN_PORTALS[portal].type] : SELF_SIGNUP_USER_TYPES;
+    : (WEB_SIGNUP_TYPES.find((t) => t === asParam) ?? 'COMPANY');
+  const signupTypes = portal ? [LOGIN_PORTALS[portal].type] : WEB_SIGNUP_TYPES;
 
   const finish = async (accessToken: string, user: SessionUser) => {
     await signIn(accessToken, user);

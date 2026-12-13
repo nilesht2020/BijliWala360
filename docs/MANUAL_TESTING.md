@@ -1,10 +1,12 @@
 # Manual testing by role
 
-A step-by-step guide to testing Bijli Wala by hand, one role at a time. Written 2026-12-05 after Phase 8b, expanded 2026-12-06.
+A step-by-step guide to testing Bijli Wala by hand, one role at a time. Written 2026-12-05 after Phase 8b, expanded 2026-12-06, and updated 2026-12-07 for Phases 9 to 11 (website CMS, locations, departments, location-limited roles, reports, privacy).
 
-The steps follow the business flow, because most roles need data created in an earlier step. Do them in order the first time. Steps 2 to 6 were written from the code and have not yet been clicked through in a browser. If a screen does not match this guide, note it in the [results log](#results-log).
+The steps follow the business flow, because most roles need data created in an earlier step. Do them in order the first time. Steps 2 to 9 were written from the code and have not yet been clicked through in a browser. If a screen does not match this guide, note it in the [results log](#results-log).
 
-The 19 built-in roles are defined in `packages/contracts/src/roles.ts`. The menus come from `apps/web/src/routes/portals.tsx`.
+The 20 built-in roles are defined in `packages/contracts/src/roles.ts`. The menus come from `apps/web/src/routes/portals.tsx`.
+
+For the client's own acceptance testing on staging, use [docs/handover/UAT_SCRIPTS.md](handover/UAT_SCRIPTS.md) instead. This guide is for the development team and goes deeper into refusals and edge cases.
 
 **How to read each step**
 
@@ -32,14 +34,20 @@ If mongod fails with "Invalid featureCompatibilityVersion", the existing data wa
 MONGOD=$(ls ~/.cache/mongodb-binaries/mongod-x64-win32-7.0.24.exe) bash .claude/skills/run-app/start-mongo.sh
 ```
 
-On an empty database the API seeds a starter service catalogue (Electrical, HVAC, Carpentry, security and others, each with a skill) and the default registration plans. You do not need to create these by hand.
+On an empty database the API seeds, so you do not need to create these by hand:
+
+- a starter service catalogue (Electrical, HVAC, Carpentry, security and others, each with a skill) and the default registration plans;
+- the location masters: all 36 states and union territories with their GST codes, and about 130 major cities with district, PIN code and coordinates;
+- the public website pages (about, services, industries, locations and city pages, contact, FAQs, privacy policy, terms and others) and the header and footer menus;
+- the ten standard departments (Recruitment, HR, Operations, Sales and so on) with their starting roles.
 
 ### Sign-in
 
 - **Mobile sign-in** (`/login`): for companies, professionals, vendors and advertisers. Use any `+91` number.
   - With `DEV_FIXED_OTP=123456` no SMS is needed. The code is always **123456**, and the sign-in page shows it with a **Use it** button.
-  - Without it, a random code is printed in the API console.
+  - Without it, a random code is printed in the API console. (Outside production only. In production the console never prints message bodies, so sign-in codes do not appear in the logs.)
   - A new number is asked "What best describes you?": **A business**, **A professional**, **A vendor or contractor** or **An advertiser**. This choice cannot be changed later, so use a fresh number for each account type.
+  - **Portal sign-in pages:** `/login/employee` (professionals), `/login/client` (companies), `/login/vendor` and `/login/advertiser`. They use the same code sign-in, show a row of portal buttons plus an **Admin** link, and a new number signing up there can only choose that portal's account type. After sign-in, everyone lands in their own portal whichever page they used.
 - **Staff sign-in** (`/admin/login`): email and password, then an authenticator code.
   - With `DEV_FIXED_TOTP=123456`, the code screen still appears, and `123456` is accepted both when setting up the authenticator (scan the QR code or skip it, then type `123456`) and at every sign-in.
   - Or skip the code screen entirely with `DEV_SKIP_ADMIN_MFA=true` instead.
@@ -51,6 +59,9 @@ On an empty database the API seeds a starter service catalogue (Electrical, HVAC
 - **Emails and SMS are not sent** (`EMAIL_PROVIDER=console`, `SMS_PROVIDER=console`). They are printed in the API console. Staff invite links appear there too.
 - **Payments** go through the dev payment simulator. Clicking **Pay online** succeeds at once, with no Razorpay window and no real money. The payment is then settled by a simulated webhook, so the status can take a second or two to change. Refresh if it does not.
 - **Ad views and clicks** are not recorded yet, so every ad report shows zero.
+- **Browser push notifications** are off unless `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are set (generate a pair with `node apps/api/scripts/generate-vapid-keys.mjs`). Without them the **Browser notifications** switch on the notifications page is hidden. Push also needs `localhost` or https.
+- **Duty reminders** go out by an hourly background job after 18:00 IST, reminding staff of tomorrow's duty. To see one, have a confirmed assignment for tomorrow and leave the API running past 18:00 (or lower `notification.dutyReminderHour` in **Settings**).
+- **Website images** are virus-checked only when `SCANNER=clamav`. Locally the check is skipped.
 
 ### Testing several roles at once
 
@@ -73,7 +84,10 @@ Use the phone-sized view (DevTools → device toolbar) for the provider portal. 
 5. **Other tenants:** with two companies, Company A must never see Company B's enquiries, jobs or invoices, even by pasting the URL. Expect "not found".
 6. **Forms:** submit empty and invalid values. Each field should show its own message.
 7. **Notifications:** the bell icon should show new items after actions that concern this user (quotation sent, offer received, invoice issued and so on).
-8. **Phone width:** no sideways scrolling, and tables are usable.
+8. **Privacy:** every portal header has a shield icon next to the bell. It opens **Privacy and my data** (see [step 9](#step-9-privacy-and-my-data)).
+9. **Location limits:** a staff member whose role is limited to a state or city sees only records in that place, and gets "not found" for a pasted URL of a record elsewhere (see [step 8](#step-8-departments-location-limited-roles-and-reports)).
+10. **Phone width:** no sideways scrolling, and tables are usable.
+11. **Keyboard:** you can reach every button and menu with Tab, and the focused item is visible. (Automated axe checks cover the main pages, but colour contrast is only checked by hand.)
 
 ### Suggested test data
 
@@ -100,6 +114,8 @@ Use the phone-sized view (DevTools → device toolbar) for the provider portal. 
 | Support Agent | `support@test.local` |
 | Advertising Admin | `ads@test.local` |
 | Advertising Analyst | `analyst@test.local` |
+| CMS Editor | `cms@test.local` |
+| Sales Executive limited to Mumbai (step 8) | `sales.mumbai@test.local` |
 
 **Company details that pass validation** (Maharashtra, state code 27):
 
@@ -111,7 +127,10 @@ Use the phone-sized view (DevTools → device toolbar) for the provider portal. 
 
 **Dates:** set the job's start date to **today**. Check-in is only allowed on a scheduled working day of the assignment, so a job starting next week cannot be tested end to end today.
 
-**Shortcut:** the `dev-test-data` skill can create the Professional, Company (with a registered company) and Vendor through the API, if you want to skip sign-up and start at step 3.
+**Shortcuts:**
+
+- The `dev-test-data` skill can create the Professional, Company (with a registered company) and Vendor through the API, if you want to skip sign-up and start at step 3.
+- `node apps/api/scripts/seed-uat.mjs --base http://localhost:5173 --otp 123456` seeds the UAT cast (three technicians, a vendor, two companies and an advertiser). It uses **different mobile numbers** from the table above (see the UAT scripts), so do not mix the two sets in one session. It refuses any host that is not localhost or a staging/UAT address.
 
 ---
 
@@ -121,30 +140,35 @@ Use the phone-sized view (DevTools → device toolbar) for the provider portal. 
 
 Every staff role sees **Dashboard**. ✔ means the menu item should appear.
 
-| Menu item | Super | Ops | Sales | Alloc. appr. | Verif. | Fin. admin | Fin. appr. | Payroll admin | Payroll appr. | Support | Ad admin | Ad analyst |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Verification | ✔ | | | | ✔ | | | | | | | |
-| Enquiries | ✔ | ✔ | ✔ | | | | | | | | | |
-| Companies | ✔ | ✔ | ✔ | | ✔ | ✔ | | | | ✔ | | |
-| Jobs | ✔ | ✔ | ✔ | ✔ | | ✔ | | ✔ | | ✔ | | |
-| Work orders | ✔ | ✔ | ✔ | ✔ | | ✔ | | | | | | |
-| Approvals | ✔ | ✔ | | ✔ | | | | | | | | |
-| Assignments | ✔ | ✔ | | ✔ | | | | | | ✔ | | |
-| Attendance, Leave | ✔ | ✔ | | | | | | | | | | |
-| Complaints | ✔ | ✔ | | | | | | | | ✔ | | |
-| Invoices, Receivables | ✔ | | | | | ✔ | ✔ | | | | | |
-| Client payments, Registration fees | ✔ | | | | | ✔ | ✔ | | | ✔ | | |
-| Reconciliation | ✔ | | | | | ✔ | | | | | | |
-| Payroll | ✔ | | | | | ✔ | | ✔ | ✔ | | | |
-| Reports | ✔ | ✔ | ✔ | | | ✔ | | | | | | |
-| Catalogue, Users, Roles, Audit log, Message templates, Settings | ✔ | | | | | | | | | | | |
-| Advertising: Dashboard, Advertisements, Campaigns, Packages, Advertiser campaigns, Inventory, Placements, Analytics, Settings | ✔ | | | | | | | | | | ✔ | ✔ |
-| Advertising: Advertisers | ✔ | | | | | ✔ | | | | | ✔ | ✔ |
-| Advertising: Ad payments | ✔ | | | | | ✔ | ✔ | | | ✔ | | |
+| Menu item | Super | Ops | Sales | Alloc. appr. | Verif. | Fin. admin | Fin. appr. | Payroll admin | Payroll appr. | Support | Ad admin | Ad analyst | CMS editor |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Verification | ✔ | | | | ✔ | | | | | | | | |
+| Enquiries | ✔ | ✔ | ✔ | | | | | | | | | | |
+| Companies | ✔ | ✔ | ✔ | | ✔ | ✔ | | | | ✔ | | | |
+| Jobs | ✔ | ✔ | ✔ | ✔ | | ✔ | | ✔ | | ✔ | | | |
+| Work orders | ✔ | ✔ | ✔ | ✔ | | ✔ | | | | | | | |
+| Approvals | ✔ | ✔ | | ✔ | | | | | | | | | |
+| Assignments | ✔ | ✔ | | ✔ | | | | | | ✔ | | | |
+| Attendance, Leave | ✔ | ✔ | | | | | | | | | | | |
+| Complaints | ✔ | ✔ | | | | | | | | ✔ | | | |
+| Invoices, Receivables | ✔ | | | | | ✔ | ✔ | | | | | | |
+| Client payments, Registration fees | ✔ | | | | | ✔ | ✔ | | | ✔ | | | |
+| Reconciliation | ✔ | | | | | ✔ | | | | | | | |
+| Payroll | ✔ | | | | | ✔ | | ✔ | ✔ | | | | |
+| Website | ✔ | | | | | | | | | | | | ✔ |
+| Reports | ✔ | ✔ | ✔ | | | ✔ | | | | | | | |
+| Catalogue, Locations, Users, Roles, Departments, Privacy requests, Audit log, Message templates, Settings | ✔ | | | | | | | | | | | | |
+| Advertising: Dashboard, Advertisements, Campaigns, Packages, Advertiser campaigns, Inventory, Placements, Analytics, Settings | ✔ | | | | | | | | | | ✔ | ✔ | |
+| Advertising: Advertisers | ✔ | | | | | ✔ | | | | | ✔ | ✔ | |
+| Advertising: Ad payments | ✔ | | | | | ✔ | ✔ | | | ✔ | | | |
+
+The **CMS Editor** sees only **Dashboard** and **Website**.
 
 Points worth checking:
 
 - Only the **Super Admin** can verify a company (**Verify & activate**). No other built-in role has `company.activate`.
+- Only the **Super Admin** can publish website pages (`cms.publish`). The CMS Editor drafts but has no **Publish** button.
+- **Reports** shows each role only the reports it may see. Money reports need a finance permission on top of `report.read`, so the Operations Admin and Sales Executive do not see Registration revenue, Receivables, Reconciliation exceptions, Revenue and payouts, or Advertising revenue. Only the Super Admin and Finance Admin have **Export CSV** / **Export XLSX** (`report.export`).
 - The **Advertising Admin** reviews advertisers but cannot review advertiser campaigns or approve ads (no `ad.approve`). Only the Super Admin can, unless the permission is added on **Roles**.
 - The **Advertising Admin** has no **Ad payments** menu. Ad refunds are requested by the Super Admin or Finance Admin.
 - **Finance Admin** sees **Advertisers** (read only) but none of the other advertising pages.
@@ -175,6 +199,8 @@ Vendor Workers cannot sign in yet (see [known gaps](#known-gaps-not-bugs-to-repo
 | Dashboard, Campaigns, Business profile | ✔ | ✔ |
 | Billing | ✔ | |
 
+In every portal, the header also has the shield icon (**Privacy and my data**) and the bell (**Notifications**).
+
 ---
 
 ## Step 1: Super Admin setup
@@ -190,13 +216,17 @@ Vendor Workers cannot sign in yet (see [known gaps](#known-gaps-not-bugs-to-repo
    - **Advertising → Packages → New package:** create at least one active package on that placement. Create a second one marked **exclusive**.
    - **Advertising → Advertisers → Product categories:** add a few (for example Electrical goods, Tools). Path: `/admin/advertising/product-categories`.
 6. **Catalogue:** check that the starter categories and skills are there. Optionally add a sub-category.
-7. **Settings:** look through the business settings (invoice prefix, credit days, attendance late minutes and so on). Change nothing yet.
+7. **Locations:** choose Maharashtra. Check that its districts and cities (Mumbai, Pune, Nagpur and others) are listed. Add a test city to a district.
+8. **Departments:** check that the ten standard departments are listed with their roles, marked **Standard**.
+9. **Settings:** look through the business settings (invoice prefix, credit days, attendance late minutes, duty reminder hour and so on). Change nothing yet.
+10. **Dashboard:** check the KPI tiles show numbers (mostly zero on a fresh database), not errors.
 
 **Expect:**
 
 - The Super Admin sees every menu item.
 - Each new staff user shows in **Users** with the right role and status **Active** after accepting the invite.
 - The new package appears on the public `/advertise` price list.
+- **Users** can be filtered by role, department, state and city.
 
 **Try to break it:**
 
@@ -283,6 +313,7 @@ Vendor Workers cannot sign in yet (see [known gaps](#known-gaps-not-bugs-to-repo
 
 **Expect:**
 
+- In the address forms, typing a known PIN code (for example `400001`) fills the state, and the city field suggests cities of the chosen state. A town that is not in the list can still be typed.
 - The company is **Pending verification**. Enquiries are allowed while pending, but a quotation cannot be accepted until the company is verified.
 - The enquiry is **New** and appears for the Sales Executive.
 
@@ -651,15 +682,220 @@ Reviewing advertiser campaigns needs `ad.approve`, which only the Super Admin ha
 
 ---
 
+## Step 7: Website and public site
+
+The public website is built from CMS pages. Editors change drafts; the Super Admin publishes them.
+
+### 7a. Public site (signed out)
+
+**Do:** open http://localhost:5173 signed out. Use the header menu (and its drop-downs) to visit About, Services and a trade page, Industries, Locations and a city page, Contact, FAQs, the privacy policy and the terms. Open the footer links. Repeat at phone width with the menu button.
+
+**Expect:**
+
+- Every link opens a page, not "Page not found".
+- The **request-a-quote** form appears inside CMS pages that embed it and can be submitted. The lead appears in **Enquiries** for the Sales Executive.
+- A made-up address such as `/no-such-page` shows "Page not found".
+- The coded home page and `/services/<slug>` pages still show (the seeded CMS home page is an unpublished draft on purpose).
+
+### 7b. CMS Editor (`cms@test.local`): draft a page
+
+**Do:**
+
+1. **Website → New page:** title "Solar test", address `solar-test`, type Static. **Create page**.
+2. Add blocks: a hero, rich text, a card grid, an FAQ, a call to action and an image (upload one through the image picker). **Save draft**, then **Preview**.
+3. Fill in **Search engines**: SEO title, meta description, share image.
+4. **Website → Media:** upload an image with alternative text. Search for it.
+5. **Website → Menus:** add the new page to the header menu. **Save menu**.
+
+**Expect:**
+
+- The page is **Draft**. There is no **Publish** button for the CMS Editor.
+- Opening `/solar-test` signed out shows "Page not found" until it is published.
+
+**Try to break it:**
+
+- An address with capitals or spaces (`Solar Test`). It should be refused with the hint "Lower-case words with hyphens".
+- An address that already exists (for example `about`). It should be refused.
+- In rich text, paste `<script>alert(1)</script><b>bold</b>`. After saving, the script is gone and the bold text stays. (Do this in a test page only. If an alert box ever appears, report it as a security bug.)
+- Upload a `.txt` renamed to `.jpg` in Media. It should be rejected.
+- A menu link to `javascript:alert(1)`. It should be refused.
+- Open the same page in two tabs, save in one, then save in the other. The second save should be refused as out of date, not silently overwrite the first.
+- Open a seeded page marked **Linked from the site** (for example About). Renaming its address and **Delete** should not be possible.
+
+### 7c. Super Admin: publish
+
+**Do:**
+
+1. Open "Solar test" and click **Publish**. Open **View live**.
+2. Edit the draft again and save. The page shows **Unpublished changes** while the live page still shows the old content. Publish again.
+3. **History:** **Restore** the first version. Publish.
+4. Create a **City** page without choosing a city and try to publish it.
+5. **Unpublish** "Solar test", then **Delete** it.
+
+**Expect:**
+
+- Live content changes only on **Publish**.
+- Publishing a city page without a city is refused.
+- After **Unpublish**, visitors get "Page not found", and the page and its history are kept.
+- Publish, unpublish and restore appear in the **Audit log**.
+- On a production build (`pnpm build` and `node server.js`), the page source of a published page has its SEO title and description, `/sitemap.xml` lists it and `/robots.txt` is served. In `pnpm dev`, check `http://localhost:3000/api/v1/cms/sitemap.xml` instead.
+
+### 7d. Portal sign-in pages
+
+**Do:** signed out, open `/login/employee`, `/login/client`, `/login/vendor` and `/login/advertiser`. Switch between them with the buttons at the top. Click **Admin**.
+
+**Expect:**
+
+- Each page has its own title and short description, and **Admin** opens `/admin/login`.
+- A new number on `/login/vendor` is offered only **A vendor or contractor**.
+- An existing company number signing in on `/login/employee` still lands on `/company`.
+
+### 7e. Locations (Super Admin)
+
+**Do:** **Locations**:
+
+1. Choose a state. Add a district and a city.
+2. **Import from CSV:** paste a few rows in the form `state_gst_code,district,city,pin_code,lat,lng`, for example `27,Pune,Test Town,411099,18.5,73.8`. Click **Check file** first, then **Import**.
+3. Import the same rows again.
+
+**Expect:**
+
+- **Check file** reports the rows without saving anything.
+- Importing the same rows twice adds nothing new.
+- The new city is suggested in address forms for that state.
+
+**Try to break it:** a row with an unknown state code (`99`) or a bad PIN (`12`). The row should be reported with its line number, and the good rows still import.
+
+---
+
+## Step 8: Departments, location-limited roles and reports
+
+### 8a. Super Admin: departments
+
+**Do:**
+
+1. **Departments → New department:** name "Field Operations", code, and some department roles (for example Operations Admin). **Save department**.
+2. **Users**, open `ops@test.local`. Under **Departments**, make them a member of Operations. Use **Apply a department's roles… → Apply roles**.
+3. Try to delete "Field Operations" while it has a member, then remove the member and delete it.
+
+**Expect:**
+
+- Applying a department gives the user every role of that department at once. The roles show on the user.
+- A department with members cannot be deleted. Standard departments can never be deleted.
+- **Users** filtered by department shows the member.
+
+### 8b. Super Admin: a role limited to one city
+
+**Do:**
+
+1. Invite `sales.mumbai@test.local` as a Sales Executive (as in step 1).
+2. On the user, remove the platform-wide Sales Executive role. Then **Add role**: Sales Executive, **Role applies to: One city**, state Maharashtra, city Mumbai.
+3. Create a second company with a billing address and site in Pune, and raise an enquiry for it (use the second-company number from the test data).
+4. Sign in as `sales.mumbai@test.local`.
+
+**Expect:**
+
+- The user's role shows a location label such as "Mumbai, Maharashtra".
+- **Companies**, **Enquiries**, **Jobs**, **Work orders** and **Reports** show only Mumbai records. The Pune company and its enquiry are not listed.
+- Pasting the URL of the Pune company or enquiry gives "not found".
+- The dashboard KPI tiles count only Mumbai records.
+
+**Try to break it:**
+
+- Give a location-limited role a permission that is not location-based (for example a Finance Admin role limited to one state). Only the location-based permissions (companies, providers, enquiries, jobs, work orders, reports and exports) take effect. Pages such as **Invoices** must stay refused.
+- As the limited user, try to create a quotation or run matching. It should be refused.
+
+### 8c. Reports
+
+**Do:** sign in as the Super Admin, then as `finance@test.local`, `ops@test.local` and `sales.mumbai@test.local`. On **Reports**:
+
+1. Open each report group (Providers, Clients and projects, Operations, Finance, Advertising, Locations).
+2. Change the dates, state, city, company, category, provider type and **Group by** filters. Reload the page; the filters should stay (they are in the URL).
+3. Use **Measure to chart** to switch the chart.
+4. As Super Admin or Finance Admin, click **Export CSV** and **Export XLSX**. Watch **Your exports** until the file is ready, then download it.
+
+**Expect:**
+
+- Figures match the data created in steps 2 to 6 (for example one approved professional, the invoices issued and the payments received).
+- Filters that match nothing show "No records match these filters", not an error.
+- Each role sees only the reports listed under [points worth checking](#staff-portal-admin). The Operations Admin and Sales Executive have no export buttons.
+- An export contains every row, not only the ones on screen, and the location-limited user's figures cover only their city.
+- The advertising report shows zero impressions and clicks (see known gaps).
+
+**Try to break it:** copy an export's download link and open it signed in as another staff user. It should be refused.
+
+---
+
+## Step 9: Privacy and my data
+
+Do this with a throwaway account (for example a fresh professional number), because a completed request erases the account.
+
+### 9a. Any signed-in user
+
+**Do:** in each portal (company, provider, advertiser and staff), click the shield icon in the header.
+
+1. **Download my data.** Open the file.
+2. Check **What I agreed to** lists the policies accepted at sign-up or registration, with versions and dates.
+3. **Ask to delete my account.** Confirm in the dialog.
+4. **Withdraw request**, then ask again.
+
+**Expect:**
+
+- The download includes account, profile, documents list, work history, attendance and payments. Bank and ID numbers show only their last four digits.
+- After asking, the page shows the request number and the date by which the team will respond. **My requests** lists it.
+- The grievance officer's email is shown if `privacy.grievanceEmail` is set in **Settings**.
+
+**Try to break it:** ask to delete twice without withdrawing. The second request should be refused ("already waiting for review").
+
+### 9b. Super Admin: Privacy requests
+
+**Do:**
+
+1. **Privacy requests:** find the request. Check its due date and any **blockers**.
+2. For the Professional from step 4 (who has an assignment or unpaid wages), record a request with **Record an erasure request** (user ID from **Users**) and try **Erase**.
+3. For the throwaway account, **Erase** with a note on how the request was verified.
+4. On another request, **Reject** with a reason.
+
+**Expect:**
+
+- **Erase** is disabled while there are blockers: live assignments, unpaid payroll lines, or the last Super Admin. The reason is shown.
+- After erasure the user shows as "Deleted user" and **Deactivated** in **Users**, their roles are removed, and their documents and photos are gone. Invoices, payments and audit records stay.
+- Signing in again with the erased mobile number does not open the old account. It is treated as a new number.
+- The user sees **Rejected** with the reason on their privacy page.
+- Overdue pending requests are highlighted in the queue.
+
+---
+
+## Step 10: Notifications
+
+**Do:**
+
+1. With the VAPID keys set (see [things that do not really happen locally](#things-that-do-not-really-happen-locally)), open **Notifications** in any portal and turn on **Browser notifications**. Allow the browser prompt.
+2. Trigger something that notifies this user (for example send a quotation to the Company Admin).
+3. Turn the switch off.
+4. For a professional with a confirmed assignment tomorrow, wait for the duty reminder after 18:00 IST.
+
+**Expect:**
+
+- A browser notification appears even when the tab is in the background. Clicking it opens the app.
+- With the switch off, no browser notification appears, but the bell still counts it.
+- The duty reminder arrives once per assignment and day, and not for someone on approved leave that day.
+
+---
+
 ## Known gaps (not bugs to report)
 
-- Ad views and clicks show **zero**, because tracking is not built yet. Spend and CPC/CPM budget exhaustion depend on it.
-- Limiting staff access to a state or city comes in Phase 10.
+- Ad views and clicks show **zero**, because tracking is not built yet. Spend, CPC/CPM budget exhaustion, advertiser analytics and the advertising report depend on it.
 - **Vendor Workers cannot sign in.** Workers are records the Vendor Admin manages, and nothing creates login accounts for them. The Vendor Admin marks their attendance instead.
-- Complaint forms do not offer attachments yet, and complaints cannot link to invoices or payments.
-- Payroll payouts are recorded by hand (bank reference). There is no bank payout.
+- Complaint forms do not offer attachments yet, and complaints cannot link to invoices or payments. Enquiries have no attachments either.
+- Payroll payouts are recorded by hand (bank reference). There is no bank payout, and Razorpay settlements are not matched in reconciliation.
+- A vendor cannot upgrade to a larger plan after paying.
 - No preview of how an advertiser's creative will look in each slot. The wizard shows the uploaded images.
 - Ad location targeting is by state only, not city.
+- A location limit covers one state or one city, not a list. Location-limited staff cannot create enquiries or use allocation, attendance or finance pages. Departments group people and roles but do not limit what they see.
+- Address forms accept any city name (with suggestions), not only cities in the master list. Professionals' preferred working states and cities are still free text.
+- The location masters hold about 130 major cities. The full India Post PIN code list is loaded before launch through **Locations → Import from CSV**.
+- Website pages are rendered in the browser. Search engines get the SEO tags from the server, but there is no full pre-rendered HTML.
 
 ## Results log
 
@@ -681,8 +917,12 @@ The live server can use the same codes while it is used for testing only (decide
 | `DEV_FIXED_OTP` | `123456` |
 | `DEV_FIXED_TOTP` | `123456` |
 
-Then redeploy or restart. The startup log prints a warning while the codes are on.
+Then redeploy or restart. The startup log prints a warning while the codes are on. Random codes are never printed in the production logs, so without these variables you need a real SMS gateway to sign in.
 
 Before paying anything on the live server, check whether its payment settings use the simulator or real Razorpay keys.
 
 **Remove all three before real users arrive.** Until then, anyone who knows a mobile number can sign in as that user.
+
+Before go-live, run `pnpm --filter @bijliwala/api launch:check` with the live environment variables (after a build). It lists these test codes as blockers, along with test Razorpay keys, local file storage and a missing virus scanner, and warns about console SMS, email and WhatsApp, missing push keys and similar settings. See [docs/handover/RUNBOOK.md](handover/RUNBOOK.md).
+
+Never run `seed-uat.mjs` or the step 9 erasure tests against the live database.

@@ -149,6 +149,10 @@ describe('<Advertisement>', () => {
   it('maps routes to page ids and keeps sign-in pages ad free', () => {
     expect(adPageFor('/')).toBe('home');
     expect(adPageFor('/services/plumbing')).toBe('category');
+    expect(adPageFor('/electrical-services')).toBe('category');
+    expect(adPageFor('/technical-manpower')).toBe('category');
+    expect(adPageFor('/services')).toBe('category');
+    expect(adPageFor('/industries')).toBe('category');
     expect(adPageFor('/request-a-quote')).toBe('request-a-quote');
     expect(adPageFor('/anything-else')).toBe('other');
     expect(isAdFreePath('/login')).toBe(true);
@@ -182,7 +186,9 @@ describe('ads on the website', () => {
     expect(await screen.findByRole('heading', { level: 1 }, { timeout: 5000 })).toBeInTheDocument();
     await waitFor(() => expect(requests.length).toBeGreaterThanOrEqual(5));
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Advertisement' })).toBeNull());
-    expect(screen.getByRole('heading', { name: 'Services' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Explore Technical Trades & Field Services' }),
+    ).toBeInTheDocument();
   });
 
   it('asks for no ads on sign-in pages', async () => {

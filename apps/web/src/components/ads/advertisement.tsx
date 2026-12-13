@@ -29,9 +29,15 @@ const PRELOAD_MARGIN = '400px';
 /* ------------------------------------------------------------------ page and device */
 
 /** Normalised page id for targeting (never the raw URL). */
+/**
+ * Designed service pages that carry the "Service category" ad slots. The ad server only serves a
+ * placement on the page ids it is registered for, so these must map to 'category'.
+ */
+const CATEGORY_PAGES = new Set(['/services', '/electrical-services', '/technical-manpower', '/industries']);
+
 export function adPageFor(pathname: string): AdPage {
   if (pathname === '/') return 'home';
-  if (pathname.startsWith('/services/')) return 'category';
+  if (pathname.startsWith('/services/') || CATEGORY_PAGES.has(pathname)) return 'category';
   if (pathname === '/request-a-quote') return 'request-a-quote';
   if (pathname === '/become-a-provider') return 'become-a-provider';
   return 'other';
@@ -94,6 +100,11 @@ export interface AdvertisementProps {
   reserveSpace?: boolean;
   /** Load immediately instead of when the slot nears the viewport (fixed/sticky slots). */
   eager?: boolean;
+  /**
+   * Shown while loading and when no ad is booked (e.g. an "Advertise here" house box). Without it
+   * an empty slot renders nothing.
+   */
+  fallback?: ReactNode;
 }
 
 type State =
@@ -120,6 +131,7 @@ function AdvertisementSlot({
   frame,
   reserveSpace = true,
   eager = false,
+  fallback,
 }: AdvertisementProps) {
   const { pathname } = useLocation();
   const registry = useContext(AdRegistryContext);
@@ -195,7 +207,15 @@ function AdvertisementSlot({
     };
   }, [def, eager, load, registry, slot]);
 
-  if (!def || state.phase === 'empty') return null;
+  if (!def) return null;
+  if (state.phase === 'empty') return <>{fallback ?? null}</>;
+
+  if (state.phase !== 'ready' && fallback !== undefined)
+    return (
+      <div ref={ref} data-ad-slot={placementId} data-state={state.phase}>
+        {fallback}
+      </div>
+    );
 
   if (state.phase !== 'ready') {
     const { width, height } = def.recommendedSize;
@@ -212,7 +232,7 @@ function AdvertisementSlot({
   }
 
   const visible = state.ads.filter((ad) => !broken.has(ad.adId));
-  if (visible.length === 0) return null;
+  if (visible.length === 0) return <>{fallback ?? null}</>;
 
   const content = (
     <aside

@@ -159,7 +159,7 @@ export const SEED_PAGES: SeedPage[] = [
       },
       {
         type: 'cardGrid',
-        columns: 3,
+        columns: 2,
         cards: [
           {
             title: 'For businesses',
@@ -170,11 +170,6 @@ export const SEED_PAGES: SeedPage[] = [
             title: 'For technicians',
             text: 'Register once, get verified and receive work near you.',
             href: '/register-as-technician',
-          },
-          {
-            title: 'For vendors',
-            text: 'Bring your team and respond to jobs with your capacity.',
-            href: '/register-as-vendor',
           },
         ],
       },
@@ -561,11 +556,10 @@ export const SEED_MENUS: Record<CmsMenuKey, CmsMenuItem[]> = {
       href: '/services',
       children: [
         { label: 'Electrical', href: '/electrical-services' },
-        { label: 'Plumbing', href: '/plumbing-services' },
         { label: 'HVAC', href: '/hvac-services' },
-        { label: 'Civil and mechanical', href: '/civil-mechanical-services' },
-        { label: 'Technical manpower', href: '/technical-manpower' },
-        { label: 'Industrial manpower', href: '/industrial-manpower' },
+        { label: 'Civil & Mechanical', href: '/civil-mechanical-services' },
+        { label: 'Technical Manpower', href: '/technical-manpower' },
+        { label: 'Industrial Manpower', href: '/industrial-manpower' },
       ],
     },
     { label: 'Industries', href: '/industries', children: [] },
@@ -579,6 +573,7 @@ export const SEED_MENUS: Record<CmsMenuKey, CmsMenuItem[]> = {
       href: '/about',
       children: [
         { label: 'About us', href: '/about' },
+        { label: 'How it works', href: '/how-it-works' },
         { label: 'Industries we serve', href: '/industries' },
         { label: 'Locations', href: '/locations' },
         { label: 'Contact us', href: '/contact' },
@@ -599,9 +594,7 @@ export const SEED_MENUS: Record<CmsMenuKey, CmsMenuItem[]> = {
       href: '/register-as-technician',
       children: [
         { label: 'Register as technician', href: '/register-as-technician' },
-        { label: 'Register as vendor', href: '/register-as-vendor' },
         { label: 'Employee login', href: '/login/employee' },
-        { label: 'Vendor login', href: '/login/vendor' },
       ],
     },
     {

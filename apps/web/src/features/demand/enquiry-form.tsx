@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FileText, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useFieldArray, useForm, type Resolver } from 'react-hook-form';
 import {
   BILLING_PREFERENCES,
@@ -63,6 +63,15 @@ export function requirementFieldsOf(v: EnquiryFormValues) {
   };
 }
 
+/** Values handed over from elsewhere (e.g. the home page quote desk) to start the form with. */
+export interface EnquiryPrefill {
+  /** Category slug; selected once the catalogue has loaded. */
+  categorySlug?: string;
+  headcount?: number;
+  description?: string;
+  lead?: Partial<NonNullable<EnquiryFormValues['lead']>>;
+}
+
 const DEFAULT_MANPOWER: ManpowerTerms = { certificates: [], nightShift: false, weeklyOff: [0] };
 const DEFAULT_COMMERCIAL: RequirementCommercial = {
   billingPreference: 'MONTHLY',
@@ -80,6 +89,7 @@ export function EnquiryForm({
   pending,
   error,
   onSubmit,
+  prefill,
 }: {
   mode: 'company' | 'public';
   sites?: SiteView[];
@@ -89,6 +99,7 @@ export function EnquiryForm({
   pending?: boolean;
   error?: unknown;
   onSubmit: (values: EnquiryFormValues, setError: (e: unknown) => void) => void;
+  prefill?: EnquiryPrefill;
 }) {
   const categories = useCategories();
   const skills = useSkills();
@@ -100,12 +111,18 @@ export function EnquiryForm({
       categoryId: '',
       ...(mode === 'company'
         ? { siteId: sites[0]?.id ?? '' }
-        : { lead: { name: '', companyName: '', mobile: '', city: '' } }),
-      lines: [{ skillId: '', headcount: 1 }],
+        : { lead: { name: '', companyName: '', mobile: '', city: '', ...prefill?.lead } }),
+      lines: [{ skillId: '', headcount: prefill?.headcount ?? 1 }],
       schedule: { startDate: '', weekdays: [1, 2, 3, 4, 5, 6], shift: { startMin: 9 * 60, endMin: 18 * 60 } },
-      description: '',
+      description: prefill?.description ?? '',
     },
   });
+  const prefillSlug = prefill?.categorySlug;
+  useEffect(() => {
+    if (!prefillSlug || form.getValues('categoryId')) return;
+    const match = categories.data?.find((c) => c.slug === prefillSlug);
+    if (match) form.setValue('categoryId', match.id);
+  }, [prefillSlug, categories.data, form]);
   const lines = useFieldArray({ control: form.control, name: 'lines' });
   const allCategories = categories.data ?? [];
   const apiError = error ? toApiError(error) : null;
