@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.2 (Proposed, awaiting approval) |
-| Date | 2026-11-18 |
+| Version | 0.3 (design v0.2 of 2026-11-18, plus the as-built summary in §12) |
+| Date | 2026-12-08 |
 | Source | `docs/SRS.md` v2.0 (based on `docs/bijli wala .docx`). All Section 13 defaults are accepted except A-01, which is superseded by payroll. Section 11 below covers the v2 modules. |
 | Stack | The current stack is kept: React (Vite), NestJS and MongoDB. The requirement document recommends Next.js and PostgreSQL; the reasons for not switching are in SRS §2.3. |
 | Related | `DATABASE.md`, `API.md`, `DEVELOPMENT_PLAN.md`, `TEST_PLAN.md` |
@@ -30,6 +30,8 @@ Module boundaries are enforced so that the system could later be split into serv
 ---
 
 ## 2. System Context
+
+> This is the designed context. The system as deployed (one `server.js` process, GridFS storage, no Nginx) is in §12.1.
 
 ```
                         ┌──────────────────────────────┐
@@ -363,6 +365,8 @@ apps/web/src/
 
 ## 9. Deployment Topology
 
+> Designed topology. The environments actually in use are in §12.5.
+
 | Environment | Composition |
 |---|---|
 | Local dev | `docker-compose.dev.yml`: `mongo` (single-node replica set `rs0`, which is required for transactions), `redis`, `minio`, `clamav`, `mailpit`. `api`, `worker` and `web` run on the host with hot reload. |
@@ -488,3 +492,102 @@ The SPA stays as it is for the portals. For public CMS routes, a prerender job i
   - Public CMS-driven pages, rendered by a `CmsPage` route that renders block components.
 - **New login entries:** Employee, Client, Vendor, Advertiser and Admin portals. All use the same auth endpoints with portal-specific landing pages, and `homePathFor` redirects by role.
 - **Ad rendering:** an `<AdSlot slotKey>` component reserves the slot dimensions (no layout shift), fetches a creative, reports an impression through `IntersectionObserver` when 50% is visible for 1 second, and links through the click redirect.
+
+---
+
+## 12. As Built (December 2026)
+
+This section records the system as it exists after Phases 1–11, checked against the code on 2026-12-08. Where it differs from §1–§11, this section describes what runs; the earlier sections remain the design rationale. A visual version of this section is in the "Bijli Wala Architecture" artifact.
+
+### 12.1 System context as deployed
+
+```
+  Browsers (5 portals) ──HTTPS──┐
+  Search crawlers ───GET page───┤
+  Razorpay ──webhooks / orders──┤
+                                ▼
+            ┌──────────── server.js (one Node 22 process) ─────────────┐
+            │  static React build (apps/web/dist, assets cached 1 yr)  │
+            │  SEO injector: CMS title/meta/block HTML, sitemap, robots│
+            │  NestJS API /api/v1 (27 business modules)                │
+            │  webhook ingress: HMAC on raw body, store, 200           │
+            └───────┬──────────────────────────────┬───────────────────┘
+                    │ transactions                  │ enqueue, throttle
+            ┌───────▼────────────┐         ┌────────▼────────┐
+            │ MongoDB Atlas      │◄─poll───│ Redis *          │
+            │ data, audit, ledger│         │ BullMQ, rate     │
+            │ outbox, GridFS     │         │ limits, caches   │
+            └────────────────────┘         └────────┬────────┘
+                                                    │ jobs
+                                           ┌────────▼────────┐
+                                           │ worker.js *      │──► ClamAV * (scan)
+                                           │ relay, dispatch, │──► SMS / WhatsApp /
+                                           │ 16 scheduled jobs│    SMTP / Web Push
+                                           └─────────────────┘
+  * required for production mode; not yet on the Hostinger test host
+```
+
+- `server.js` loads the built API (`apps/api/dist`) and serves the web build from the same origin, so the browser calls `/api/v1` without CORS or a proxy. Any other `GET` that accepts HTML gets `index.html`, with SEO content injected for published CMS pages (T-24).
+- The worker (`apps/api/dist/worker.js`) loads the same modules plus `BackgroundModule`, and exposes health on `WORKER_HEALTH_PORT` (3001).
+- With `QUEUE_MODE=inline` (no Redis), `InlineBackgroundStarter` runs the same background work inside the API process. `NODE_ENV=production` refuses to start unless `QUEUE_MODE=queue`, `SCANNER=clamav`, storage is not `local`, and the Razorpay keys are set (`core/config/env.schema.ts`).
+
+### 12.2 Modules as built
+
+`app.module.ts` registers 27 business modules. Several planned modules were merged (§11.2, §11.2a):
+
+| Group | Nest modules | Notes |
+|---|---|---|
+| Identity and access | `auth`, `users`, `privacy`, `platform` | `users` holds roles, scoped assignments, departments and the permission resolver. `privacy` covers DPDP consent, export and erasure. `platform` holds business config and tax settings. |
+| Supply | `persons`, `professionals`, `vendors`, `catalog`, `documents`, `plans`, `registrations` | Vendor workers live in `vendors`. |
+| Demand | `companies`, `enquiries`, `quotations`, `work-orders`, `jobs` | |
+| Allocation | `allocation` | One module for matching, invitations, proposals, commitments and assignments. |
+| Execution | `execution` | Attendance, leave, complaints, ratings and performance. |
+| Money | `finance` (`FinanceOpsModule`), `payroll` | Invoices, payments, refunds and reconciliation; the gateway and ledger stay in `core/finance`. |
+| Growth | `ads`, `ads/marketplace`, `cms`, `geography` | |
+| Cross-cutting | `notifications`, `reports`, `dashboard` | |
+
+Core infrastructure under `apps/api/src/core`: `audit`, `auth`, `business-config`, `channels`, `config`, `crypto`, `database`, `errors`, `finance`, `health`, `http`, `idempotency`, `logging`, `outbox`, `pdf`, `queue`, `redis`, `scanning`, `storage`.
+
+### 12.3 Queues and scheduled jobs
+
+Queues (`core/queue/queue.registry.ts`): `domain-events`, `notifications`, `webhooks`, `document-scan`, `scheduled`, `dead-letter`; default retries use exponential backoff.
+
+Scheduled jobs (`background.module.ts`):
+
+| Interval | Jobs |
+|---|---|
+| 1 min | `ads.expire`, `ads.marketplace.tick` |
+| 5 min | `ads.rollup`, `invitations.expire`, `attendance.no_show`, `reports.exports.tick` |
+| 15 min | `complaints.sla` |
+| 1 h | `quotations.expire`, `assignments.duty_reminder` |
+| 6 h | `documents.expire`, `invoices.overdue`, `reconciliation.daily` |
+| 1 day | `performance.recompute`, `geo.backfill`, `ads.assets.cleanup`, `cms.media.cleanup` |
+
+`reports.export` also runs on demand for each requested export.
+
+### 12.4 Differences from the design
+
+| Area | Design (§ref) | As built |
+|---|---|---|
+| Hosting shape | Nginx serves the SPA; separate API containers (§2, §9) | One `server.js` process serves the web build and the API on one origin. Docker and Nginx files in `infra/` remain for container hosting. |
+| File storage | S3-compatible bucket with presigned URLs (§5, §6.7) | `STORAGE_DRIVER` = `s3`, `mongo` (GridFS) or `local`. The live host uses `mongo`; `local` is refused in production. |
+| Public SEO | Headless Chromium prerender (§11.6) | Server-side block rendering in `server.js`, 60 s cache (T-24). |
+| PDFs | Playwright in the worker (T-12) | In-house `SimplePdf` writer for quotations, work orders, invoices and payslips (T-23). |
+| Allocation modules | Separate Matching, Invitations, Proposals and Assignments modules (§4) | One `allocation` module; the "only proposal approval creates assignments" rule is enforced in services and a unit test (§11.2). |
+| Background work | Always a separate worker (§1) | Also `QUEUE_MODE=inline` for development and hosts without Redis; not allowed in production. |
+| Ad tracking | Impression and click events with hourly roll-up (§11.4) | Serving, roll-up and reports built; impression and click recording deferred, so reports show zero (T-20). |
+| Messaging providers | Adapter interfaces (T-15) | Chosen by env: `SMS_PROVIDER=http`, `WHATSAPP_PROVIDER=meta`, `EMAIL_PROVIDER=smtp`, Web Push with VAPID; console adapters otherwise. |
+
+### 12.5 Environments
+
+| Part | Local development | Live test (Hostinger) | Production target |
+|---|---|---|---|
+| Web + API | Vite on 5173, Nest on 3000 with hot reload | `node server.js` | `node server.js`, one or more copies |
+| Database | Mongo replica set (Docker) | MongoDB Atlas | MongoDB Atlas with backups and alerts |
+| Files | Local disk or MinIO | GridFS in Atlas | GridFS or S3 |
+| Queues | Redis, or inline without it | Inline in the API process (no Redis on the host) | Managed Redis + worker process |
+| Virus scan | ClamAV container | Not available on shared hosting | `clamd` on a VPS or container |
+| Messaging | Console adapters, Mailpit | Console adapters | SMS gateway, Meta WhatsApp, SMTP, VAPID push |
+| Sign-in codes | Fixed dev OTP | Fixed test codes on (`ALLOW_DEV_AUTH_IN_PRODUCTION`) | Removed |
+
+The launch work is the gap between the last two columns; `pnpm --filter @bijliwala/api launch:check` lists what is still missing, and `docs/handover/RUNBOOK.md` holds the launch checklist.

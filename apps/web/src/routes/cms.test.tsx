@@ -56,8 +56,8 @@ const site: PublicSiteView = {
 };
 
 const aboutPage: PublicCmsPageView = {
-  slug: 'about',
-  path: '/about',
+  slug: 'our-story',
+  path: '/our-story',
   type: 'STATIC',
   title: 'About us',
   seo: {
@@ -145,7 +145,7 @@ const server = setupServer(
   mswHttp.get(`${base}/public/ads/placements/:id`, () => ok({ placementId: 'x', ads: [] })),
   mswHttp.get(`${base}/public/cms/page`, ({ request }) => {
     const path = new URL(request.url).searchParams.get('path');
-    return path === '/about' ? ok(aboutPage) : notFound();
+    return path === '/our-story' ? ok(aboutPage) : notFound();
   }),
   mswHttp.get(`${base}/admin/cms/pages`, () => ok([summary], { page: 1, pageSize: 100, total: 1 })),
   mswHttp.get(`${base}/admin/cms/pages/:id`, () => ok(editorPage)),
@@ -228,7 +228,7 @@ function renderAt(path: string) {
 
 describe('public website from the CMS (FR-WEB-01..03)', () => {
   it('renders a published page with its blocks, title and sanitised text', async () => {
-    renderAt('/about');
+    renderAt('/our-story');
     expect(
       await screen.findByRole('heading', { level: 1, name: 'People you can rely on' }, { timeout: 5000 }),
     ).toBeInTheDocument();
@@ -240,7 +240,7 @@ describe('public website from the CMS (FR-WEB-01..03)', () => {
   });
 
   it('builds the header and footer from the CMS menus', async () => {
-    renderAt('/about');
+    renderAt('/our-story');
     const footer = await screen.findByRole('navigation', { name: 'Footer' }, { timeout: 5000 });
     expect(within(footer).getByRole('link', { name: 'About us' })).toHaveAttribute('href', '/about');
     expect(screen.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/privacy-policy');
@@ -261,7 +261,7 @@ describe('public website from the CMS (FR-WEB-01..03)', () => {
     expect(
       await screen.findByRole(
         'heading',
-        { level: 1, name: /Skilled people for your business/ },
+        { level: 1, name: /On-Demand Technical Manpower & Field Services Across India/ },
         { timeout: 5000 },
       ),
     ).toBeInTheDocument();
@@ -269,14 +269,22 @@ describe('public website from the CMS (FR-WEB-01..03)', () => {
 });
 
 describe('portal sign-in pages (FR-WEB-02)', () => {
-  it('opens the vendor portal sign-in and links the other portals', async () => {
-    renderAt('/login/vendor');
+  it('opens the advertiser portal sign-in and links the other portals, without a vendor portal', async () => {
+    renderAt('/login/advertiser');
     expect(
-      await screen.findByRole('heading', { name: 'Vendor sign-in' }, { timeout: 5000 }),
+      await screen.findByRole('heading', { name: 'Advertiser sign-in' }, { timeout: 5000 }),
     ).toBeInTheDocument();
     const portals = screen.getByRole('navigation', { name: 'Sign-in portals' });
-    expect(within(portals).getByRole('link', { name: 'Vendor' })).toHaveAttribute('aria-current', 'page');
+    expect(within(portals).getByRole('link', { name: 'Advertiser' })).toHaveAttribute('aria-current', 'page');
     expect(within(portals).getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin/login');
+    expect(within(portals).queryByRole('link', { name: 'Vendor' })).toBeNull();
+  });
+
+  it('treats the old vendor sign-in link as the general sign-in page', async () => {
+    renderAt('/login/vendor');
+    const portals = await screen.findByRole('navigation', { name: 'Sign-in portals' }, { timeout: 5000 });
+    expect(within(portals).queryByRole('link', { name: 'Vendor' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Vendor sign-in' })).toBeNull();
   });
 });
 

@@ -68,6 +68,14 @@ const ProviderHomePage = lazy(() =>
 const WorkersPage = lazy(() => import('@/routes/provider/pages').then((m) => ({ default: m.WorkersPage })));
 const CategoryPage = lazy(() => import('@/routes/provider/pages').then((m) => ({ default: m.CategoryPage })));
 const RequestQuotePage = lazy(() => import('@/routes/public/request-quote'));
+const AboutPage = lazy(() => import('@/routes/public/about'));
+const HowItWorksPage = lazy(() => import('@/routes/public/how-it-works'));
+const ContactPage = lazy(() => import('@/routes/public/contact'));
+const ServicesPage = lazy(() => import('@/routes/public/services'));
+const ServiceEnquiryPage = lazy(() => import('@/routes/public/service-enquiry'));
+const ElectricalServicesPage = lazy(() => import('@/routes/public/electrical-services'));
+const TechnicalManpowerPage = lazy(() => import('@/routes/public/technical-manpower'));
+const IndustriesPage = lazy(() => import('@/routes/public/industries'));
 const cmsPages = () => import('@/routes/public/cms-page');
 const CmsRoute = lazy(() => cmsPages().then((m) => ({ default: m.CmsRoute })));
 const CmsOverride = lazy(() => cmsPages().then((m) => ({ default: m.CmsOverride })));
@@ -241,6 +249,17 @@ export const routes: RouteObject[] = [
       { path: 'reset-password', element: withSuspense(<ResetPasswordPage />) },
       { path: 'become-a-provider', element: <BecomeProviderPage /> },
       { path: 'request-a-quote', element: withSuspense(<RequestQuotePage />) },
+      // Coded design; takes precedence over the CMS page at /about.
+      { path: 'about', element: withSuspense(<AboutPage />) },
+      { path: 'how-it-works', element: withSuspense(<HowItWorksPage />) },
+      { path: 'contact', element: withSuspense(<ContactPage />) },
+      { path: 'services', element: withSuspense(<ServicesPage />) },
+      { path: 'service-enquiry', element: withSuspense(<ServiceEnquiryPage />) },
+      // Designed landing page; the CMS Services menu links to /electrical-services.
+      { path: 'electrical-services', element: withSuspense(<ElectricalServicesPage />) },
+      { path: 'services/electrical', element: withSuspense(<ElectricalServicesPage />) },
+      { path: 'technical-manpower', element: withSuspense(<TechnicalManpowerPage />) },
+      { path: 'industries', element: withSuspense(<IndustriesPage />) },
       { path: 'advertise', element: withSuspense(<AdvertisePage />) },
       {
         path: 'services/:slug',

@@ -217,12 +217,6 @@ const SIGNUP_EMBEDS = {
     href: '/login/employee',
     label: 'Register as a technician',
   },
-  VENDOR_SIGNUP: {
-    title: 'Register as a vendor',
-    text: 'Onboard your company and your workers once, then respond to jobs with the capacity you have.',
-    href: '/login/vendor',
-    label: 'Register as a vendor',
-  },
   ADVERTISER_SIGNUP: {
     title: 'Advertise with us',
     text: 'Create an advertiser account, choose a package and slots, and track how your ads perform.',
@@ -246,6 +240,8 @@ function EmbedBlock({ block }: { block: Extract<CmsBlock, { type: 'embed' }> }) 
         <ContactDetails />
       </Section>
     );
+  // Vendor sign-up is no longer offered on the website; older pages that embed it show nothing.
+  if (block.embed === 'VENDOR_SIGNUP') return null;
   const s = SIGNUP_EMBEDS[block.embed];
   return (
     <Section>

@@ -1,12 +1,39 @@
 import { CheckCircle2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { mobileSchema } from '@bijliwala/contracts';
+import { useMemo } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/primitives';
 import { usePublicEnquiry } from '@/features/demand/api';
-import { EnquiryForm, requirementFieldsOf } from '@/features/demand/enquiry-form';
+import { EnquiryForm, requirementFieldsOf, type EnquiryPrefill } from '@/features/demand/enquiry-form';
+
+/** Query parameters the home page quote desk hands over. Values that would fail validation are dropped. */
+export function prefillFromSearch(search: URLSearchParams): EnquiryPrefill | undefined {
+  const text = (key: string, min: number, max: number) => {
+    const v = search.get(key)?.trim();
+    return v && v.length >= min && v.length <= max ? v : undefined;
+  };
+  const mobile = search.get('mobile')?.trim();
+  const email = text('email', 3, 200);
+  const headcount = Number(search.get('headcount'));
+  const lead = {
+    ...(text('name', 2, 100) ? { name: text('name', 2, 100)! } : {}),
+    ...(text('company', 2, 150) ? { companyName: text('company', 2, 150)! } : {}),
+    ...(mobile && mobileSchema.safeParse(mobile).success ? { mobile } : {}),
+    ...(email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? { email } : {}),
+    ...(text('city', 2, 100) ? { city: text('city', 2, 100)! } : {}),
+  };
+  const prefill: EnquiryPrefill = {
+    ...(text('trade', 1, 100) ? { categorySlug: text('trade', 1, 100)! } : {}),
+    ...(Number.isInteger(headcount) && headcount >= 1 && headcount <= 500 ? { headcount } : {}),
+    ...(text('notes', 1, 2000) ? { description: text('notes', 1, 2000)! } : {}),
+    ...(Object.keys(lead).length ? { lead } : {}),
+  };
+  return Object.keys(prefill).length ? prefill : undefined;
+}
 
 /** The public enquiry form with its thank-you state. Also embedded in CMS pages (REQUEST_QUOTE_FORM). */
-export function RequestQuoteForm() {
+export function RequestQuoteForm({ prefill }: { prefill?: EnquiryPrefill } = {}) {
   const submit = usePublicEnquiry();
 
   if (submit.isSuccess)
@@ -32,6 +59,7 @@ export function RequestQuoteForm() {
           submitLabel="Request quote"
           pending={submit.isPending}
           error={submit.error}
+          {...(prefill ? { prefill } : {})}
           onSubmit={(v, setError) =>
             submit.mutate(
               {
@@ -55,6 +83,8 @@ export function RequestQuoteForm() {
 
 /** Public lead intake (FR-ENQ-01/04). No account needed; we follow up and set up the company. */
 export default function RequestQuotePage() {
+  const [search] = useSearchParams();
+  const prefill = useMemo(() => prefillFromSearch(search), [search]);
   return (
     <div className="container max-w-3xl py-10 sm:py-14">
       <h1 className="text-3xl font-bold tracking-tight">Request a quote</h1>
@@ -66,7 +96,7 @@ export default function RequestQuotePage() {
         to raise the enquiry from your company account.
       </p>
       <div className="mt-6">
-        <RequestQuoteForm />
+        <RequestQuoteForm {...(prefill ? { prefill } : {})} />
       </div>
     </div>
   );
