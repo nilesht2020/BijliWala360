@@ -550,60 +550,45 @@ export const SEED_PAGES: SeedPage[] = [
 ];
 
 export const SEED_MENUS: Record<CmsMenuKey, CmsMenuItem[]> = {
+  // Kept in step with PUBLIC_LINKS and FALLBACK_FOOTER in apps/web/src/components/layout/public-shell.tsx,
+  // so a fresh or never-edited database shows the same header and footer as the coded fallback.
   HEADER: [
     {
       label: 'Services',
-      href: '/services',
+      href: '/#services',
       children: [
-        { label: 'Electrical', href: '/electrical-services' },
-        { label: 'HVAC', href: '/hvac-services' },
+        { label: 'Electrical', href: '/services/electrical' },
+        { label: 'HVAC', href: '/services/hvac' },
+        { label: 'Security', href: '/services/security' },
         { label: 'Civil & Mechanical', href: '/civil-mechanical-services' },
         { label: 'Technical Manpower', href: '/technical-manpower' },
         { label: 'Industrial Manpower', href: '/industrial-manpower' },
       ],
     },
-    { label: 'Industries', href: '/industries', children: [] },
-    { label: 'Locations', href: '/locations', children: [] },
-    { label: 'Hire manpower', href: '/hire-manpower', children: [] },
-    { label: 'Advertise', href: '/advertise', children: [] },
   ],
   FOOTER: [
     {
-      label: 'Company',
-      href: '/about',
+      label: 'Services & Info',
+      href: '/#services',
       children: [
-        { label: 'About us', href: '/about' },
-        { label: 'How it works', href: '/how-it-works' },
-        { label: 'Industries we serve', href: '/industries' },
-        { label: 'Locations', href: '/locations' },
-        { label: 'Contact us', href: '/contact' },
-        { label: 'FAQs', href: '/faqs' },
+        { label: 'About Us', href: '/about' },
+        { label: 'How It Works', href: '/how-it-works' },
+        { label: 'Services & Trades', href: '/services' },
+        { label: 'Industries', href: '/industries' },
+        { label: 'Advertise', href: '/advertise' },
+        { label: 'Budget Planner', href: '/#budget-planner' },
+        { label: 'Locations & City Hubs', href: '/#locations' },
+        { label: 'FAQs', href: '/#faq' },
+        { label: 'Contact Us', href: '/contact' },
       ],
     },
     {
-      label: 'For businesses',
-      href: '/hire-manpower',
+      label: 'Portals',
+      href: '/login',
       children: [
-        { label: 'Hire manpower', href: '/hire-manpower' },
-        { label: 'Our services', href: '/services' },
-        { label: 'Client login', href: '/login/client' },
-      ],
-    },
-    {
-      label: 'Work with us',
-      href: '/register-as-technician',
-      children: [
-        { label: 'Register as technician', href: '/register-as-technician' },
-        { label: 'Employee login', href: '/login/employee' },
-      ],
-    },
-    {
-      label: 'Advertise',
-      href: '/advertise',
-      children: [
-        { label: 'Advertise with us', href: '/advertise' },
-        { label: 'Advertiser registration', href: '/advertiser-registration' },
-        { label: 'Advertiser login', href: '/login/advertiser' },
+        { label: 'Business Portal', href: '/login/client' },
+        { label: 'Professional Portal', href: '/login/employee' },
+        { label: 'Advertiser Portal', href: '/login/advertiser' },
       ],
     },
   ],
