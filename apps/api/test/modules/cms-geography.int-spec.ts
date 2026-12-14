@@ -236,7 +236,7 @@ describe('Geography masters and CMS', () => {
           .expect(200);
 
       const site = await t.http().get(api('/public/site')).expect(200);
-      expect(site.body.data.header.map((i: { label: string }) => i.label)).toContain('Hire manpower');
+      expect(site.body.data.header.map((i: { label: string }) => i.label)).toEqual(['Services']);
       expect(site.body.data.contact.email).toBeDefined();
       const cities = await t.http().get(api('/public/cms/city-pages')).expect(200);
       expect(cities.body.data.map((c: { name: string }) => c.name)).toEqual(
