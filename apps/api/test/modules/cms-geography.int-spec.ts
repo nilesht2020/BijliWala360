@@ -1,5 +1,6 @@
 import { CmsService } from '../../src/modules/cms/cms.service';
 import { CmsModule } from '../../src/modules/cms/cms.module';
+import { SEED_MENUS } from '../../src/modules/cms/seed-pages';
 import { GeographyModule, GeographyService } from '../../src/modules/geography/geography.module';
 import { createTestApp, type TestApp } from '../setup/harness';
 import { pngHeader } from '../support/ad-images';
@@ -505,6 +506,24 @@ describe('Geography masters and CMS', () => {
       await t.http().get(api('/admin/cms/menus/SIDEBAR')).set(bearer(editor)).expect(404);
       const site = await t.http().get(api('/public/site')).expect(200);
       expect(site.body.data.footerLegal.map((i: { label: string }) => i.label)).toContain('Refunds');
+    });
+
+    it('refreshes never-edited starter menus on seed but keeps admin-edited ones', async () => {
+      // A database seeded by an older release still holds that release's starter header (version 0).
+      await t.connection
+        .collection('cms_menus')
+        .updateOne(
+          { key: 'HEADER' },
+          { $set: { items: [{ label: 'Old link', href: '/old', children: [] }] } },
+        );
+      const cms = t.app.get(CmsService);
+      await cms.seed();
+      const header = await cms.getMenu('HEADER');
+      expect(header.version).toBe(0);
+      expect(header.items.map((i) => i.label)).toEqual(SEED_MENUS.HEADER.map((i) => i.label));
+      // FOOTER_LEGAL was saved by an editor in the previous test, so the seed leaves it alone.
+      const legal = await cms.getMenu('FOOTER_LEGAL');
+      expect(legal.items.map((i) => i.label)).toContain('Refunds');
     });
 
     it('renders SEO snapshots, the sitemap and robots.txt', async () => {
