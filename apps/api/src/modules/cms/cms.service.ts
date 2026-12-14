@@ -167,7 +167,12 @@ export class CmsService implements OnApplicationBootstrap {
 
   /* ================================================================ seed */
 
-  /** Inserts the starter menus and pages that do not exist yet (by key and slug). Never overwrites. */
+  /**
+   * Inserts the starter menus and pages that do not exist yet (by key and slug). Pages are never
+   * overwritten. Menus still at version 0 were never saved by an admin, so they are refreshed to the
+   * current starter menus; that way menu changes in code reach deployed databases. Admin-edited
+   * menus (version 1 and up) are never touched.
+   */
   async seed(): Promise<{ pages: number }> {
     await this.geo.seed();
     for (const key of CMS_MENU_KEYS) {
@@ -176,6 +181,7 @@ export class CmsService implements OnApplicationBootstrap {
         { $setOnInsert: { key, items: SEED_MENUS[key], version: 0 } },
         { upsert: true },
       );
+      await this.menus.updateOne({ key, version: 0 }, { $set: { items: SEED_MENUS[key] } });
     }
     let created = 0;
     const now = new Date();
