@@ -577,7 +577,7 @@ export const SEED_MENUS: Record<CmsMenuKey, CmsMenuItem[]> = {
         { label: 'Industries', href: '/industries' },
         { label: 'Advertise', href: '/advertise' },
         { label: 'Budget Planner', href: '/#budget-planner' },
-        { label: 'Locations & City Hubs', href: '/#locations' },
+        { label: 'Locations & City Hubs', href: '/locations' },
         { label: 'FAQs', href: '/#faq' },
         { label: 'Contact Us', href: '/contact' },
       ],

@@ -38,7 +38,7 @@ const FALLBACK_FOOTER: CmsMenuItem[] = [
       { href: '/industries', label: 'Industries' },
       { href: '/advertise', label: 'Advertise' },
       { href: '/#budget-planner', label: 'Budget Planner' },
-      { href: '/#locations', label: 'Locations & City Hubs' },
+      { href: '/locations', label: 'Locations & City Hubs' },
       { href: '/#faq', label: 'FAQs' },
       { href: '/contact', label: 'Contact Us' },
     ],

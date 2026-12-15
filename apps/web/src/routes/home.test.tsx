@@ -598,3 +598,42 @@ describe('advertise page (BijliWala360 design)', () => {
     );
   });
 });
+
+describe('locations page (BijliWala360 design)', () => {
+  it('is linked from the footer, filters cities, sets the active hub and links to quotes', async () => {
+    const router = renderAt('/');
+    const footer = await screen.findByRole('navigation', { name: 'Footer' }, { timeout: 5000 });
+    expect(within(footer).getByRole('link', { name: 'Locations & City Hubs' })).toHaveAttribute(
+      'href',
+      '/locations',
+    );
+    await act(async () => {
+      await router.navigate('/locations');
+    });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Where we work' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+
+    const grid = document.getElementById('cities-section')!;
+    expect(within(grid).getAllByRole('article')).toHaveLength(6);
+    expect(within(grid).getByRole('link', { name: 'View Pune →' })).toHaveAttribute(
+      'href',
+      '/locations/pune',
+    );
+    expect(within(grid).getByRole('link', { name: 'Request a quote in New Delhi' })).toHaveAttribute(
+      'href',
+      '/request-a-quote?city=New+Delhi',
+    );
+
+    await userEvent.click(within(grid).getByRole('button', { name: 'Set Pune as active hub' }));
+    expect(screen.getAllByText('Pune, MH (411001)').length).toBeGreaterThan(0);
+
+    await userEvent.type(screen.getByLabelText('Find a City or Corridor'), 'gurugram');
+    expect(within(grid).getAllByRole('article')).toHaveLength(1);
+    await userEvent.clear(screen.getByLabelText('Find a City or Corridor'));
+    await userEvent.type(screen.getByLabelText('Find a City or Corridor'), 'nowhere');
+    expect(within(grid).queryAllByRole('article')).toHaveLength(0);
+    expect(within(grid).getByText('No matching city or corridor found.')).toBeInTheDocument();
+    expect(screen.queryByText(/vendor/i)).toBeNull();
+  });
+});
