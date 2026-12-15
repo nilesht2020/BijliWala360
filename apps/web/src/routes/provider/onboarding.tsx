@@ -1,10 +1,19 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircle2, Circle, FileText, LocateFixed, Plus, Trash2 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import {
+  forwardRef,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+} from 'react';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import { type z } from 'zod';
 import {
   addressSchema,
+  bankDetailsSchema,
   EMPLOYMENT_STATUSES,
   EMPLOYMENT_TYPES,
   emergencyContactSchema,
@@ -31,6 +40,7 @@ import {
   type VendorView,
 } from '@bijliwala/contracts';
 import { useAuth } from '@/app/auth';
+import { ALL_STATES_UTS } from '@/content/home';
 import { FileUpload } from '@/components/forms/file-upload';
 import { applyServerErrors, FormField } from '@/components/forms/form-field';
 import { EmptyState, PageHeader, StatusBadge } from '@/components/layout/page-parts';
@@ -71,42 +81,69 @@ import {
   useVendorMutations,
 } from '@/features/providers/api';
 import type { ApiError } from '@/lib/api-client';
-import { formatMoney, humanize } from '@/lib/format';
+import { formatMobile, formatMoney, humanize } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /* =============================================================== shared pieces */
 
+/** A numbered registration card (approved BijliWala360 design). `of` shows "Step n of N". */
 function Section({
+  id,
   step,
+  of,
   title,
   description,
   done,
+  aside,
   children,
 }: {
+  id?: string;
   step: number;
+  of?: number;
   title: string;
   description?: ReactNode;
   done?: boolean;
+  /** Replaces the step pill, e.g. the fee on the payment card. */
+  aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <Card>
-      <CardHeader className="flex-row items-start gap-3">
-        <span
-          className={cn(
-            'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold',
-            done ? 'bg-success text-success-foreground' : 'bg-accent text-primary',
-          )}
-        >
-          {done ? <CheckCircle2 className="size-4" /> : step}
-        </span>
-        <div>
-          <CardTitle>{title}</CardTitle>
-          {description && <CardDescription>{description}</CardDescription>}
+    <section
+      id={id}
+      aria-labelledby={id ? `${id}-title` : undefined}
+      className="scroll-mt-32 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-7"
+    >
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-5">
+        <div className="flex items-start gap-3.5">
+          <span
+            className={cn(
+              'flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold',
+              done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900',
+            )}
+          >
+            {done ? <CheckCircle2 className="size-4" aria-label="Done" /> : String(step).padStart(2, '0')}
+          </span>
+          <div>
+            <h2 id={id ? `${id}-title` : undefined} className="text-lg font-extrabold text-slate-900">
+              {title}
+            </h2>
+            {description && <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">{description}</p>}
+          </div>
         </div>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
+        {aside ??
+          (of && (
+            <span
+              className={cn(
+                'rounded-full px-3 py-1 text-[11px] font-bold',
+                done ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600',
+              )}
+            >
+              {done ? 'Completed' : `Step ${step} of ${of}`}
+            </span>
+          ))}
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -376,7 +413,7 @@ function DocumentChecklist({
     <>
       {!readiness?.planSelected && (
         <Alert tone="info" className="mb-3">
-          Choose a plan to see which documents are mandatory.
+          Choose a plan in the Payment section to see which documents are mandatory.
         </Alert>
       )}
       <ul className="divide-y">
@@ -470,8 +507,20 @@ function PlanAndPayment({
       </div>
 
       {registration?.plan && !paid && (
-        <div className="flex flex-col gap-3 rounded-2xl border p-4">
-          <p className="font-semibold">Pay {formatMoney(registration.plan.totalPaise)}</p>
+        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 p-4">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-amber-50/60 px-4 py-3">
+            <div>
+              <p className="text-sm font-bold text-slate-900">
+                Provider Registration &amp; KYC Verification Fee
+              </p>
+              <p className="text-xs text-slate-500">
+                Inclusive of {registration.plan.gstRateBp / 100}% GST · GST receipt on completion
+              </p>
+            </div>
+            <p className="text-xl font-extrabold tabular text-slate-900">
+              {formatMoney(registration.plan.totalPaise)}
+            </p>
+          </div>
           {pendingOffline ? (
             <Alert tone="info">
               Your {humanize(pendingOffline.method ?? 'offline')} payment (ref{' '}
@@ -479,9 +528,27 @@ function PlanAndPayment({
             </Alert>
           ) : (
             <>
+              <p className="text-sm font-semibold">Ways to pay</p>
+              <ul className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4" aria-label="Ways to pay online">
+                {[
+                  ['UPI / QR', 'GPay, PhonePe, Paytm'],
+                  ['Credit / Debit Card', 'Visa, Mastercard, RuPay'],
+                  ['Net Banking', 'SBI, HDFC, ICICI & more'],
+                  ['Other Options', 'Wallets / Pay Later'],
+                ].map(([t, s]) => (
+                  <li key={t} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+                    <span className="block font-bold text-slate-900">{t}</span>
+                    <span className="block text-slate-500">{s}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-slate-500">
+                You choose the method and enter its details on the secure payment page. We never see your card
+                or UPI PIN.
+              </p>
               <div className="flex flex-wrap gap-2">
                 <Button loading={m.payOnline.isPending} onClick={() => m.payOnline.mutate()}>
-                  Pay online
+                  Pay {formatMoney(registration.plan.totalPaise)} online
                 </Button>
                 {registration.plan.offlinePaymentAllowed && (
                   <Button variant="outline" onClick={() => setOffline((o) => !o)}>
@@ -575,10 +642,15 @@ function SubmitPanel({
   readiness,
   status,
   employeeNo,
+  label = 'Submit for verification',
+  compact = false,
 }: {
   readiness?: ReadinessView | null;
   status: ProviderStatus;
   employeeNo?: string;
+  label?: string;
+  /** Folds the to-do list into a disclosure (used in the narrow sidebar). */
+  compact?: boolean;
 }) {
   const m = useRegistrationMutations();
   const err = m.submit.error as ApiError | null;
@@ -597,32 +669,50 @@ function SubmitPanel({
     );
   return (
     <div className="flex flex-col gap-3">
-      {readiness && !readiness.canSubmit && (
-        <ul className="space-y-1 text-sm">
-          {!readiness.planSelected && (
-            <li className="flex gap-2">
-              <Circle className="mt-0.5 size-4" /> Choose a plan
-            </li>
-          )}
-          {readiness.missingProfile.map((m2) => (
-            <li key={m2} className="flex gap-2">
-              <Circle className="mt-0.5 size-4" /> {m2}
-            </li>
-          ))}
-          {readiness.missingDocuments.map((d) => (
-            <li key={d.code} className="flex gap-2">
-              <Circle className="mt-0.5 size-4" /> Upload: {d.name}
-            </li>
-          ))}
-        </ul>
-      )}
+      {readiness &&
+        !readiness.canSubmit &&
+        (() => {
+          const todo = (
+            <ul className="space-y-1 text-sm">
+              {!readiness.planSelected && (
+                <li className="flex gap-2">
+                  <Circle className="mt-0.5 size-4" /> Choose a plan
+                </li>
+              )}
+              {readiness.missingProfile.map((m2) => (
+                <li key={m2} className="flex gap-2">
+                  <Circle className="mt-0.5 size-4" /> {m2}
+                </li>
+              ))}
+              {readiness.missingDocuments.map((d) => (
+                <li key={d.code} className="flex gap-2">
+                  <Circle className="mt-0.5 size-4" /> Upload: {d.name}
+                </li>
+              ))}
+            </ul>
+          );
+          const count =
+            (readiness.planSelected ? 0 : 1) +
+            readiness.missingProfile.length +
+            readiness.missingDocuments.length;
+          return compact ? (
+            <details className="rounded-xl border border-slate-200 px-3 py-2 text-sm">
+              <summary className="cursor-pointer font-semibold text-slate-700">
+                {count} {count === 1 ? 'item' : 'items'} left to complete
+              </summary>
+              <div className="mt-2">{todo}</div>
+            </details>
+          ) : (
+            todo
+          );
+        })()}
       <Button
         size="lg"
         disabled={!readiness?.canSubmit}
         loading={m.submit.isPending}
         onClick={() => m.submit.mutate()}
       >
-        Submit for verification
+        {label}
       </Button>
       {err && (
         <Alert>
@@ -636,6 +726,23 @@ function SubmitPanel({
 
 /* =============================================================== professional */
 
+/** State / UT picker; keeps a saved value that is not in the list. */
+const StateSelect = forwardRef<
+  HTMLSelectElement,
+  ComponentPropsWithoutRef<typeof Select> & { value?: string }
+>(({ value, ...rest }, ref) => (
+  <Select ref={ref} value={value ?? ''} {...rest}>
+    <option value="">Select State</option>
+    {value && !ALL_STATES_UTS.includes(value) && <option value={value}>{value}</option>}
+    {ALL_STATES_UTS.map((st) => (
+      <option key={st} value={st}>
+        {st}
+      </option>
+    ))}
+  </Select>
+));
+StateSelect.displayName = 'StateSelect';
+
 /** Step 1 (basic information) fields only; later steps save their own sections. */
 const proFormSchema = professionalProfileSchema
   .pick({
@@ -647,7 +754,6 @@ const proFormSchema = professionalProfileSchema
     radiusKm: true,
     languages: true,
     experienceYears: true,
-    categoryIds: true,
     identity: true,
   })
   .extend({ currentAddress: addressSchema.optional() });
@@ -655,7 +761,6 @@ type ProForm = z.input<typeof proFormSchema>;
 
 function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; disabled: boolean }) {
   const { update } = useProfessionalMutations();
-  const categories = useCategories();
   const form = useForm<ProForm>({
     resolver: zodResolver(proFormSchema),
     defaultValues: {
@@ -667,7 +772,6 @@ function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; dis
       radiusKm: pro.radiusKm ?? 15,
       languages: pro.languages.length ? pro.languages : ['Hindi'],
       experienceYears: pro.experienceYears ?? 0,
-      categoryIds: pro.categoryIds,
       identity: { idType: pro.identity?.idType ?? 'PAN', idNumber: '' },
       ...(pro.currentAddress ? { currentAddress: pro.currentAddress } : {}),
     },
@@ -701,45 +805,83 @@ function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; dis
       <FormField
         control={form.control}
         name="fullName"
-        label="Full name"
+        label="Full Name"
         required
         render={(f, a) => <Input {...a} {...f} disabled={disabled} />}
       />
       <FormField
         control={form.control}
         name="dob"
-        label="Date of birth"
+        label="Date of Birth"
         required
         render={(f, a) => <Input {...a} {...f} type="date" disabled={disabled} />}
       />
       <FormField
         control={form.control}
+        name="identity.idType"
+        label="Government ID"
+        required
+        hint={
+          pro.identity
+            ? `On file: ${humanize(pro.identity.idType)} ending ${pro.identity.idLast4}`
+            : 'Your ID number is encrypted. Aadhaar numbers are never stored, only a fingerprint.'
+        }
+        render={(f, a) => (
+          <Select {...a} value={f.value} onChange={f.onChange} disabled={disabled || locked}>
+            {ID_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {humanize(t)}
+              </option>
+            ))}
+          </Select>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name="identity.idNumber"
+        label="ID number"
+        required={!locked}
+        render={(f, a) => (
+          <Input
+            {...a}
+            {...f}
+            disabled={disabled || locked}
+            placeholder={pro.identity ? `•••• ${pro.identity.idLast4}` : ''}
+          />
+        )}
+      />
+      <FormField
+        control={form.control}
         name="address.line1"
-        label="Address"
+        label="Street Address"
         required
         className="sm:col-span-2"
-        render={(f, a) => <Input {...a} {...f} disabled={disabled} />}
+        render={(f, a) => (
+          <Input {...a} {...f} placeholder="House / Flat No., Street, Landmark" disabled={disabled} />
+        )}
       />
       <FormField
         control={form.control}
         name="address.city"
         label="City"
         required
-        render={(f, a) => <Input {...a} {...f} disabled={disabled} />}
+        render={(f, a) => <Input {...a} {...f} placeholder="e.g. Mumbai" disabled={disabled} />}
       />
       <FormField
         control={form.control}
         name="address.state"
         label="State"
         required
-        render={(f, a) => <Input {...a} {...f} disabled={disabled} />}
+        render={(f, a) => <StateSelect {...a} {...f} disabled={disabled} />}
       />
       <FormField
         control={form.control}
         name="address.pincode"
-        label="Pincode"
+        label="PIN Code"
         required
-        render={(f, a) => <Input {...a} {...f} inputMode="numeric" disabled={disabled} />}
+        render={(f, a) => (
+          <Input {...a} {...f} inputMode="numeric" maxLength={6} placeholder="400001" disabled={disabled} />
+        )}
       />
       <label className="flex items-center gap-2 text-sm sm:col-span-2">
         <Checkbox
@@ -751,7 +893,7 @@ function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; dis
               form.setValue('currentAddress', { line1: '', city: '', state: '', pincode: '', country: 'IN' });
           }}
         />
-        My current address is the same as my permanent address
+        My current address is the same as this (permanent) address
       </label>
       {!sameAddress && (
         <>
@@ -775,7 +917,7 @@ function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; dis
             name="currentAddress.state"
             label="Current state"
             required
-            render={(f, a) => <Input {...a} {...f} value={f.value ?? ''} disabled={disabled} />}
+            render={(f, a) => <StateSelect {...a} {...f} value={f.value ?? ''} disabled={disabled} />}
           />
           <FormField
             control={form.control}
@@ -791,7 +933,7 @@ function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; dis
       <FormField
         control={form.control}
         name="experienceYears"
-        label="Total years of experience"
+        label="Years of Experience"
         required
         render={(f, a) => (
           <Input
@@ -805,7 +947,7 @@ function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; dis
         )}
       />
       <div className="flex flex-col gap-1.5 sm:col-span-2">
-        <Label>Work location</Label>
+        <Label>Work location (where you want jobs from)</Label>
         <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
           <Input
             type="number"
@@ -852,9 +994,10 @@ function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; dis
         )}
       />
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="langs">Languages (comma separated)</Label>
+        <Label htmlFor="langs">Languages Known</Label>
         <Input
           id="langs"
+          placeholder="e.g. Hindi, English, Marathi"
           value={langText}
           disabled={disabled}
           onChange={(e) => {
@@ -869,74 +1012,9 @@ function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; dis
           }}
         />
       </div>
-      <FormField
-        control={form.control}
-        name="categoryIds"
-        label="Service categories"
-        className="sm:col-span-2"
-        render={(f) => (
-          <div className="flex flex-wrap gap-2">
-            {(categories.data ?? [])
-              .filter((c) => c.level === 1)
-              .map((c) => {
-                const on = f.value?.includes(c.id);
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() =>
-                      f.onChange(on ? f.value?.filter((x) => x !== c.id) : [...(f.value ?? []), c.id])
-                    }
-                    className={cn(
-                      'rounded-full border px-3 py-1 text-sm',
-                      on ? 'border-primary bg-accent text-accent-foreground' : 'hover:bg-muted',
-                    )}
-                  >
-                    {c.name}
-                  </button>
-                );
-              })}
-          </div>
-        )}
-      />
-      <FormField
-        control={form.control}
-        name="identity.idType"
-        label="Government ID"
-        required
-        hint={
-          pro.identity
-            ? `On file: ${humanize(pro.identity.idType)} ending ${pro.identity.idLast4}`
-            : 'Your ID number is encrypted. Aadhaar numbers are never stored, only a fingerprint.'
-        }
-        render={(f, a) => (
-          <Select {...a} value={f.value} onChange={f.onChange} disabled={disabled || locked}>
-            {ID_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {humanize(t)}
-              </option>
-            ))}
-          </Select>
-        )}
-      />
-      <FormField
-        control={form.control}
-        name="identity.idNumber"
-        label="ID number"
-        required={!locked}
-        render={(f, a) => (
-          <Input
-            {...a}
-            {...f}
-            disabled={disabled || locked}
-            placeholder={pro.identity ? `•••• ${pro.identity.idLast4}` : ''}
-          />
-        )}
-      />
       {!disabled && (
         <Button type="submit" className="sm:col-span-2" loading={update.isPending}>
-          Save profile
+          Save Profile
         </Button>
       )}
       {update.isSuccess && (
@@ -1051,6 +1129,12 @@ const toE164 = (mobile: string) => {
   return mobile.trim();
 };
 
+/** Today as YYYY-MM-DD in the visitor's own time zone (not UTC, which is a day behind before 05:30 IST). */
+const todayLocal = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 const rupeesToPaise = (v: string) => (v.trim() === '' ? undefined : Math.round(Number(v) * 100));
 const paiseToRupees = (v?: number) => (v === undefined ? '' : String(v / 100));
 
@@ -1078,6 +1162,8 @@ function zodIssues(error: z.ZodError, labels: Record<string, string> = {}): stri
 /** Step 2 (FR-TEC-02): qualifications and previous experience. Skills are edited alongside. */
 function ProfessionalInfoForm({ pro, disabled }: { pro: ProfessionalView; disabled: boolean }) {
   const { update } = useProfessionalMutations();
+  const categories = useCategories();
+  const [categoryIds, setCategoryIds] = useState<string[]>(pro.categoryIds);
   const [rows, setRows] = useState(
     pro.qualifications.length
       ? pro.qualifications.map((q) => ({
@@ -1117,14 +1203,48 @@ function ProfessionalInfoForm({ pro, disabled }: { pro: ProfessionalView; disabl
       ...(q.success ? [] : zodIssues(q.error, { passingYear: 'Passing year' })),
       ...(e.success ? [] : zodIssues(e.error, { portfolioUrl: 'Portfolio link' })),
     ];
+    if (categoryIds.length === 0) found.unshift('Trade / Skill Categories: choose at least one');
     setIssues(found);
-    if (q.success && e.success) update.mutate({ qualifications: q.data, experience: e.data });
+    if (q.success && e.success && categoryIds.length > 0)
+      update.mutate({ categoryIds, qualifications: q.data, experience: e.data });
   };
 
   return (
     <div className="flex flex-col gap-4">
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-medium">
+          Trade / Skill Categories <span className="text-destructive">*</span>
+        </legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {(categories.data ?? [])
+            .filter((c) => c.level === 1)
+            .map((c) => {
+              const on = categoryIds.includes(c.id);
+              return (
+                <label
+                  key={c.id}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition',
+                    on
+                      ? 'border-amber-400 bg-amber-50 text-slate-900'
+                      : 'border-slate-200 text-slate-700 hover:bg-slate-50',
+                  )}
+                >
+                  <Checkbox
+                    checked={on}
+                    disabled={disabled}
+                    onChange={() =>
+                      setCategoryIds(on ? categoryIds.filter((x) => x !== c.id) : [...categoryIds, c.id])
+                    }
+                  />
+                  {c.name}
+                </label>
+              );
+            })}
+        </div>
+      </fieldset>
       <div className="flex flex-col gap-3">
-        <Label>Qualifications</Label>
+        <Label>Qualifications &amp; Certifications</Label>
         {rows.map((r, i) => (
           <div key={i} className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[10rem_1fr_1fr_6rem_auto]">
             <Select
@@ -1190,7 +1310,7 @@ function ProfessionalInfoForm({ pro, disabled }: { pro: ProfessionalView; disabl
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="exp-spec">Specialisation</Label>
+          <Label htmlFor="exp-spec">Specialisation / Role</Label>
           <Input
             id="exp-spec"
             value={exp.specialisation}
@@ -1199,7 +1319,7 @@ function ProfessionalInfoForm({ pro, disabled }: { pro: ProfessionalView; disabl
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="exp-company">Previous company</Label>
+          <Label htmlFor="exp-company">Last Employer / Firm Name</Label>
           <Input
             id="exp-company"
             value={exp.previousCompany}
@@ -1208,10 +1328,11 @@ function ProfessionalInfoForm({ pro, disabled }: { pro: ProfessionalView; disabl
           />
         </div>
         <div className="flex flex-col gap-1.5 sm:col-span-2">
-          <Label htmlFor="exp-projects">Previous project experience</Label>
+          <Label htmlFor="exp-projects">Previous Experience Summary</Label>
           <Textarea
             id="exp-projects"
             rows={3}
+            placeholder="Briefly describe key sites, equipment handled, or maintenance projects..."
             value={exp.previousProjects}
             disabled={disabled}
             onChange={(e) => setExp({ ...exp, previousProjects: e.target.value })}
@@ -1271,9 +1392,11 @@ function WorkAvailabilityForm({ pro, disabled }: { pro: ProfessionalView; disabl
   const [issues, setIssues] = useState<string[]>([]);
   const set = <K extends keyof typeof v>(k: K, value: (typeof v)[K]) => setV({ ...v, [k]: value });
 
+  const today = todayLocal();
   const save = () => {
     const daily = rupeesToPaise(v.dailyWage);
     const monthly = rupeesToPaise(v.monthlySalary);
+    const pastStart = !!v.availableFrom && v.availableFrom < today;
     const prefs = workPreferencesSchema.safeParse({
       employmentStatus: v.employmentStatus,
       availableForWork: v.availableForWork,
@@ -1293,6 +1416,7 @@ function WorkAvailabilityForm({ pro, disabled }: { pro: ProfessionalView; disabl
       mobile: toE164(v.ecMobile),
     });
     setIssues([
+      ...(pastStart ? ['Available from: choose today or a later date'] : []),
       ...(prefs.success
         ? []
         : zodIssues(prefs.error, {
@@ -1307,7 +1431,7 @@ function WorkAvailabilityForm({ pro, disabled }: { pro: ProfessionalView; disabl
             mobile: 'Emergency contact mobile',
           })),
     ]);
-    if (prefs.success && contact.success)
+    if (prefs.success && contact.success && !pastStart)
       update.mutate({ workPreferences: prefs.data, emergencyContact: contact.data });
   };
 
@@ -1350,14 +1474,20 @@ function WorkAvailabilityForm({ pro, disabled }: { pro: ProfessionalView; disabl
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-3 sm:grid-cols-2">
-        {select('wp-status', 'Current employment status', 'employmentStatus', EMPLOYMENT_STATUSES)}
+        {select(
+          'wp-status',
+          'Current employment status',
+          'employmentStatus',
+          // "Student" is no longer offered; a profile that already saved it still shows it.
+          EMPLOYMENT_STATUSES.filter((x) => x !== 'STUDENT' || w?.employmentStatus === 'STUDENT'),
+        )}
         {select('wp-type', 'Preferred employment type', 'employmentType', EMPLOYMENT_TYPES)}
         <div className="flex flex-col gap-2 sm:col-span-2">
           {check('availableForWork', 'I am available for work')}
           {check('willingToRelocate', 'I am willing to relocate')}
           {check('willingToTravel', 'I am willing to travel for work')}
         </div>
-        {text('wp-from', 'Available from', 'availableFrom', { type: 'date' })}
+        {text('wp-from', 'Available from', 'availableFrom', { type: 'date', min: today })}
         {select('wp-shift', 'Shift preference', 'shiftPreference', SHIFT_PREFERENCES)}
         {text('wp-states', 'Preferred states (comma separated)', 'preferredStates')}
         {text('wp-cities', 'Preferred cities (comma separated)', 'preferredCities')}
@@ -1448,6 +1578,247 @@ function DeclarationPanel({ pro, disabled }: { pro: ProfessionalView; disabled: 
   );
 }
 
+/** Payout bank account (Documents & KYC). The full number is never shown back, only its last 4 digits. */
+function BankDetailsForm({ pro, disabled }: { pro: ProfessionalView; disabled: boolean }) {
+  const { bank } = useProfessionalMutations();
+  const [v, setV] = useState({
+    accountNumber: '',
+    ifsc: pro.bank?.ifsc ?? '',
+    holderName: pro.bank?.holderName ?? pro.fullName,
+  });
+  const [issues, setIssues] = useState<string[]>([]);
+  const save = () => {
+    const parsed = bankDetailsSchema.safeParse({ ...v, accountNumber: v.accountNumber.replace(/\s/g, '') });
+    setIssues(
+      parsed.success
+        ? []
+        : zodIssues(parsed.error, {
+            accountNumber: 'Bank Account Number',
+            ifsc: 'IFSC Code',
+            holderName: 'Account holder name',
+          }),
+    );
+    if (parsed.success)
+      bank.mutate(parsed.data, { onSuccess: () => setV((x) => ({ ...x, accountNumber: '' })) });
+  };
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 p-4">
+      <div>
+        <p className="font-semibold">Bank details for payouts</p>
+        <p className="text-xs text-muted-foreground">
+          {pro.bank
+            ? `On file: account ending ${pro.bank.accountLast4} · ${pro.bank.ifsc}. Enter the details again to change them.`
+            : 'Your earnings are paid into this account. The number is stored encrypted.'}
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="bank-number">Bank Account Number</Label>
+          <Input
+            id="bank-number"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder={pro.bank ? `•••• ${pro.bank.accountLast4}` : 'Enter account number'}
+            value={v.accountNumber}
+            disabled={disabled}
+            onChange={(e) => setV({ ...v, accountNumber: e.target.value })}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="bank-ifsc">IFSC Code</Label>
+          <Input
+            id="bank-ifsc"
+            maxLength={11}
+            placeholder="e.g. HDFC0000123"
+            value={v.ifsc}
+            disabled={disabled}
+            onChange={(e) => setV({ ...v, ifsc: e.target.value.toUpperCase() })}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="bank-holder">Account holder name</Label>
+          <Input
+            id="bank-holder"
+            value={v.holderName}
+            disabled={disabled}
+            onChange={(e) => setV({ ...v, holderName: e.target.value })}
+          />
+        </div>
+      </div>
+      <IssueList issues={issues} />
+      {bank.error && <Alert>{(bank.error as ApiError).message}</Alert>}
+      {bank.isSuccess && <Alert tone="success">Bank details saved.</Alert>}
+      {!disabled && (
+        <Button className="self-start" variant="outline" loading={bank.isPending} onClick={save}>
+          Save bank details
+        </Button>
+      )}
+    </div>
+  );
+}
+
+const PRO_SECTIONS = [
+  { id: 'sec-profile', label: 'Profile' },
+  { id: 'sec-professional', label: 'Professional' },
+  { id: 'sec-work-prefs', label: 'Work Preferences' },
+  { id: 'sec-documents', label: 'Documents' },
+  { id: 'sec-consents', label: 'Consents' },
+  { id: 'sec-payment', label: 'Payment' },
+] as const;
+
+/** Sticky jump links to the six registration cards; the card in view is highlighted. */
+function SectionTabs() {
+  const [active, setActive] = useState<string>(PRO_SECTIONS[0].id);
+  // A clicked tab stays highlighted while the page scrolls to it (the last cards cannot reach the top).
+  const clickedAt = useRef(0);
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((e) => e.isIntersecting);
+        if (visible[0] && Date.now() - clickedAt.current > 1500) setActive(visible[0].target.id);
+      },
+      { rootMargin: '-30% 0px -60% 0px' },
+    );
+    PRO_SECTIONS.forEach((s) => {
+      const el = document.getElementById(s.id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <nav
+      aria-label="Registration sections"
+      className="sticky top-14 z-20 -mx-1 overflow-x-auto border-b border-slate-200 bg-white/95 px-1 py-2.5 backdrop-blur"
+    >
+      <ul className="flex min-w-max gap-2">
+        {PRO_SECTIONS.map((s) => {
+          const on = active === s.id;
+          return (
+            <li key={s.id}>
+              <a
+                href={`#${s.id}`}
+                aria-current={on ? 'true' : undefined}
+                onClick={(e) => {
+                  e.preventDefault();
+                  clickedAt.current = Date.now();
+                  setActive(s.id);
+                  document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className={cn(
+                  'inline-flex rounded-full px-4 py-1.5 text-xs font-semibold transition',
+                  on
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900',
+                )}
+              >
+                {s.label}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/** Right-hand summary: the plan's fee split, payment state and the submit button. */
+function OnboardingSummary({
+  pro,
+  registration,
+  readiness,
+}: {
+  pro: ProfessionalView;
+  registration?: RegistrationView | null;
+  readiness?: ReadinessView | null;
+}) {
+  const plan = registration?.plan;
+  const payment = registration?.payment.status;
+  const paymentText = !plan
+    ? 'Choose a plan'
+    : plan.totalPaise === 0
+      ? 'No fee'
+      : payment === 'PAID'
+        ? 'Paid'
+        : payment === 'WAIVED'
+          ? 'Waived'
+          : 'Not paid yet';
+  return (
+    <aside className="flex flex-col gap-4 xl:sticky xl:top-32 xl:self-start">
+      <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Onboarding summary
+            </p>
+            <h3 className="mt-0.5 text-base font-extrabold text-slate-900">Registration Fee</h3>
+          </div>
+          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+            GST Ready
+          </span>
+        </div>
+        <div className="mt-4 rounded-2xl bg-slate-50 px-4 py-3">
+          <p className="text-2xl font-extrabold tabular text-slate-900">
+            {plan ? formatMoney(plan.totalPaise) : '—'}
+          </p>
+          <p className="text-xs text-slate-500">
+            {plan
+              ? `${plan.name}: one-time verification & onboarding fee with GST invoice.`
+              : 'Choose a plan in the Payment section.'}
+          </p>
+        </div>
+        <dl className="mt-4 space-y-2 text-xs">
+          <div className="flex justify-between gap-2">
+            <dt className="text-slate-500">Base Onboarding Fee</dt>
+            <dd className="font-semibold tabular text-slate-900">
+              {plan ? formatMoney(plan.feePaise) : '—'}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-slate-500">GST{plan ? ` (${plan.gstRateBp / 100}%)` : ''}</dt>
+            <dd className="font-semibold tabular text-slate-900">
+              {plan ? formatMoney(plan.taxPaise) : '—'}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-slate-500">Payment</dt>
+            <dd className="font-semibold text-slate-900">{paymentText}</dd>
+          </div>
+          <div className="flex justify-between gap-2 border-t border-slate-100 pt-2">
+            <dt className="font-bold text-slate-900">Total Payable</dt>
+            <dd className="font-extrabold tabular text-slate-900">
+              {plan ? formatMoney(plan.totalPaise) : '—'}
+            </dd>
+          </div>
+        </dl>
+        <div className="mt-5">
+          <SubmitPanel
+            readiness={readiness}
+            status={pro.status}
+            employeeNo={pro.employeeNo}
+            label="Submit"
+            compact
+          />
+        </div>
+      </div>
+      <div className="rounded-2xl border border-amber-200/90 bg-amber-50/50 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-400">
+            Ad
+          </span>
+          <Link to="/advertise" className="text-xs font-bold text-amber-800 hover:underline">
+            Advertise →
+          </Link>
+        </div>
+        <p className="mt-2 text-sm font-bold text-slate-900">Supplying tools, cables, or safety gear?</p>
+        <p className="mt-0.5 text-xs text-slate-600">
+          Promote directly to verified field crews and businesses.
+        </p>
+      </div>
+    </aside>
+  );
+}
+
 function ProfessionalOnboarding() {
   const pro = useMyProfessional();
   const registration = useRegistration(!!pro.data);
@@ -1470,6 +1841,11 @@ function ProfessionalOnboarding() {
   const p = pro.data;
   const editable = EDITABLE.includes(p.status);
   const canEdit = editable || p.status === 'APPROVED';
+  const plan = registration.data?.plan;
+  const paid =
+    plan?.totalPaise === 0 ||
+    registration.data?.payment.status === 'PAID' ||
+    registration.data?.payment.status === 'WAIVED';
   return (
     <div className="flex flex-col gap-6">
       {p.status === 'APPROVED' && <ProfilePhotoCard pro={p} />}
@@ -1479,68 +1855,97 @@ function ProfessionalOnboarding() {
           Employee ID <strong className="tabular text-foreground">{p.employeeNo}</strong>
         </p>
       )}
-      <Section
-        step={1}
-        title="Basic information"
-        description="Saved separately for each step, so you can finish later."
-        done={!p.completion.missing.some((m) => BASIC_GAPS.includes(m))}
-      >
-        <ProfessionalProfileForm key={p.id + p.status} pro={p} disabled={!canEdit} />
-      </Section>
-      <Section
-        step={2}
-        title="Professional information"
-        description="Qualifications, experience and the skills you want to be invited for."
-        done={p.qualifications.length > 0 && p.skills.length > 0}
-      >
-        <div className="flex flex-col gap-6">
-          <ProfessionalInfoForm key={`${p.id}-info-${p.status}`} pro={p} disabled={!canEdit} />
-          <div className="flex flex-col gap-2">
-            <Label>Skills</Label>
-            <SkillsEditor pro={p} disabled={!canEdit} />
-          </div>
+      <SectionTabs />
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Section
+            id="sec-profile"
+            step={1}
+            of={6}
+            title="Profile Information"
+            description="Basic personal details, address, government ID, languages and where you want work."
+            done={!p.completion.missing.some((m) => BASIC_GAPS.includes(m))}
+          >
+            <ProfessionalProfileForm key={p.id + p.status} pro={p} disabled={!canEdit} />
+          </Section>
+          <Section
+            id="sec-professional"
+            step={2}
+            of={6}
+            title="Professional Information"
+            description="Trade categories, qualifications, past work history and the skills you want to be invited for."
+            done={p.qualifications.length > 0 && p.skills.length > 0}
+          >
+            <div className="flex flex-col gap-6">
+              <ProfessionalInfoForm key={`${p.id}-info-${p.status}`} pro={p} disabled={!canEdit} />
+              <div className="flex flex-col gap-2">
+                <Label>Skills</Label>
+                <SkillsEditor pro={p} disabled={!canEdit} />
+              </div>
+            </div>
+          </Section>
+          <Section
+            id="sec-work-prefs"
+            step={3}
+            of={6}
+            title="Work availability"
+            description="Current employment status, shift preference, preferred locations, expected pay & emergency contact."
+            done={!!p.workPreferences && !!p.emergencyContact}
+          >
+            <WorkAvailabilityForm key={`${p.id}-work-${p.status}`} pro={p} disabled={!canEdit} />
+          </Section>
+          <Section
+            id="sec-documents"
+            step={4}
+            of={6}
+            title="Documents & KYC"
+            description="Upload ID proof, trade certificate/licence and add your bank details for verification."
+            done={!!readiness.data?.planSelected && readiness.data.missingDocuments.length === 0}
+          >
+            <div className="flex flex-col gap-6">
+              <DocumentChecklist
+                ownerType="PROFESSIONAL"
+                ownerId={p.id}
+                readiness={readiness.data}
+                disabled={!canEdit}
+              />
+              <BankDetailsForm key={`${p.id}-bank`} pro={p} disabled={!canEdit} />
+            </div>
+          </Section>
+          <Section
+            id="sec-consents"
+            step={5}
+            of={6}
+            title="Consents & Declaration"
+            description="Confirm verification consent, site safety rules, and platform terms before payment."
+            done={!readiness.data?.missingProfile.includes('Declaration')}
+          >
+            <DeclarationPanel pro={p} disabled={!editable} />
+          </Section>
+          <Section
+            id="sec-payment"
+            step={6}
+            title="Registration Fee Payment"
+            description="Choose a plan, then pay the one-time registration & verification charge."
+            done={paid}
+            aside={
+              plan ? (
+                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold tabular text-amber-900">
+                  {formatMoney(plan.totalPaise)}
+                </span>
+              ) : undefined
+            }
+          >
+            <PlanAndPayment
+              providerType="PROFESSIONAL"
+              registration={registration.data}
+              ownerId={p.id}
+              editable={editable}
+            />
+          </Section>
         </div>
-      </Section>
-      <Section step={3} title="Work availability" done={!!p.workPreferences && !!p.emergencyContact}>
-        <WorkAvailabilityForm key={`${p.id}-work-${p.status}`} pro={p} disabled={!canEdit} />
-      </Section>
-      <Section
-        step={4}
-        title="Documents and verification"
-        description="Choose a plan first: it decides which documents are required."
-        done={
-          !!readiness.data?.planSelected &&
-          readiness.data.missingDocuments.length === 0 &&
-          (!readiness.data.paymentRequired ||
-            registration.data?.payment.status === 'PAID' ||
-            registration.data?.payment.status === 'WAIVED')
-        }
-      >
-        <div className="flex flex-col gap-6">
-          <PlanAndPayment
-            providerType="PROFESSIONAL"
-            registration={registration.data}
-            ownerId={p.id}
-            editable={editable}
-          />
-          <DocumentChecklist
-            ownerType="PROFESSIONAL"
-            ownerId={p.id}
-            readiness={readiness.data}
-            disabled={!canEdit}
-          />
-        </div>
-      </Section>
-      <Section step={5} title="Declaration" done={!readiness.data?.missingProfile.includes('Declaration')}>
-        <DeclarationPanel pro={p} disabled={!editable} />
-      </Section>
-      <Section
-        step={6}
-        title="Submit for verification"
-        done={!EDITABLE.includes(p.status) || p.status === 'PENDING_PAYMENT'}
-      >
-        <SubmitPanel readiness={readiness.data} status={p.status} employeeNo={p.employeeNo} />
-      </Section>
+        <OnboardingSummary pro={p} registration={registration.data} readiness={readiness.data} />
+      </div>
     </div>
   );
 }
@@ -1857,15 +2262,56 @@ function VendorOnboarding() {
   );
 }
 
+/** Page header for professionals (approved BijliWala360 "Registration" design). */
+function RegistrationHeader({ name, mobile }: { name?: string; mobile?: string }) {
+  return (
+    <div className="mb-6 rounded-3xl border border-slate-200/80 bg-gradient-to-b from-slate-50 via-white to-white p-5 sm:p-7">
+      <div className="inline-flex items-center rounded-full border border-amber-300/80 bg-amber-50 px-3.5 py-1 text-xs font-semibold text-amber-900">
+        Service Provider Onboarding
+      </div>
+      <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">Registration</h1>
+      <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
+        Complete your profile, trade credentials, work availability &amp; preferences, KYC documents,
+        consents, and registration payment in one place.
+      </p>
+      {name && (
+        <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
+          <span className="font-semibold text-slate-500">Registered as:</span>
+          <span className="font-bold text-slate-900">{name}</span>
+          {mobile && (
+            <>
+              <span aria-hidden>·</span>
+              <span className="tabular">{formatMobile(mobile)}</span>
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                OTP Verified
+              </span>
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function OnboardingPage() {
   const { user } = useAuth();
+  if (user?.userType === 'VENDOR')
+    return (
+      <>
+        <PageHeader
+          title="Registration"
+          description="Get verified to start receiving work through BijliWala360."
+        />
+        <VendorOnboarding />
+      </>
+    );
   return (
     <>
-      <PageHeader
-        title="Registration"
-        description="Get verified to start receiving work through BijliWala360."
+      <RegistrationHeader
+        {...(user?.name ? { name: user.name } : {})}
+        {...(user?.mobile ? { mobile: user.mobile } : {})}
       />
-      {user?.userType === 'VENDOR' ? <VendorOnboarding /> : <ProfessionalOnboarding />}
+      <ProfessionalOnboarding />
     </>
   );
 }

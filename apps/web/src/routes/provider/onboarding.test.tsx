@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http as mswHttp, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -156,15 +156,28 @@ describe('provider onboarding', () => {
         }),
       );
       renderAt('/provider/onboarding');
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Registration' }, slow),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Service Provider Onboarding')).toBeInTheDocument();
       for (const title of [
-        'Basic information',
-        'Professional information',
+        'Profile Information',
+        'Professional Information',
         'Work availability',
-        'Documents and verification',
-        'Declaration',
+        'Documents & KYC',
+        'Consents & Declaration',
+        'Registration Fee Payment',
       ])
-        expect(await screen.findByText(title, {}, slow)).toBeInTheDocument();
-      expect(screen.getAllByText('Submit for verification').length).toBeGreaterThan(0);
+        expect(await screen.findByRole('heading', { level: 2, name: title }, slow)).toBeInTheDocument();
+      const tabs = screen.getByRole('navigation', { name: 'Registration sections' });
+      expect(
+        within(tabs)
+          .getAllByRole('link')
+          .map((l) => l.textContent),
+      ).toEqual(['Profile', 'Professional', 'Work Preferences', 'Documents', 'Consents', 'Payment']);
+      expect(screen.getByText('Step 2 of 6')).toBeInTheDocument();
+      expect(screen.getAllByText('Completed').length).toBeGreaterThan(0);
+      expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
       const agree = await screen.findByRole('button', { name: 'I agree' });
       expect(agree).toBeDisabled();
       await userEvent.click(screen.getByRole('checkbox', { name: /terms and conditions/ }));
@@ -179,6 +192,70 @@ describe('provider onboarding', () => {
           ],
         }),
       );
+    });
+
+    it('saves bank details and shows only the last four digits afterwards', async () => {
+      me = user('PROFESSIONAL');
+      useProfessional('DRAFT', []);
+      let sent: unknown = null;
+      server.use(
+        mswHttp.put(`${base}/professionals/me/bank`, async ({ request }) => {
+          sent = await request.json();
+          return ok({
+            ...professional('DRAFT'),
+            bank: { accountLast4: '6789', ifsc: 'HDFC0000123', holderName: 'Asha Kumar' },
+          });
+        }),
+      );
+      renderAt('/provider/onboarding');
+      const number = await screen.findByLabelText('Bank Account Number', {}, slow);
+      await userEvent.type(number, '123');
+      await userEvent.type(screen.getByLabelText('IFSC Code'), 'hdfc0000123');
+      await userEvent.click(screen.getByRole('button', { name: 'Save bank details' }));
+      expect(await screen.findByText(/Account numbers have 9-18 digits/)).toBeInTheDocument();
+      expect(sent).toBeNull();
+      await userEvent.type(number, '456789');
+      await userEvent.click(screen.getByRole('button', { name: 'Save bank details' }));
+      await waitFor(() =>
+        expect(sent).toEqual({ accountNumber: '123456789', ifsc: 'HDFC0000123', holderName: 'Asha Kumar' }),
+      );
+      expect(await screen.findByText('Bank details saved.')).toBeInTheDocument();
+    });
+
+    it('offers no Student status and only accepts today or later for Available from', async () => {
+      me = user('PROFESSIONAL');
+      useProfessional('DRAFT', []);
+      let patched = false;
+      server.use(
+        mswHttp.patch(`${base}/professionals/me`, () => {
+          patched = true;
+          return ok(professional('DRAFT'));
+        }),
+      );
+      renderAt('/provider/onboarding');
+      const status = await screen.findByLabelText('Current employment status', {}, slow);
+      expect(
+        within(status)
+          .getAllByRole('option')
+          .map((o) => o.textContent),
+      ).toEqual(['Employed', 'Unemployed', 'Self employed']);
+      const from = screen.getByLabelText('Available from');
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      expect(from).toHaveAttribute('min', today);
+
+      fireEvent.change(from, { target: { value: '2020-01-01' } });
+      await userEvent.type(screen.getByLabelText('Name'), 'Ravi Kumar');
+      await userEvent.type(screen.getByLabelText('Relation'), 'Brother');
+      await userEvent.type(screen.getByLabelText('Mobile number'), '9876543210');
+      await userEvent.click(screen.getByRole('button', { name: 'Save work availability' }));
+      expect(await screen.findByText('Available from: choose today or a later date')).toBeInTheDocument();
+      expect(patched).toBe(false);
+
+      fireEvent.change(from, { target: { value: today } });
+      await userEvent.click(screen.getByRole('button', { name: 'Save work availability' }));
+      await waitFor(() => expect(patched).toBe(true));
+      expect(screen.queryByText('Available from: choose today or a later date')).toBeNull();
     });
 
     it('shows the Employee ID once submitted', async () => {
