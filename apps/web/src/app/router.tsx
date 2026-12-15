@@ -76,6 +76,7 @@ const ServiceEnquiryPage = lazy(() => import('@/routes/public/service-enquiry'))
 const ElectricalServicesPage = lazy(() => import('@/routes/public/electrical-services'));
 const TechnicalManpowerPage = lazy(() => import('@/routes/public/technical-manpower'));
 const IndustriesPage = lazy(() => import('@/routes/public/industries'));
+const LocationsPage = lazy(() => import('@/routes/public/locations'));
 const cmsPages = () => import('@/routes/public/cms-page');
 const CmsRoute = lazy(() => cmsPages().then((m) => ({ default: m.CmsRoute })));
 const CmsOverride = lazy(() => cmsPages().then((m) => ({ default: m.CmsOverride })));
@@ -260,6 +261,7 @@ export const routes: RouteObject[] = [
       { path: 'services/electrical', element: withSuspense(<ElectricalServicesPage />) },
       { path: 'technical-manpower', element: withSuspense(<TechnicalManpowerPage />) },
       { path: 'industries', element: withSuspense(<IndustriesPage />) },
+      { path: 'locations', element: withSuspense(<LocationsPage />) },
       { path: 'advertise', element: withSuspense(<AdvertisePage />) },
       {
         path: 'services/:slug',

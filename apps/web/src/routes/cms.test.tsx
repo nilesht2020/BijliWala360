@@ -269,15 +269,23 @@ describe('public website from the CMS (FR-WEB-01..03)', () => {
 });
 
 describe('portal sign-in pages (FR-WEB-02)', () => {
-  it('opens the advertiser portal sign-in and links the other portals, without a vendor portal', async () => {
+  it('opens the advertiser portal sign-in and links the other portals, without vendor or admin', async () => {
     renderAt('/login/advertiser');
-    expect(
-      await screen.findByRole('heading', { name: 'Advertiser sign-in' }, { timeout: 5000 }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByText('Advertiser Account')).toBeInTheDocument();
     const portals = screen.getByRole('navigation', { name: 'Sign-in portals' });
     expect(within(portals).getByRole('link', { name: 'Advertiser' })).toHaveAttribute('aria-current', 'page');
-    expect(within(portals).getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin/login');
+    expect(within(portals).getByRole('link', { name: 'Business' })).toHaveAttribute('href', '/login/client');
     expect(within(portals).queryByRole('link', { name: 'Vendor' })).toBeNull();
+    expect(within(portals).queryByRole('link', { name: 'Admin' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /admin sign-in/i })).toBeNull();
+    expect(screen.queryByText(/platform administrator/i)).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Register now →' }));
+    expect(screen.getByRole('heading', { name: 'Create Advertiser account' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Your Full Name/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in →' }));
+    expect(screen.queryByLabelText(/Your Full Name/)).toBeNull();
   });
 
   it('treats the old vendor sign-in link as the general sign-in page', async () => {

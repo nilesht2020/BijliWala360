@@ -33,7 +33,7 @@ const PRELOAD_MARGIN = '400px';
  * Designed service pages that carry the "Service category" ad slots. The ad server only serves a
  * placement on the page ids it is registered for, so these must map to 'category'.
  */
-const CATEGORY_PAGES = new Set(['/services', '/electrical-services', '/technical-manpower', '/industries']);
+const CATEGORY_PAGES = new Set(['/services', '/electrical-services', '/technical-manpower', '/industries', '/locations']);
 
 export function adPageFor(pathname: string): AdPage {
   if (pathname === '/') return 'home';

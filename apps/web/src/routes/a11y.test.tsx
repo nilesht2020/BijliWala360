@@ -174,6 +174,12 @@ describe('accessibility (axe-core, WCAG 2.1 AA)', () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
+  it('locations page', async () => {
+    renderAt('/locations');
+    await screen.findByRole('heading', { level: 1, name: 'Where we work' }, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
   it('service enquiry page — industry and electrical forms', async () => {
     renderAt('/service-enquiry?for=industry&industry=healthcare');
     await screen.findByLabelText('Industry Sector *', {}, { timeout: 5000 });

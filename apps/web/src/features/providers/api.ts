@@ -6,6 +6,7 @@ import type {
   DocumentView,
   OfflinePaymentInput,
   OnlineOrderResponse,
+  BankDetailsInput,
   PolicyCode,
   PolicyView,
   ProfessionalUpdateInput,
@@ -124,6 +125,11 @@ export function useProfessionalMutations() {
     declaration: useMutation({
       mutationFn: (accepted: Array<{ code: PolicyCode; version: string }>) =>
         api.put<ProfessionalView>('/professionals/me/declaration', { accepted }),
+      ...opts,
+    }),
+    /** Payout bank account; only the last 4 digits come back. */
+    bank: useMutation({
+      mutationFn: (input: BankDetailsInput) => api.put<ProfessionalView>('/professionals/me/bank', input),
       ...opts,
     }),
   };

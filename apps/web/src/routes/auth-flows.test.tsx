@@ -132,6 +132,30 @@ describe('mobile OTP sign-up', () => {
     expect(tokenStore.get()).toBe('at1');
   });
 
+  it('registers from the Register tab without a second form', async () => {
+    const router = renderAt('/login/employee?mode=register');
+    expect(
+      await screen.findByRole('heading', { name: 'Create Professional account' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Your Full Name/), 'Asha Kumar');
+    await userEvent.type(screen.getByRole('textbox', { name: /Mobile number/ }), '9812345678');
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(await screen.findByText('You must accept the terms to continue')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox'));
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
+
+    await userEvent.click(await screen.findByLabelText('Digit 1'));
+    await userEvent.keyboard('123456');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/provider'));
+    expect(calls.map((c) => c.path)).toEqual(['otp/request', 'otp/verify', 'signup']);
+    expect(calls[2]?.body).toEqual({
+      signupToken: 'st1',
+      name: 'Asha Kumar',
+      userType: 'PROFESSIONAL',
+      acceptTerms: true,
+    });
+  });
+
   it('shows the server error when the OTP request is refused', async () => {
     server.use(
       mswHttp.post(`${base}/auth/otp/request`, () =>
