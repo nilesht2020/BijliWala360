@@ -741,6 +741,51 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
       expect(ready.body.data.paymentRequired).toBe(true);
     });
 
+    it('saves the registration-design extras: language, engagement mode, licence, tool kit and account type', async () => {
+      const user = await signUpViaOtp(t, t.agent(), { userType: 'PROFESSIONAL' });
+      await t.http().post('/api/v1/professionals/me').set(bearer(user.accessToken)).expect(201);
+      await t
+        .http()
+        .patch('/api/v1/professionals/me')
+        .set(bearer(user.accessToken))
+        .send({
+          preferredLanguage: 'Hindi',
+          engagementMode: 'CONTRACTOR',
+          bankAccountType: 'CURRENT',
+          experience: {
+            previousCompany: 'Apex Facilities',
+            lastDesignation: 'Senior Technician',
+            tradeLicenceNo: 'WMP-2231',
+            toolKit: 'Full tool kit, two-wheeler',
+          },
+        })
+        .expect(200);
+      await t
+        .http()
+        .patch('/api/v1/professionals/me')
+        .set(bearer(user.accessToken))
+        .send({ engagementMode: 'FREELANCER' })
+        .expect(400);
+      await t
+        .http()
+        .put('/api/v1/professionals/me/bank')
+        .set(bearer(user.accessToken))
+        .send({ accountNumber: '123456789012', ifsc: 'HDFC0000123', holderName: 'Asha Kumar' })
+        .expect(200);
+      const me = await t.http().get('/api/v1/professionals/me').set(bearer(user.accessToken)).expect(200);
+      expect(me.body.data).toMatchObject({
+        preferredLanguage: 'Hindi',
+        engagementMode: 'CONTRACTOR',
+        experience: {
+          lastDesignation: 'Senior Technician',
+          tradeLicenceNo: 'WMP-2231',
+          toolKit: 'Full tool kit, two-wheeler',
+        },
+        bankAccountType: 'CURRENT',
+        bank: { accountLast4: '9012' },
+      });
+    });
+
     it('issues an Employee ID once and skips payment on a zero-fee plan', async () => {
       const pro = await readyProfessional('FFFFF6666F');
       await t

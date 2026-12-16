@@ -135,7 +135,7 @@ export default function ElectricalServicesPage() {
                   </svg>
                 </button>
                 <Link
-                  to="/login/employee"
+                  to="/login/technician"
                   className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3.5 text-sm font-bold text-slate-800 transition hover:bg-slate-50"
                 >
                   Join as a technician

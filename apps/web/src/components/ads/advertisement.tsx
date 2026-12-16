@@ -33,7 +33,13 @@ const PRELOAD_MARGIN = '400px';
  * Designed service pages that carry the "Service category" ad slots. The ad server only serves a
  * placement on the page ids it is registered for, so these must map to 'category'.
  */
-const CATEGORY_PAGES = new Set(['/services', '/electrical-services', '/technical-manpower', '/industries', '/locations']);
+const CATEGORY_PAGES = new Set([
+  '/services',
+  '/electrical-services',
+  '/technical-manpower',
+  '/industries',
+  '/locations',
+]);
 
 export function adPageFor(pathname: string): AdPage {
   if (pathname === '/') return 'home';
@@ -45,7 +51,7 @@ export function adPageFor(pathname: string): AdPage {
 
 /** Pages where no ads are shown at all (sign-in and account flows). */
 export function isAdFreePath(pathname: string): boolean {
-  return /^\/(login|admin\/login|forgot-password|reset-password)(\/|$)/.test(pathname);
+  return /^\/(login|admin\/login|forgot-password|reset-password|provider\/onboarding)(\/|$)/.test(pathname);
 }
 
 export function currentDevice(): AdDevice {

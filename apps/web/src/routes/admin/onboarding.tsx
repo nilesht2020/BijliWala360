@@ -296,7 +296,25 @@ function ProviderSummary({ provider }: { provider: ProfessionalView | VendorView
           ],
           ['Experience', `${provider.experienceYears ?? '—'} years`],
           ['Travel radius', provider.radiusKm ? `${provider.radiusKm} km` : '—'],
-          ['Languages', provider.languages.join(', ') || '—'],
+          [
+            'Languages',
+            [
+              provider.languages.join(', '),
+              provider.preferredLanguage ? `prefers ${provider.preferredLanguage}` : '',
+            ]
+              .filter(Boolean)
+              .join(' · ') || '—',
+          ],
+          ['Engagement mode', provider.engagementMode ? humanize(provider.engagementMode) : '—'],
+          [
+            'Last role',
+            [provider.experience?.lastDesignation, provider.experience?.previousCompany]
+              .filter(Boolean)
+              .join(' at ') || '—',
+          ],
+          ['Trade licence / permit', provider.experience?.tradeLicenceNo ?? '—'],
+          ['Tool kit / vehicle', provider.experience?.toolKit ?? '—'],
+          ['Bank account type', provider.bankAccountType ? humanize(provider.bankAccountType) : '—'],
           [
             'Skills',
             provider.skills

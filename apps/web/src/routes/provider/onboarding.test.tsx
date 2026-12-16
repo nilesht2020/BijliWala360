@@ -112,6 +112,9 @@ describe('provider onboarding', () => {
       server.use(
         mswHttp.get(`${base}/professionals/me`, () => ok(professional(status))),
         mswHttp.get(`${base}/documents/types`, () => ok([photoType])),
+        mswHttp.get(`${base}/public/registration-plans`, () => ok([])),
+        mswHttp.get(`${base}/public/policies/current`, () => ok([])),
+        mswHttp.get(`${base}/registrations/me/payments`, () => ok([])),
         mswHttp.get(`${base}/documents`, () => ok(docs)),
         mswHttp.get(`${base}/documents/ph1/download-url`, () =>
           ok({ url: '/files/ph1.jpg?sig=1', mime: 'image/jpeg', fileName: 'me.jpg' }),
@@ -177,13 +180,21 @@ describe('provider onboarding', () => {
       ).toEqual(['Profile', 'Professional', 'Work Preferences', 'Documents', 'Consents', 'Payment']);
       expect(screen.getByText('Step 2 of 6')).toBeInTheDocument();
       expect(screen.getAllByText('Completed').length).toBeGreaterThan(0);
-      expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
-      const agree = await screen.findByRole('button', { name: 'I agree' });
-      expect(agree).toBeDisabled();
-      await userEvent.click(screen.getByRole('checkbox', { name: /terms and conditions/ }));
-      expect(agree).toBeDisabled();
+      // As in the design: one in the payment card, one in the summary sidebar.
+      const submits = screen.getAllByRole('button', { name: 'Submit Application' });
+      expect(submits).toHaveLength(2);
+      submits.forEach((b) => expect(b).toBeDisabled());
+      // The public site frame (header and footer) wraps the page, as in the approved design.
+      expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Individual' })).toBeChecked();
+      expect(screen.getByRole('radio', { name: 'Savings' })).toBeChecked();
+      expect(screen.getByRole('radio', { name: /UPI \/ QR/ })).toBeChecked();
+      expect(screen.getByLabelText('Enter UPI ID')).toBeInTheDocument();
+      // Consents are recorded once every card is ticked; there is no separate button.
+      expect(screen.queryByRole('button', { name: 'I agree' })).toBeNull();
+      await userEvent.click(await screen.findByRole('checkbox', { name: /terms and conditions/ }));
+      expect(accepted).toBeNull();
       await userEvent.click(screen.getByRole('checkbox', { name: /privacy policy/ }));
-      await userEvent.click(agree);
       await waitFor(() =>
         expect(accepted).toEqual({
           accepted: [
@@ -211,16 +222,62 @@ describe('provider onboarding', () => {
       const number = await screen.findByLabelText('Bank Account Number', {}, slow);
       await userEvent.type(number, '123');
       await userEvent.type(screen.getByLabelText('IFSC Code'), 'hdfc0000123');
-      await userEvent.click(screen.getByRole('button', { name: 'Save bank details' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save Documents' }));
       expect(await screen.findByText(/Account numbers have 9-18 digits/)).toBeInTheDocument();
       expect(sent).toBeNull();
       await userEvent.type(number, '456789');
-      await userEvent.click(screen.getByRole('button', { name: 'Save bank details' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save Documents' }));
       await waitFor(() =>
         expect(sent).toEqual({ accountNumber: '123456789', ifsc: 'HDFC0000123', holderName: 'Asha Kumar' }),
       );
-      expect(await screen.findByText('Bank details saved.')).toBeInTheDocument();
+      expect(await screen.findByText('Documents & KYC details saved.')).toBeInTheDocument();
     });
+
+    it('saves the professional section with engagement mode, licence and tool kit', async () => {
+      me = user('PROFESSIONAL');
+      useProfessional('DRAFT', []);
+      const patches: unknown[] = [];
+      let skills: unknown = null;
+      server.use(
+        mswHttp.get(`${base}/public/categories`, () =>
+          ok([{ id: 'c'.repeat(24), name: 'Electrical', slug: 'electrical', level: 1 }]),
+        ),
+        mswHttp.get(`${base}/public/skills`, () => ok([{ id: 's'.repeat(24), name: 'Wireman' }])),
+        mswHttp.patch(`${base}/professionals/me`, async ({ request }) => {
+          patches.push(await request.json());
+          return ok(professional('DRAFT'));
+        }),
+        mswHttp.put(`${base}/professionals/me/skills`, async ({ request }) => {
+          skills = await request.json();
+          return ok(professional('DRAFT'));
+        }),
+      );
+      renderAt('/provider/onboarding');
+      await userEvent.click(await screen.findByRole('checkbox', { name: 'Electrical' }, slow));
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Skill' }), 'Wireman');
+      await userEvent.type(screen.getByLabelText('Last Designation / Role'), 'Senior Technician');
+      await userEvent.type(screen.getByLabelText('Trade License / Permit Number'), 'WMP-2231');
+      await userEvent.type(screen.getByLabelText('Tool Kit / Own Vehicle'), 'Full tool kit');
+      await userEvent.click(screen.getByRole('radio', { name: 'Contractor' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save professional information' }));
+      await waitFor(() =>
+        expect(patches).toContainEqual(
+          expect.objectContaining({
+            categoryIds: ['c'.repeat(24)],
+            engagementMode: 'CONTRACTOR',
+            experience: expect.objectContaining({
+              lastDesignation: 'Senior Technician',
+              tradeLicenceNo: 'WMP-2231',
+              toolKit: 'Full tool kit',
+            }),
+          }),
+        ),
+      );
+      expect(skills).toEqual({
+        skills: [{ skillId: 's'.repeat(24), proficiency: 'INTERMEDIATE', years: 1 }],
+      });
+      expect(await screen.findByText('Professional information saved.')).toBeInTheDocument();
+    }, 30_000);
 
     it('offers no Student status and only accepts today or later for Available from', async () => {
       me = user('PROFESSIONAL');

@@ -275,17 +275,41 @@ describe('portal sign-in pages (FR-WEB-02)', () => {
     expect(screen.getByText('Advertiser Account')).toBeInTheDocument();
     const portals = screen.getByRole('navigation', { name: 'Sign-in portals' });
     expect(within(portals).getByRole('link', { name: 'Advertiser' })).toHaveAttribute('aria-current', 'page');
-    expect(within(portals).getByRole('link', { name: 'Business' })).toHaveAttribute('href', '/login/client');
+    expect(within(portals).getByRole('link', { name: 'Builder/Contractor' })).toHaveAttribute(
+      'href',
+      '/login/builder-contractor',
+    );
     expect(within(portals).queryByRole('link', { name: 'Vendor' })).toBeNull();
     expect(within(portals).queryByRole('link', { name: 'Admin' })).toBeNull();
     expect(screen.queryByRole('link', { name: /admin sign-in/i })).toBeNull();
     expect(screen.queryByText(/platform administrator/i)).toBeNull();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Register now →' }));
+    expect(screen.queryByText("Don't have an account?")).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Register now →' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Register' }));
     expect(screen.getByRole('heading', { name: 'Create Advertiser account' })).toBeInTheDocument();
     expect(screen.getByLabelText(/Your Full Name/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in →' }));
+    expect(screen.queryByText('Already have an account?')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sign in →' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(screen.queryByLabelText(/Your Full Name/)).toBeNull();
+  });
+
+  it('sends the old portal addresses to the renamed ones, keeping the query', async () => {
+    const router = renderAt('/login/employee?mode=register');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login/technician'));
+    expect(router.state.location.search).toBe('?mode=register');
+    expect(
+      await screen.findByRole('heading', { name: 'Create Technician account' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+
+    await router.navigate('/login/client');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login/builder-contractor'));
+    const portals = await screen.findByRole('navigation', { name: 'Sign-in portals' });
+    expect(within(portals).getByRole('link', { name: 'Builder/Contractor' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   it('treats the old vendor sign-in link as the general sign-in page', async () => {

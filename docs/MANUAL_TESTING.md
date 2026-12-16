@@ -47,7 +47,7 @@ On an empty database the API seeds, so you do not need to create these by hand:
   - With `DEV_FIXED_OTP=123456` no SMS is needed. The code is always **123456**, and the sign-in page shows it with a **Use it** button.
   - Without it, a random code is printed in the API console. (Outside production only. In production the console never prints message bodies, so sign-in codes do not appear in the logs.)
   - A new number is asked "What best describes you?": **A business**, **A professional**, **A vendor or contractor** or **An advertiser**. This choice cannot be changed later, so use a fresh number for each account type.
-  - **Portal sign-in pages:** `/login/employee` (professionals), `/login/client` (companies), `/login/vendor` and `/login/advertiser`. They use the same code sign-in, show a row of portal buttons plus an **Admin** link, and a new number signing up there can only choose that portal's account type. After sign-in, everyone lands in their own portal whichever page they used.
+  - **Portal sign-in pages:** `/login/technician` (professionals), `/login/builder-contractor` (companies), `/login/vendor` and `/login/advertiser`. They use the same code sign-in, show a row of portal buttons plus an **Admin** link, and a new number signing up there can only choose that portal's account type. After sign-in, everyone lands in their own portal whichever page they used.
 - **Staff sign-in** (`/admin/login`): email and password, then an authenticator code.
   - With `DEV_FIXED_TOTP=123456`, the code screen still appears, and `123456` is accepted both when setting up the authenticator (scan the QR code or skip it, then type `123456`) and at every sign-in.
   - Or skip the code screen entirely with `DEV_SKIP_ADMIN_MFA=true` instead.
@@ -742,13 +742,13 @@ The public website is built from CMS pages. Editors change drafts; the Super Adm
 
 ### 7d. Portal sign-in pages
 
-**Do:** signed out, open `/login/employee`, `/login/client`, `/login/vendor` and `/login/advertiser`. Switch between them with the buttons at the top. Click **Admin**.
+**Do:** signed out, open `/login/technician`, `/login/builder-contractor`, `/login/vendor` and `/login/advertiser`. Switch between them with the buttons at the top. Click **Admin**.
 
 **Expect:**
 
 - Each page has its own title and short description, and **Admin** opens `/admin/login`.
 - A new number on `/login/vendor` is offered only **A vendor or contractor**.
-- An existing company number signing in on `/login/employee` still lands on `/company`.
+- An existing company number signing in on `/login/technician` still lands on `/company`.
 
 ### 7e. Locations (Super Admin)
 

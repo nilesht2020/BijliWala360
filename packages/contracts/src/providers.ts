@@ -60,6 +60,9 @@ export const availabilitySchema = z
   .strict();
 export type AvailabilityInput = z.infer<typeof availabilitySchema>;
 
+export const BANK_ACCOUNT_TYPES = ['SAVINGS', 'CURRENT'] as const;
+export type BankAccountType = (typeof BANK_ACCOUNT_TYPES)[number];
+
 export const bankDetailsSchema = z
   .object({
     accountNumber: z.string().regex(/^\d{9,18}$/, 'Account numbers have 9-18 digits'),
@@ -100,7 +103,12 @@ export const workExperienceSchema = z
   .object({
     specialisation: z.string().trim().max(100).optional(),
     previousCompany: z.string().trim().max(150).optional(),
+    /** Last designation or role held, e.g. "Senior Technician". */
+    lastDesignation: z.string().trim().max(100).optional(),
     previousProjects: z.string().trim().max(1000).optional(),
+    tradeLicenceNo: z.string().trim().max(50).optional(),
+    /** Tools and transport the professional brings, e.g. "Full tool kit, two-wheeler". */
+    toolKit: z.string().trim().max(200).optional(),
     certifications: z.array(z.string().trim().min(2).max(100)).max(20).default([]),
     portfolioUrl: z.string().trim().url().max(300).optional(),
   })
@@ -108,7 +116,8 @@ export const workExperienceSchema = z
 export type WorkExperienceInput = z.infer<typeof workExperienceSchema>;
 
 export const EMPLOYMENT_STATUSES = ['EMPLOYED', 'UNEMPLOYED', 'SELF_EMPLOYED', 'STUDENT'] as const;
-export const EMPLOYMENT_TYPES = ['FULL_TIME', 'CONTRACT', 'DAILY_WAGE', 'ANY'] as const;
+/** FULL_TIME is kept for profiles saved before WEEKLY and MONTHLY were added. */
+export const EMPLOYMENT_TYPES = ['FULL_TIME', 'CONTRACT', 'DAILY_WAGE', 'WEEKLY', 'MONTHLY', 'ANY'] as const;
 export const SHIFT_PREFERENCES = ['DAY', 'NIGHT', 'ROTATIONAL', 'ANY'] as const;
 
 export const workPreferencesSchema = z
@@ -243,6 +252,10 @@ export function employeeStatusOf(input: {
 
 /* ================================================================ professionals (§4.1) */
 
+/** Whether the professional works alone or brings a crew (approved registration design). */
+export const ENGAGEMENT_MODES = ['INDIVIDUAL', 'CONTRACTOR'] as const;
+export type EngagementMode = (typeof ENGAGEMENT_MODES)[number];
+
 export const professionalProfileSchema = z
   .object({
     fullName: z.string().trim().min(2).max(100),
@@ -254,6 +267,9 @@ export const professionalProfileSchema = z
     serviceLocation: latLngSchema,
     radiusKm: z.number().min(1).max(200),
     languages: z.array(z.string().trim().min(2).max(30)).max(10),
+    preferredLanguage: z.string().trim().min(2).max(30).optional(),
+    engagementMode: z.enum(ENGAGEMENT_MODES).optional(),
+    bankAccountType: z.enum(BANK_ACCOUNT_TYPES).optional(),
     experienceYears: z.number().int().min(0).max(60),
     categoryIds: z.array(objectIdSchema).max(10),
     identity: identitySchema,
@@ -289,6 +305,9 @@ export interface ProfessionalView {
   serviceLocation?: LatLng;
   radiusKm?: number;
   languages: string[];
+  preferredLanguage?: string;
+  engagementMode?: EngagementMode;
+  bankAccountType?: BankAccountType;
   experienceYears?: number;
   categoryIds: string[];
   identity?: { idType: IdType; idLast4: string };

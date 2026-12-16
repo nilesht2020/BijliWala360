@@ -38,6 +38,7 @@ export function FileUpload({
   label = 'Choose a file',
   hint = 'PDF or image files',
   disabled,
+  compact = false,
 }: {
   accept: string[];
   maxSizeBytes: number;
@@ -47,6 +48,8 @@ export function FileUpload({
   /** Text shown before a file is chosen. */
   hint?: string;
   disabled?: boolean;
+  /** A one-line picker (dark button + status text) for use inside a card that has its own frame. */
+  compact?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [phase, setPhase] = useState<Phase>('idle');
@@ -83,6 +86,46 @@ export function FileUpload({
 
   const busy = phase === 'uploading' || phase === 'scanning';
 
+  const input = (
+    <input
+      ref={inputRef}
+      type="file"
+      className="sr-only"
+      accept={accept.join(',')}
+      disabled={disabled || busy}
+      data-testid="file-input"
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (file) void handleFile(file);
+      }}
+    />
+  );
+
+  if (compact)
+    return (
+      <div className="flex flex-col gap-1.5">
+        {input}
+        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+          <button
+            type="button"
+            disabled={disabled || busy}
+            onClick={() => inputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {busy && <Loader2 className="size-3 animate-spin" aria-hidden />}
+            {fileName && phase === 'idle' ? 'Replace file' : label}
+          </button>
+          <span aria-live="polite" className="min-w-0 truncate">
+            {phase === 'uploading' && `Uploading ${fileName}…`}
+            {phase === 'scanning' && 'Checking the file for safety…'}
+            {phase === 'error' && <span className="font-medium text-destructive">{error}</span>}
+            {phase === 'idle' && (fileName ? `${fileName} uploaded` : 'No file chosen')}
+          </span>
+        </div>
+      </div>
+    );
+
   return (
     <div
       className={cn(
@@ -90,19 +133,7 @@ export function FileUpload({
         phase === 'error' && 'border-destructive/60',
       )}
     >
-      <input
-        ref={inputRef}
-        type="file"
-        className="sr-only"
-        accept={accept.join(',')}
-        disabled={disabled || busy}
-        data-testid="file-input"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = '';
-          if (file) void handleFile(file);
-        }}
-      />
+      {input}
       {busy ? (
         <Loader2 className="size-6 animate-spin text-primary" aria-hidden />
       ) : phase === 'error' ? (

@@ -18,7 +18,9 @@ import { Schema, Types, type ClientSession, type FilterQuery, type Model } from 
 import {
   availabilitySchema,
   bankDetailsSchema,
+  BANK_ACCOUNT_TYPES,
   declarationSchema,
+  ENGAGEMENT_MODES,
   employeeStatusOf,
   missingDeclarations,
   normaliseIdNumber,
@@ -31,9 +33,11 @@ import {
   providerStatusChangeSchema,
   type Address,
   type AvailabilityInput,
+  type BankAccountType,
   type BankDetailsInput,
   type DeclarationInput,
   type EmergencyContactInput,
+  type EngagementMode,
   type IdType,
   type PageMeta,
   type PolicyCode,
@@ -85,6 +89,9 @@ export interface ProfessionalDoc {
   serviceLocation?: { type: 'Point'; coordinates: [number, number] };
   radiusKm?: number;
   languages: string[];
+  preferredLanguage?: string;
+  engagementMode?: EngagementMode;
+  bankAccountType?: BankAccountType;
   experienceYears?: number;
   categoryIds: Types.ObjectId[];
   identity?: { idType: IdType; idHash: string; idLast4: string; idNumberEnc?: EncryptedValue };
@@ -136,6 +143,9 @@ const professionalSchema = new Schema<ProfessionalDoc>(
     },
     radiusKm: Number,
     languages: { type: [String], default: [] },
+    preferredLanguage: String,
+    engagementMode: { type: String, enum: ENGAGEMENT_MODES },
+    bankAccountType: { type: String, enum: BANK_ACCOUNT_TYPES },
     experienceYears: Number,
     categoryIds: { type: [Schema.Types.ObjectId], default: [] },
     identity: {
@@ -285,6 +295,9 @@ export class ProfessionalsService implements OnModuleInit {
         : {}),
       ...(p.radiusKm ? { radiusKm: p.radiusKm } : {}),
       languages: p.languages,
+      ...(p.preferredLanguage ? { preferredLanguage: p.preferredLanguage } : {}),
+      ...(p.engagementMode ? { engagementMode: p.engagementMode } : {}),
+      ...(p.bankAccountType ? { bankAccountType: p.bankAccountType } : {}),
       ...(p.experienceYears !== undefined ? { experienceYears: p.experienceYears } : {}),
       categoryIds: p.categoryIds.map((c) => c.toHexString()),
       ...(p.identity ? { identity: { idType: p.identity.idType, idLast4: p.identity.idLast4 } } : {}),
@@ -307,7 +320,13 @@ export class ProfessionalsService implements OnModuleInit {
       })),
       availability: p.availability,
       ...(p.bank
-        ? { bank: { accountLast4: p.bank.accountLast4, ifsc: p.bank.ifsc, holderName: p.bank.holderName } }
+        ? {
+            bank: {
+              accountLast4: p.bank.accountLast4,
+              ifsc: p.bank.ifsc,
+              holderName: p.bank.holderName,
+            },
+          }
         : {}),
       status: p.status,
       employeeStatus: employeeStatusOf({
@@ -393,6 +412,9 @@ export class ProfessionalsService implements OnModuleInit {
       };
     if (input.radiusKm !== undefined) set.radiusKm = input.radiusKm;
     if (input.languages) set.languages = input.languages;
+    if (input.preferredLanguage) set.preferredLanguage = input.preferredLanguage;
+    if (input.engagementMode) set.engagementMode = input.engagementMode;
+    if (input.bankAccountType) set.bankAccountType = input.bankAccountType;
     if (input.experienceYears !== undefined) set.experienceYears = input.experienceYears;
     if (input.categoryIds) set.categoryIds = input.categoryIds.map((c) => new Types.ObjectId(c));
     if (input.identity) {

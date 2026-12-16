@@ -57,7 +57,7 @@ const AUDIENCES = [
     title: 'For technicians',
     text: 'Register once, get verified and receive work near you.',
     cta: 'Register as technician',
-    href: '/login/employee',
+    href: '/login/technician',
   },
   {
     tag: 'Advertisers',
