@@ -289,7 +289,7 @@ describe('public request a quote', () => {
       }),
     );
     renderAt('/request-a-quote');
-    await screen.findByRole('heading', { name: 'Request a quote' });
+    await screen.findByRole('heading', { level: 1, name: /Request a Quote for Site Manpower/ });
     await userEvent.type(screen.getByLabelText(/Your name/), 'Anil Rao');
     await userEvent.type(screen.getByLabelText(/^Company/), 'Rao Textiles');
     await userEvent.type(screen.getByLabelText(/^Mobile/), '9812345678');
@@ -300,9 +300,14 @@ describe('public request a quote', () => {
     await userEvent.type(start, '2030-01-10');
     await userEvent.type(screen.getByLabelText(/Describe the work/), 'Two cleaners for our office.');
     await userEvent.click(screen.getByRole('button', { name: 'Request quote' }));
+    expect(await screen.findByText('Choose an engagement type.')).toBeInTheDocument();
+    expect(seen).toHaveLength(0);
+    await userEvent.click(screen.getByRole('radio', { name: /Monthly Contract/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Request quote' }));
     expect(await screen.findByText('ENQ-000042')).toBeInTheDocument();
-    const body = seen[0]?.body as { lead: { mobile: string }; website?: string };
+    const body = seen[0]?.body as { lead: { mobile: string }; website?: string; description: string };
     expect(body.lead.mobile).toBe('+919812345678');
+    expect(body.description).toBe('Engagement: Monthly Contract\nTwo cleaners for our office.');
     expect(body.website).toBeUndefined();
   });
 });
