@@ -47,8 +47,8 @@ const FALLBACK_FOOTER: CmsMenuItem[] = [
     href: '/login',
     label: 'Portals',
     children: [
-      { href: '/login/client', label: 'Business Portal' },
-      { href: '/login/employee', label: 'Professional Portal' },
+      { href: '/login/builder-contractor', label: 'Business Portal' },
+      { href: '/login/technician', label: 'Professional Portal' },
       { href: '/login/advertiser', label: 'Advertiser Portal' },
     ],
   },
@@ -72,14 +72,14 @@ const PORTALS = [
     tone: 'bg-amber-100 text-amber-800',
     title: 'Business / Company',
     text: 'Hire manpower, work orders & billing',
-    to: '/login/client',
+    to: '/login/builder-contractor',
   },
   {
     code: 'PRO',
     tone: 'bg-teal-100 text-teal-900',
     title: 'Professional Technician',
     text: 'BWE ID, job offers & payslips',
-    to: '/login/employee',
+    to: '/login/technician',
   },
   {
     code: 'ADS',
@@ -198,7 +198,7 @@ function AnnouncementBar() {
           </span>
         </div>
         <div className="hidden items-center gap-4 text-slate-300 sm:flex">
-          <Link to="/login/employee" className="transition hover:text-amber-400">
+          <Link to="/login/technician" className="transition hover:text-amber-400">
             Register as Technician
           </Link>
           <span className="text-slate-600" aria-hidden>
@@ -689,7 +689,7 @@ function PublicFooter() {
 
         <div className="flex flex-col items-center justify-between gap-4 pt-6 text-[11px] text-slate-500 sm:flex-row">
           <div>
-            © {new Date().getFullYear()} {APP_NAME}. All rights reserved.
+            © {new Date().getFullYear()} {APP_NAME}. All rights reserved. Powered by DDLP Private Limited
           </div>
           {legal.length > 0 && (
             <ul className="flex flex-wrap items-center gap-5">

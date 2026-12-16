@@ -586,14 +586,15 @@ export const SEED_MENUS: Record<CmsMenuKey, CmsMenuItem[]> = {
       label: 'Portals',
       href: '/login',
       children: [
-        { label: 'Business Portal', href: '/login/client' },
-        { label: 'Professional Portal', href: '/login/employee' },
+        { label: 'Business Portal', href: '/login/builder-contractor' },
+        { label: 'Professional Portal', href: '/login/technician' },
         { label: 'Advertiser Portal', href: '/login/advertiser' },
       ],
     },
   ],
   FOOTER_LEGAL: [
-    { label: 'Privacy policy', href: '/privacy-policy', children: [] },
-    { label: 'Terms and conditions', href: '/terms-and-conditions', children: [] },
+    { label: 'Terms & Conditions', href: '/terms-and-conditions', children: [] },
+    { label: 'Privacy Policy', href: '/privacy-policy', children: [] },
+    { label: 'Refund Policy', href: '/refund-policy', children: [] },
   ],
 };

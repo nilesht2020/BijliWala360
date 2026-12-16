@@ -113,7 +113,7 @@ describe('mobile OTP sign-up', () => {
     await userEvent.keyboard('123456');
     expect(await screen.findByText('Create your account')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByLabelText(/A professional/));
+    await userEvent.click(screen.getByLabelText(/A technician/));
     await userEvent.type(screen.getByLabelText(/Full name/), 'Asha Kumar');
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
     expect(await screen.findByText('You must accept the terms to continue')).toBeInTheDocument();
@@ -133,9 +133,9 @@ describe('mobile OTP sign-up', () => {
   });
 
   it('registers from the Register tab without a second form', async () => {
-    const router = renderAt('/login/employee?mode=register');
+    const router = renderAt('/login/technician?mode=register');
     expect(
-      await screen.findByRole('heading', { name: 'Create Professional account' }, { timeout: 5000 }),
+      await screen.findByRole('heading', { name: 'Create Technician account' }, { timeout: 5000 }),
     ).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Your Full Name/), 'Asha Kumar');
     await userEvent.type(screen.getByRole('textbox', { name: /Mobile number/ }), '9812345678');

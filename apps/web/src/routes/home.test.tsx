@@ -143,11 +143,11 @@ describe('home page (BijliWala360 design)', () => {
     const menu = document.getElementById('portal-menu')!;
     expect(within(menu).getByRole('link', { name: /Business \/ Company/ })).toHaveAttribute(
       'href',
-      '/login/client',
+      '/login/builder-contractor',
     );
     expect(within(menu).getByRole('link', { name: /Professional Technician/ })).toHaveAttribute(
       'href',
-      '/login/employee',
+      '/login/technician',
     );
     expect(within(menu).queryByRole('link', { name: /Builder \/ Contractor/ })).toBeNull();
     expect(within(menu).getByRole('link', { name: /Advertiser/ })).toHaveAttribute(
@@ -217,7 +217,7 @@ describe('about page (BijliWala360 design)', () => {
     );
     expect(screen.getByRole('link', { name: /Register as technician/ })).toHaveAttribute(
       'href',
-      '/login/employee',
+      '/login/technician',
     );
     expect(screen.queryByText(/vendor/i)).toBeNull();
     await waitFor(() => expect(document.title).toContain('About BijliWala360'));
@@ -603,6 +603,7 @@ describe('locations page (BijliWala360 design)', () => {
   it('is linked from the footer, filters cities, sets the active hub and links to quotes', async () => {
     const router = renderAt('/');
     const footer = await screen.findByRole('navigation', { name: 'Footer' }, { timeout: 5000 });
+    expect(screen.getByText(/All rights reserved\. Powered by DDLP Private Limited/)).toBeInTheDocument();
     expect(within(footer).getByRole('link', { name: 'Locations & City Hubs' })).toHaveAttribute(
       'href',
       '/locations',
@@ -635,5 +636,77 @@ describe('locations page (BijliWala360 design)', () => {
     expect(within(grid).queryAllByRole('article')).toHaveLength(0);
     expect(within(grid).getByText('No matching city or corridor found.')).toBeInTheDocument();
     expect(screen.queryByText(/vendor/i)).toBeNull();
+  });
+});
+
+describe('refund policy page (BijliWala360 design)', () => {
+  it('shows the live registration fee and the refund rules', async () => {
+    server.use(
+      mswHttp.get(`${base}/public/registration-plans`, () =>
+        HttpResponse.json({ success: true, data: [{ code: 'PRO', totalPaise: 11800, feePaise: 10000 }] }),
+      ),
+    );
+    renderAt('/refund-policy');
+    expect(
+      await screen.findByRole(
+        'heading',
+        { level: 1, name: 'Refund & Cancellation Policy' },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('₹118.00 Fee')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Eligible for 100% Refund' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Non-Refundable Scenarios' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '← Back to Registration' })).toHaveAttribute(
+      'href',
+      '/provider/onboarding',
+    );
+    expect(screen.getByRole('link', { name: 'Contact Billing Support' })).toHaveAttribute('href', '/contact');
+  });
+});
+
+describe('terms and conditions page (BijliWala360 design)', () => {
+  it('lists the ten sections with an index and the legal contact', async () => {
+    renderAt('/terms-and-conditions');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Terms and conditions' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    const index = screen.getByRole('navigation', { name: 'Terms sections' });
+    expect(within(index).getAllByRole('link')).toHaveLength(10);
+    expect(within(index).getByRole('link', { name: /1\. Using the platform/ })).toHaveAttribute(
+      'href',
+      '#sec-using-platform',
+    );
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Governing law, jurisdiction & contact details' }),
+    ).toBeInTheDocument();
+    const privacy = screen.getAllByRole('link', { name: 'Privacy Policy' });
+    expect(privacy.length).toBeGreaterThanOrEqual(2);
+    privacy.forEach((a) => expect(a).toHaveAttribute('href', '/privacy-policy'));
+    expect(screen.getByRole('link', { name: 'Email Us' })).toHaveAttribute(
+      'href',
+      'mailto:ddlppvtltd@gmail.com',
+    );
+  });
+});
+
+describe('privacy policy page (BijliWala360 design)', () => {
+  it('lists the twelve sections, the data categories and the grievance officer', async () => {
+    renderAt('/privacy-policy');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Privacy policy' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    const index = screen.getByRole('navigation', { name: 'Privacy policy sections' });
+    expect(within(index).getAllByRole('link')).toHaveLength(12);
+    expect(within(index).getByRole('link', { name: /12\. Grievance Officer \(India\)/ })).toHaveAttribute(
+      'href',
+      '#sec-grievance',
+    );
+    expect(screen.getByText('A. Identity & Contact Information')).toBeInTheDocument();
+    expect(screen.getByText('Grievance & Data Protection Officer')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Email Grievance Officer' })).toHaveAttribute(
+      'href',
+      'mailto:ddlppvtltd@gmail.com',
+    );
   });
 });

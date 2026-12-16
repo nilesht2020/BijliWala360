@@ -168,21 +168,28 @@ export function useCompanyQuotation(id: string) {
 
 export function useQuotationDecision(id: string) {
   const invalidate = useInvalidate('quotations', 'enquiries', 'jobs');
+  // A refused decision usually means the page was stale (e.g. Sales started a revision meanwhile):
+  // reload so the real status and the right actions show.
+  const qc = useQueryClient();
+  const reload = () => qc.invalidateQueries({ queryKey: ['quotations'] });
   return {
     // One key per decision attempt: a retried click replays instead of accepting twice.
     accept: useMutation({
       mutationFn: (idempotencyKey: string) =>
         api.post<QuotationAcceptResult>(`/quotations/${id}/accept`, undefined, { idempotencyKey }),
       onSuccess: invalidate,
+      onError: reload,
     }),
     reject: useMutation({
       mutationFn: (reason: string) => api.post<QuotationView>(`/quotations/${id}/reject`, { reason }),
       onSuccess: invalidate,
+      onError: reload,
     }),
     requestRevision: useMutation({
       mutationFn: (reason: string) =>
         api.post<QuotationView>(`/quotations/${id}/revision-request`, { reason }),
       onSuccess: invalidate,
+      onError: reload,
     }),
     comment: useMutation({
       mutationFn: (text: string) => api.post<QuotationView>(`/quotations/${id}/comments`, { text }),

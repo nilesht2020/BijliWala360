@@ -22,7 +22,7 @@ const INQUIRY_TYPES: { value: InquiryType; label: string; badge: string }[] = [
 
 /** Where each non-quote enquiry type can be handled directly on the site. */
 const SHORTCUTS: Partial<Record<InquiryType, { label: string; href: string }>> = {
-  TECHNICIAN: { label: 'Register as a technician', href: '/login/employee' },
+  TECHNICIAN: { label: 'Register as a technician', href: '/login/technician' },
   ADVERTISING: { label: 'Advertise with us', href: '/advertise' },
 };
 

@@ -45,7 +45,7 @@ import {
 } from 'lucide-react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/app/auth';
-import { AppShell, ProviderMobileLayout, type NavItem } from '@/components/layout/shells';
+import { AppShell, ProviderMobileLayout, PublicLayout, type NavItem } from '@/components/layout/shells';
 import { EmptyState, PageHeader } from '@/components/layout/page-parts';
 import { Skeleton } from '@/components/ui/primitives';
 
@@ -281,6 +281,16 @@ export const AdvertiserPortal = () => (
 export const ProviderPortal = () => (
   <RequireAuth allow={['PROFESSIONAL', 'VENDOR', 'VENDOR_WORKER']}>
     <ProviderMobileLayout nav={PROVIDER_NAV} notificationsPath="/provider/notifications" />
+  </RequireAuth>
+);
+
+/**
+ * Provider registration (/provider/onboarding) is signed-in but shown in the public site frame, with the
+ * site header and footer, as in the approved BijliWala360 registration design.
+ */
+export const ProviderRegistrationFrame = () => (
+  <RequireAuth allow={['PROFESSIONAL', 'VENDOR', 'VENDOR_WORKER']}>
+    <PublicLayout />
   </RequireAuth>
 );
 

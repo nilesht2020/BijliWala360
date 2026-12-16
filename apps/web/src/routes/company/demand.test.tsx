@@ -266,6 +266,33 @@ describe('company portal', () => {
     expect(seen[1]?.body).toEqual({ reason: 'Quote monthly rates' });
   });
 
+  it('reloads a quotation that Sales replaced while the page was open and explains it', async () => {
+    me = sessionUser('COMPANY', ['quotation.decide']);
+    let current: QuotationView = { ...quotation };
+    server.use(
+      mswHttp.get(`${base}/companies/me`, () => ok(company)),
+      mswHttp.get(`${base}/quotations/${quotation.id}`, () => ok(current)),
+      mswHttp.post(`${base}/quotations/${quotation.id}/revision-request`, () => {
+        // Sales clicked "Revise" after the page loaded: this version is superseded now.
+        current = { ...current, status: 'SUPERSEDED', isLatest: false };
+        return fail(409, 'INVALID_STATE_TRANSITION', 'This version has been replaced.');
+      }),
+    );
+    renderAt(`/company/quotations/${quotation.id}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Request revision' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('What should change?'), 'Quote monthly rates');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Request revision' }));
+    const note = await screen.findByText(/This version has been replaced\. Our team is preparing/);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Accept quotation' })).not.toBeInTheDocument(),
+    );
+    expect(within(note).getByRole('link', { name: 'Quotations' })).toHaveAttribute(
+      'href',
+      '/company/quotations',
+    );
+  });
+
   it('blocks acceptance while the company is unverified', async () => {
     me = sessionUser('COMPANY', ['quotation.decide']);
     server.use(
@@ -289,7 +316,7 @@ describe('public request a quote', () => {
       }),
     );
     renderAt('/request-a-quote');
-    await screen.findByRole('heading', { name: 'Request a quote' });
+    await screen.findByRole('heading', { level: 1, name: /Request a Quote for Site Manpower/ });
     await userEvent.type(screen.getByLabelText(/Your name/), 'Anil Rao');
     await userEvent.type(screen.getByLabelText(/^Company/), 'Rao Textiles');
     await userEvent.type(screen.getByLabelText(/^Mobile/), '9812345678');
@@ -300,9 +327,14 @@ describe('public request a quote', () => {
     await userEvent.type(start, '2030-01-10');
     await userEvent.type(screen.getByLabelText(/Describe the work/), 'Two cleaners for our office.');
     await userEvent.click(screen.getByRole('button', { name: 'Request quote' }));
+    expect(await screen.findByText('Choose an engagement type.')).toBeInTheDocument();
+    expect(seen).toHaveLength(0);
+    await userEvent.click(screen.getByRole('radio', { name: /Monthly Contract/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Request quote' }));
     expect(await screen.findByText('ENQ-000042')).toBeInTheDocument();
-    const body = seen[0]?.body as { lead: { mobile: string }; website?: string };
+    const body = seen[0]?.body as { lead: { mobile: string }; website?: string; description: string };
     expect(body.lead.mobile).toBe('+919812345678');
+    expect(body.description).toBe('Engagement: Monthly Contract\nTwo cleaners for our office.');
     expect(body.website).toBeUndefined();
   });
 });

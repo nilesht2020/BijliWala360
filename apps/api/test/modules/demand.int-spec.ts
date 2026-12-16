@@ -837,6 +837,14 @@ describe('Phase 4: companies, enquiries, quotations and jobs', () => {
         .set(bearer(opsToken))
         .expect(200);
       expect(v1.body.data).toMatchObject({ status: 'SUPERSEDED', isLatest: false });
+      // A company page still showing v1 gets told the version was replaced, not just "superseded".
+      const stale = await t
+        .http()
+        .post(api(`/quotations/${quotationId}/revision-request`))
+        .set(bearer(c.token))
+        .send({ reason: 'Stale page' })
+        .expect(422);
+      expect(stale.body.error.message).toMatch(/This version has been replaced/);
       await t
         .http()
         .post(api(`/admin/quotations/${v2.body.data.id}/send`))

@@ -29,6 +29,7 @@ export function FormField<T extends FieldValues, N extends FieldPath<T>>({
   hint,
   required,
   className,
+  labelClassName,
   render,
 }: {
   control: Control<T>;
@@ -37,6 +38,8 @@ export function FormField<T extends FieldValues, N extends FieldPath<T>>({
   hint?: ReactNode;
   required?: boolean;
   className?: string;
+  /** Extra classes for the label, e.g. to match a page's design. */
+  labelClassName?: string;
   render: (field: ControllerRenderProps<T, N>, a11y: FieldA11yProps) => ReactElement;
 }) {
   const id = useId();
@@ -50,7 +53,7 @@ export function FormField<T extends FieldValues, N extends FieldPath<T>>({
         const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined;
         return (
           <div className={cn('flex flex-col gap-1.5', className)}>
-            <Label htmlFor={id}>
+            <Label htmlFor={id} className={labelClassName}>
               {label}
               {required && (
                 <span className="ml-0.5 text-destructive" aria-hidden>

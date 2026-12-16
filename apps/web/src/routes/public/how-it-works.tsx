@@ -246,7 +246,7 @@ export default function HowItWorksPage() {
               </h2>
             </div>
             <Link
-              to={track === 'client' ? '/#quote-section' : '/login/employee'}
+              to={track === 'client' ? '/#quote-section' : '/login/technician'}
               className="inline-flex items-center gap-2 self-start rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-amber-400 sm:self-auto"
             >
               <span>Start With Step 01</span>

@@ -174,6 +174,24 @@ describe('accessibility (axe-core, WCAG 2.1 AA)', () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
+  it('refund policy page', async () => {
+    renderAt('/refund-policy');
+    await screen.findByRole('heading', { level: 1, name: 'Refund & Cancellation Policy' }, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('terms and conditions page', async () => {
+    renderAt('/terms-and-conditions');
+    await screen.findByRole('heading', { level: 1, name: 'Terms and conditions' }, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('privacy policy page', async () => {
+    renderAt('/privacy-policy');
+    await screen.findByRole('heading', { level: 1, name: 'Privacy policy' }, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
   it('locations page', async () => {
     renderAt('/locations');
     await screen.findByRole('heading', { level: 1, name: 'Where we work' }, { timeout: 5000 });

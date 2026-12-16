@@ -175,7 +175,7 @@ export const PARTNERS = [
       'Clear payout & payslip visibility',
     ],
     cta: 'Register as Technician →',
-    href: '/login/employee',
+    href: '/login/technician',
     ctaTone: 'bg-teal-800 text-white hover:bg-teal-900',
   },
   {

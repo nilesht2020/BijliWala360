@@ -229,7 +229,10 @@ export function useRegistrationMutations() {
         }),
       onSuccess: invalidate,
     }),
-    payOnline: useMutation({ mutationFn: payOnline, onSuccess: invalidate }),
+    payOnline: useMutation({
+      mutationFn: (prefill?: PaymentPrefill) => payOnline(prefill),
+      onSuccess: invalidate,
+    }),
   };
 }
 
@@ -260,7 +263,21 @@ function loadCheckoutScript(): Promise<void> {
  * Online payment: create the order, open Razorpay Checkout (or the development simulator when the
  * API runs with the fake gateway), then confirm the signed result. The webhook settles the payment.
  */
-async function payOnline(): Promise<'paid' | 'cancelled'> {
+/**
+ * Method chosen on our page, handed to the payment window so it opens on that method. Card numbers,
+ * CVV and UPI PINs are only ever entered in the gateway's own window.
+ */
+export interface PaymentPrefill {
+  method?: 'upi' | 'card' | 'netbanking' | 'wallet';
+  /** UPI ID, e.g. name@okaxis. */
+  vpa?: string;
+  /** Gateway bank code for net banking, e.g. SBIN. */
+  bank?: string;
+  /** Gateway wallet code, e.g. paytm. */
+  wallet?: string;
+}
+
+async function payOnline(prefill: PaymentPrefill = {}): Promise<'paid' | 'cancelled'> {
   const order = await api.post<OnlineOrderResponse>('/registrations/me/payments/online', undefined, {
     idempotencyKey: newIdempotencyKey(),
   });
@@ -282,6 +299,7 @@ async function payOnline(): Promise<'paid' | 'cancelled'> {
         currency: order.razorpay.currency,
         name: order.razorpay.name,
         description: order.razorpay.description,
+        ...(Object.keys(prefill).length ? { prefill } : {}),
         handler: (r: CheckoutResult) => resolve(r),
         modal: { ondismiss: () => resolve(null) },
       }).open();

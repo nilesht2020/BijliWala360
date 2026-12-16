@@ -45,7 +45,7 @@ type Mode = MobileForm['mode'];
 
 const USER_TYPE_OPTIONS: Record<SelfSignupUserType, { title: string; text: string }> = {
   COMPANY: { title: 'A business', text: 'I want to hire skilled people for my company or sites.' },
-  PROFESSIONAL: { title: 'A professional', text: 'I work in my own name and want job invitations.' },
+  PROFESSIONAL: { title: 'A technician', text: 'I work in my own name and want job invitations.' },
   VENDOR: { title: 'A vendor or contractor', text: 'I manage a team of workers.' },
   ADVERTISER: { title: 'An advertiser', text: 'I want to advertise my products or services.' },
 };
@@ -53,12 +53,12 @@ const USER_TYPE_OPTIONS: Record<SelfSignupUserType, { title: string; text: strin
 /** Login entry points (FR-WEB-02). All use the same OTP sign-in; after it, `homePathFor` sends each
  * user to their own portal whatever entry they used. A portal preselects the account type for new users. */
 export const LOGIN_PORTALS = {
-  client: {
-    label: 'Business',
+  'builder-contractor': {
+    label: 'Builder/Contractor',
     type: 'COMPANY',
   },
-  employee: {
-    label: 'Professional',
+  technician: {
+    label: 'Technician',
     type: 'PROFESSIONAL',
   },
   advertiser: {
@@ -75,8 +75,8 @@ export type LoginPortal = keyof typeof LOGIN_PORTALS;
 const WEB_SIGNUP_TYPES = SELF_SIGNUP_USER_TYPES.filter((t) => t !== 'VENDOR');
 
 const PORTAL_BY_TYPE: Partial<Record<SelfSignupUserType, LoginPortal>> = {
-  COMPANY: 'client',
-  PROFESSIONAL: 'employee',
+  COMPANY: 'builder-contractor',
+  PROFESSIONAL: 'technician',
   ADVERTISER: 'advertiser',
 };
 
@@ -144,7 +144,7 @@ export default function LoginPage() {
   const presetType: SelfSignupUserType = portal
     ? LOGIN_PORTALS[portal].type
     : (WEB_SIGNUP_TYPES.find((t) => t === asParam) ?? 'COMPANY');
-  const role = portal ?? PORTAL_BY_TYPE[presetType] ?? 'client';
+  const role = portal ?? PORTAL_BY_TYPE[presetType] ?? 'builder-contractor';
   const roleLabel = LOGIN_PORTALS[role].label;
   const signupTypes = portal ? [LOGIN_PORTALS[portal].type] : WEB_SIGNUP_TYPES;
   const [mode, setModeState] = useState<Mode>(search.get('mode') === 'register' ? 'register' : 'signin');
@@ -358,19 +358,6 @@ export default function LoginPage() {
                 </form>
 
                 {showError && <Alert className="mt-4">{error.message}</Alert>}
-
-                <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 px-4 py-3 text-xs">
-                  <span className="text-slate-600">
-                    {registering ? 'Already have an account?' : "Don't have an account?"}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setMode(registering ? 'signin' : 'register')}
-                    className="shrink-0 font-bold text-amber-800 hover:underline"
-                  >
-                    {registering ? 'Sign in →' : 'Register now →'}
-                  </button>
-                </div>
               </AuthCard>
             )}
 

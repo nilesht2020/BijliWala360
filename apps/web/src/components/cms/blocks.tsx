@@ -214,7 +214,7 @@ const SIGNUP_EMBEDS = {
   TECHNICIAN_SIGNUP: {
     title: 'Register as a technician',
     text: 'Create your profile with your mobile number, upload your documents and get verified to receive job invitations.',
-    href: '/login/employee',
+    href: '/login/technician',
     label: 'Register as a technician',
   },
   ADVERTISER_SIGNUP: {

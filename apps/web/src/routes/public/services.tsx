@@ -108,7 +108,7 @@ const DEPLOYMENT_MODELS = [
       'GPS / QR check-in & leave tracking',
     ],
     primary: { label: 'Hire Professionals →', href: '/service-enquiry' },
-    secondary: { label: 'Join as Pro', href: '/login/employee' },
+    secondary: { label: 'Join as Pro', href: '/login/technician' },
   },
   {
     tag: 'Multi-Worker Teams',

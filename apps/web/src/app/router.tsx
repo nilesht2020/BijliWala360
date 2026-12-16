@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { createBrowserRouter, type RouteObject } from 'react-router-dom';
+import { createBrowserRouter, Navigate, useLocation, type RouteObject } from 'react-router-dom';
 import { PublicLayout, type NavItem } from '@/components/layout/shells';
 import { Skeleton } from '@/components/ui/primitives';
 import { BecomeProviderPage } from '@/routes/public/simple-pages';
@@ -13,12 +13,25 @@ import {
   CompanyPortal,
   PROVIDER_NAV,
   ProviderPortal,
+  ProviderRegistrationFrame,
   SectionPlaceholder,
 } from '@/routes/portals';
 
 // Route groups are code-split (ARCHITECTURE §8.2).
 const HomePage = lazy(() => import('@/routes/public/home'));
 const LoginPage = lazy(() => import('@/routes/public/login'));
+
+/** Earlier sign-in portal addresses, kept so old links and bookmarks open the renamed portal. */
+const RENAMED_LOGIN_PORTALS: Record<string, string> = {
+  client: 'builder-contractor',
+  employee: 'technician',
+};
+
+/** Sends an old portal address (e.g. /login/employee) to its new one, keeping the query string. */
+function RenamedLoginRedirect({ to }: { to: string }) {
+  const { search } = useLocation();
+  return <Navigate to={`/login/${to}${search}`} replace />;
+}
 const AdminLoginPage = lazy(() => import('@/routes/public/admin-login'));
 const ForgotPasswordPage = lazy(() =>
   import('@/routes/public/password-pages').then((m) => ({ default: m.ForgotPasswordPage })),
@@ -77,6 +90,9 @@ const ElectricalServicesPage = lazy(() => import('@/routes/public/electrical-ser
 const TechnicalManpowerPage = lazy(() => import('@/routes/public/technical-manpower'));
 const IndustriesPage = lazy(() => import('@/routes/public/industries'));
 const LocationsPage = lazy(() => import('@/routes/public/locations'));
+const RefundPolicyPage = lazy(() => import('@/routes/public/refund-policy'));
+const TermsAndConditionsPage = lazy(() => import('@/routes/public/terms-and-conditions'));
+const PrivacyPolicyPage = lazy(() => import('@/routes/public/privacy-policy'));
 const cmsPages = () => import('@/routes/public/cms-page');
 const CmsRoute = lazy(() => cmsPages().then((m) => ({ default: m.CmsRoute })));
 const CmsOverride = lazy(() => cmsPages().then((m) => ({ default: m.CmsOverride })));
@@ -245,6 +261,10 @@ export const routes: RouteObject[] = [
       },
       { path: 'login', element: withSuspense(<LoginPage />) },
       { path: 'login/:portal', element: withSuspense(<LoginPage />) },
+      ...Object.entries(RENAMED_LOGIN_PORTALS).map(([old, to]) => ({
+        path: `login/${old}`,
+        element: <RenamedLoginRedirect to={to} />,
+      })),
       { path: 'admin/login', element: withSuspense(<AdminLoginPage />) },
       { path: 'forgot-password', element: withSuspense(<ForgotPasswordPage />) },
       { path: 'reset-password', element: withSuspense(<ResetPasswordPage />) },
@@ -262,6 +282,9 @@ export const routes: RouteObject[] = [
       { path: 'technical-manpower', element: withSuspense(<TechnicalManpowerPage />) },
       { path: 'industries', element: withSuspense(<IndustriesPage />) },
       { path: 'locations', element: withSuspense(<LocationsPage />) },
+      { path: 'refund-policy', element: withSuspense(<RefundPolicyPage />) },
+      { path: 'terms-and-conditions', element: withSuspense(<TermsAndConditionsPage />) },
+      { path: 'privacy-policy', element: withSuspense(<PrivacyPolicyPage />) },
       { path: 'advertise', element: withSuspense(<AdvertisePage />) },
       {
         path: 'services/:slug',
@@ -454,6 +477,12 @@ export const routes: RouteObject[] = [
     ],
   },
   {
+    // Registration uses the public site frame (header and footer), not the portal shell.
+    path: 'provider/onboarding',
+    element: <ProviderRegistrationFrame />,
+    children: [{ index: true, element: withSuspense(<OnboardingPage />) }],
+  },
+  {
     path: 'provider',
     element: <ProviderPortal />,
     children: [
@@ -467,7 +496,6 @@ export const routes: RouteObject[] = [
         '/provider/earnings',
       ]),
       { index: true, element: withSuspense(<ProviderHomePage />) },
-      { path: 'onboarding', element: withSuspense(<OnboardingPage />) },
       { path: 'workers', element: withSuspense(<WorkersPage />) },
       { path: 'invitations', element: withSuspense(<InvitationsPage />) },
       { path: 'invitations/:id', element: withSuspense(<InvitationPage />) },
