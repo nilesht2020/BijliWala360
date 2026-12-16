@@ -266,6 +266,33 @@ describe('company portal', () => {
     expect(seen[1]?.body).toEqual({ reason: 'Quote monthly rates' });
   });
 
+  it('reloads a quotation that Sales replaced while the page was open and explains it', async () => {
+    me = sessionUser('COMPANY', ['quotation.decide']);
+    let current: QuotationView = { ...quotation };
+    server.use(
+      mswHttp.get(`${base}/companies/me`, () => ok(company)),
+      mswHttp.get(`${base}/quotations/${quotation.id}`, () => ok(current)),
+      mswHttp.post(`${base}/quotations/${quotation.id}/revision-request`, () => {
+        // Sales clicked "Revise" after the page loaded: this version is superseded now.
+        current = { ...current, status: 'SUPERSEDED', isLatest: false };
+        return fail(409, 'INVALID_STATE_TRANSITION', 'This version has been replaced.');
+      }),
+    );
+    renderAt(`/company/quotations/${quotation.id}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Request revision' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('What should change?'), 'Quote monthly rates');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Request revision' }));
+    const note = await screen.findByText(/This version has been replaced\. Our team is preparing/);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Accept quotation' })).not.toBeInTheDocument(),
+    );
+    expect(within(note).getByRole('link', { name: 'Quotations' })).toHaveAttribute(
+      'href',
+      '/company/quotations',
+    );
+  });
+
   it('blocks acceptance while the company is unverified', async () => {
     me = sessionUser('COMPANY', ['quotation.decide']);
     server.use(

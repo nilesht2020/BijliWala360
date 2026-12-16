@@ -944,8 +944,10 @@ export function CompanyQuotationPage() {
   if (!q) return <EmptyState title="Quotation not found" />;
   const decidable = q.status === 'SENT' && q.isLatest;
   const verified = company.data?.status === 'ACTIVE';
+  const replaced = !q.isLatest || q.status === 'SUPERSEDED';
   const failed = accept.error ?? reject.error ?? requestRevision.error;
-  const error = failed ? toApiError(failed) : null;
+  // The replaced-version note below already explains a refusal caused by a newer version.
+  const error = failed && !replaced ? toApiError(failed) : null;
   return (
     <>
       <Link
@@ -974,6 +976,16 @@ export function CompanyQuotationPage() {
         <CompanyStatusBanner status={company.data?.status ?? 'PENDING_VERIFICATION'} />
       )}
       {error && <Alert className="mb-4">{error.message}</Alert>}
+      {replaced && (
+        <Alert tone="info" className="mb-4">
+          This version has been replaced. Our team is preparing a revised quotation; open the latest version
+          from your{' '}
+          <Link className="font-semibold underline" to="/company/quotations">
+            Quotations
+          </Link>{' '}
+          once it is sent.
+        </Alert>
+      )}
       {q.status === 'ACCEPTED' && q.jobId && (
         <Alert tone="success" className="mb-4">
           Accepted {q.decision ? `by ${q.decision.byName} on ${formatDateTime(q.decision.at)}` : ''}.{' '}
@@ -1066,7 +1078,7 @@ export function CompanyQuotationPage() {
         </div>
       </div>
       <ConfirmDialog
-        open={accepting}
+        open={accepting && !replaced}
         onOpenChange={setAccepting}
         title="Accept this quotation?"
         description={`You agree to ${formatMoney(q.totalPaise)} including GST and the terms above. A job is created and we start finding people.`}
@@ -1078,7 +1090,7 @@ export function CompanyQuotationPage() {
         }}
       />
       <ConfirmDialog
-        open={rejecting}
+        open={rejecting && !replaced}
         onOpenChange={setRejecting}
         title="Reject this quotation?"
         confirmLabel="Reject"
@@ -1092,7 +1104,7 @@ export function CompanyQuotationPage() {
         <Textarea id="reject-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />
       </ConfirmDialog>
       <ConfirmDialog
-        open={revising}
+        open={revising && !replaced}
         onOpenChange={setRevising}
         title="Ask for a revised quotation?"
         description="Our sales team will prepare a new version. This one can no longer be accepted."

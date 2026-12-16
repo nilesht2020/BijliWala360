@@ -824,8 +824,8 @@ export class QuotationsService implements OnModuleInit {
   async accept(user: AuthUser, id: string, ctx: AuditContext): Promise<QuotationAcceptResult> {
     const q = await this.getForCompany(user, id);
     if (q.status !== 'SENT' || !q.isLatest)
-      throw new DomainError(
-        'INVALID_STATE_TRANSITION',
+      throw this.notDecidable(
+        q,
         q.status === 'ACCEPTED'
           ? 'This quotation is already accepted.'
           : `This quotation is ${q.status.toLowerCase()} and can no longer be accepted.`,
@@ -957,10 +957,7 @@ export class QuotationsService implements OnModuleInit {
   async reject(user: AuthUser, id: string, reason: string, ctx: AuditContext): Promise<QuotationDoc> {
     const q = await this.getForCompany(user, id);
     if (q.status !== 'SENT' || !q.isLatest)
-      throw new DomainError(
-        'INVALID_STATE_TRANSITION',
-        `This quotation is ${q.status.toLowerCase()} and cannot be rejected.`,
-      );
+      throw this.notDecidable(q, `This quotation is ${q.status.toLowerCase()} and cannot be rejected.`);
     const enquiry = await this.enquiries.getDoc(q.enquiryId);
     const notify = enquiry.assignedTo
       ? [enquiry.assignedTo.toHexString()]
@@ -1015,6 +1012,21 @@ export class QuotationsService implements OnModuleInit {
     });
   }
 
+  /**
+   * The company acted on a version it can no longer decide. A replaced version (Sales started a
+   * revision, possibly while the company had the page open) gets a message that says what to do.
+   */
+  private notDecidable(q: QuotationDoc, fallback: string): DomainError {
+    const replaced = !q.isLatest || q.status === 'SUPERSEDED';
+    return new DomainError(
+      'INVALID_STATE_TRANSITION',
+      replaced
+        ? 'This version has been replaced: our team is preparing a revised quotation. ' +
+          'Open the latest version from your Quotations list once it is sent.'
+        : fallback,
+    );
+  }
+
   /** Who on the admin side hears about the company's actions on a quotation. */
   private async adminRecipients(enquiryId: Types.ObjectId): Promise<string[]> {
     const enquiry = await this.enquiries.getDoc(enquiryId);
@@ -1038,8 +1050,8 @@ export class QuotationsService implements OnModuleInit {
   ): Promise<QuotationDoc> {
     const q = await this.getForCompany(user, id);
     if (q.status !== 'SENT' || !q.isLatest)
-      throw new DomainError(
-        'INVALID_STATE_TRANSITION',
+      throw this.notDecidable(
+        q,
         `This quotation is ${q.status.toLowerCase().replace(/_/g, ' ')} and a revision cannot be requested.`,
       );
     const company = await this.companies.getById(q.companyId);
