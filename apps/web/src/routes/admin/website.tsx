@@ -76,9 +76,11 @@ import { cn } from '@/lib/utils';
 
 /* ------------------------------------------------------------------ shared */
 
-function WebsiteTabs() {
+/** Tabs of the Website section; also used by the site content screens. */
+export function WebsiteTabs() {
   const tabs = [
     { to: '/admin/website', label: 'Pages', end: true },
+    { to: '/admin/website/content', label: 'Site content' },
     { to: '/admin/website/menus', label: 'Menus' },
     { to: '/admin/website/media', label: 'Media' },
   ];

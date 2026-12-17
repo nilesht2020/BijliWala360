@@ -14,8 +14,14 @@ import type {
   PublicCmsPageView,
   PublicSiteView,
   SessionUser,
+  SiteContentKey,
 } from '@bijliwala/contracts';
+import { SITE_CONTENT_KEYS, SITE_CONTENT_SCHEMAS } from '@bijliwala/contracts';
 import { AuthProvider } from '@/app/auth';
+import { SITE_CONTENT_DEFAULTS } from '@/content/site';
+import { BLOG_DEFAULT } from '@/content/site/blog';
+import { HEADER_FOOTER_DEFAULT } from '@/content/site/header-footer';
+import { PRIVACY_POLICY_DEFAULT } from '@/content/site/privacy-policy';
 import { routes } from '@/app/router';
 import { tokenStore } from '@/lib/api-client';
 
@@ -53,6 +59,7 @@ const site: PublicSiteView = {
   ],
   footer: [{ label: 'Company', href: '/about', children: [{ label: 'About us', href: '/about' }] }],
   footerLegal: [{ label: 'Privacy policy', href: '/privacy-policy', children: [] }],
+  headerFooter: null,
 };
 
 const aboutPage: PublicCmsPageView = {
@@ -127,6 +134,14 @@ const districts: GeoDistrictView[] = [
   { id: '2'.repeat(24), stateId: states[0]!.id, name: 'Pune', isActive: true, version: 0 },
 ];
 
+/** Saved site content by key (FR-CMS-04); a missing key shows the starting text. */
+const savedContent: Partial<Record<SiteContentKey, unknown>> = {};
+const contentView = (key: string) => ({
+  key,
+  data: savedContent[key as SiteContentKey] ?? null,
+  version: savedContent[key as SiteContentKey] ? 2 : 0,
+});
+
 const record = async (request: Request, path: string) => {
   const text = request.method === 'GET' ? '' : await request.text();
   seen.push({
@@ -176,6 +191,25 @@ const server = setupServer(
     await record(request, '/menu');
     return ok({ key: 'HEADER', items: site.header, version: 4 });
   }),
+  mswHttp.get(`${base}/public/site-content/:key`, ({ params }) => ok(contentView(params.key as string))),
+  mswHttp.get(`${base}/admin/cms/site-content`, () =>
+    ok([
+      { key: 'header-footer', label: 'Header & footer', customised: false, version: 0 },
+      {
+        key: 'privacy-policy',
+        label: 'Privacy policy',
+        path: '/privacy-policy',
+        customised: true,
+        version: 2,
+        updatedAt: '2026-12-16T10:00:00Z',
+      },
+    ]),
+  ),
+  mswHttp.get(`${base}/admin/cms/site-content/:key`, ({ params }) => ok(contentView(params.key as string))),
+  mswHttp.put(`${base}/admin/cms/site-content/:key`, async ({ request, params }) => {
+    await record(request, `/content/${params.key as string}`);
+    return ok({ key: params.key, data: seen.at(-1)?.body, version: 1 });
+  }),
   mswHttp.get(`${base}/admin/geo/states`, () => ok(states)),
   mswHttp.get(`${base}/admin/geo/districts`, () => ok(districts)),
   mswHttp.get(`${base}/admin/geo/cities`, () => ok([])),
@@ -209,6 +243,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
 afterEach(() => {
   server.resetHandlers();
   seen.length = 0;
+  for (const key of Object.keys(savedContent)) delete savedContent[key as SiteContentKey];
   tokenStore.set(null);
   document.title = '';
 });
@@ -265,6 +300,168 @@ describe('public website from the CMS (FR-WEB-01..03)', () => {
         { timeout: 5000 },
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe('editable designed pages and header/footer (FR-CMS-04)', () => {
+  it.each(SITE_CONTENT_KEYS)(
+    'starting text for %s passes its own schema, so it can be saved as-is',
+    (key) => {
+      const res = SITE_CONTENT_SCHEMAS[key].safeParse(SITE_CONTENT_DEFAULTS[key]);
+      expect(res.success ? [] : res.error.issues).toEqual([]);
+    },
+  );
+
+  it('shows the blog with a featured guide, filters, search and a linkable article reader', async () => {
+    const router = renderAt('/blog');
+    expect(
+      await screen.findByRole(
+        'heading',
+        { level: 1, name: 'Guides for Technical Manpower, Site Ops & Billing' },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Featured Guide')).toBeInTheDocument();
+    expect(screen.getByText('6 articles')).toBeInTheDocument();
+
+    const categories = screen.getByRole('group', { name: 'Article categories' });
+    await userEvent.click(within(categories).getByRole('button', { name: 'Billing & GST' }));
+    expect(screen.getByText('1 article')).toBeInTheDocument();
+    await userEvent.click(within(categories).getByRole('button', { name: 'All Articles' }));
+    await userEvent.type(screen.getByLabelText('Search Articles'), 'radius');
+    expect(screen.getByText('1 article')).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText('Search Articles'));
+    await userEvent.type(screen.getByLabelText('Search Articles'), 'zzz');
+    expect(screen.getByText('No matching articles found')).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText('Search Articles'));
+
+    await userEvent.click(
+      screen.getByRole('link', {
+        name: 'Read article: Preventive HVAC & Electrical Maintenance Checklists for Peak Uptime',
+      }),
+    );
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Preventive HVAC & Electrical Maintenance Checklists for Peak Uptime',
+      }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/blog/hvac-amc-checklists');
+    expect(screen.getByText(/Emergency breakdowns cost significantly more/)).toBeInTheDocument();
+    expect(screen.queryByText(/vendor/i)).not.toBeInTheDocument();
+  });
+
+  it('shows an article page with its index, hashtags and related guides', async () => {
+    renderAt('/blog/gps-site-attendance');
+    expect(
+      await screen.findByRole(
+        'heading',
+        { level: 1, name: 'How GPS & Site-Code Attendance Keeps Multi-Site Crews Accountable' },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    const index = screen.getByRole('navigation', { name: 'In this article' });
+    expect(within(index).getAllByRole('link')).toHaveLength(4);
+    expect(
+      within(index).getByRole('link', { name: '3. Connecting Approved Shifts to GST Invoicing & Payroll' }),
+    ).toHaveAttribute('href', '#sec-3');
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: '3. Connecting Approved Shifts to GST Invoicing & Payroll',
+      }),
+    ).toHaveAttribute('id', 'sec-3');
+    expect(screen.getByText('#GPSAttendance')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Related Field Guides' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy Link ↗' })).toBeInTheDocument();
+    expect(screen.queryByText(/vendor/i)).not.toBeInTheDocument();
+  });
+
+  it('redirects old article links and shows saved blog posts', async () => {
+    savedContent.blog = {
+      ...BLOG_DEFAULT,
+      posts: [{ ...BLOG_DEFAULT.posts[1]!, title: 'Edited GST guide', html: '<p>Edited body.</p>' }],
+    };
+    const router = renderAt('/blog?article=gst-work-orders-billing');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Edited GST guide' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/blog/gst-work-orders-billing');
+    expect(screen.getByText('Edited body.')).toBeInTheDocument();
+  });
+
+  it('says when an article does not exist', async () => {
+    renderAt('/blog/no-such-article');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Article not found' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the starting privacy policy text until an admin saves it', async () => {
+    renderAt('/privacy-policy');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Privacy policy' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Scope, Applicability & User Consent' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Withdraw Consent')).toBeInTheDocument(); // a chip
+    expect(screen.getByText('A. Identity & Contact Information')).toBeInTheDocument(); // a card
+  });
+
+  it('shows the saved legal text in the approved layout, cleaned of unsafe markup', async () => {
+    savedContent['privacy-policy'] = {
+      ...PRIVACY_POLICY_DEFAULT,
+      title: 'Our privacy promise',
+      sections: [
+        {
+          anchor: 'basics',
+          toc: 'The basics',
+          heading: 'What we keep',
+          html: '<p>Only what we need. <a href="/contact">Ask us</a></p><script>alert(1)</script>',
+          cards: [],
+          chips: [],
+        },
+      ],
+    };
+    renderAt('/privacy-policy');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Our privacy promise' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'What we keep' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /1\. The basics/ })).toHaveAttribute('href', '#basics');
+    expect(screen.getByRole('link', { name: 'Ask us' })).toHaveAttribute('href', '/contact');
+    expect(document.querySelector('main script')).toBeNull();
+    expect(screen.queryByText('Scope, Applicability & User Consent')).not.toBeInTheDocument();
+  });
+
+  it('shows the saved announcement bar, logo line and footer text', async () => {
+    server.use(
+      mswHttp.get(`${base}/public/site`, () =>
+        ok({
+          ...site,
+          headerFooter: {
+            ...HEADER_FOOTER_DEFAULT,
+            announcement: {
+              enabled: true,
+              badge: 'NEW',
+              text: 'Now in **Goa**',
+              links: [{ label: 'Hire crews', href: '/request-a-quote' }],
+            },
+            tagline: 'Crews on call',
+            footer: { blurb: 'Edited blurb.', badges: ['24×7'], copyright: '© {year} Edited Co.' },
+          },
+        }),
+      ),
+    );
+    renderAt('/privacy-policy');
+    expect(await screen.findByText('Goa', {}, { timeout: 5000 })).toHaveProperty('tagName', 'STRONG');
+    expect(screen.getByText('NEW')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Hire crews' })).toHaveAttribute('href', '/request-a-quote');
+    expect(screen.getAllByText('Crews on call')[0]).toBeInTheDocument();
+    expect(await screen.findByText('Edited blurb.')).toBeInTheDocument();
+    expect(screen.getByText(`© ${new Date().getFullYear()} Edited Co.`)).toBeInTheDocument();
+    expect(screen.queryByText('Workforce & Field Ops')).not.toBeInTheDocument();
   });
 });
 
@@ -369,6 +566,52 @@ describe('admin website (FR-CMS-01..03)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save menu' }));
     await waitFor(() => expect(seen.map((s) => s.path)).toContain('/menu'));
     expect(seen.find((s) => s.path === '/menu')?.headers['if-match']).toBe('3');
+  });
+
+  it('lists site content and saves edited header text with If-Match', async () => {
+    me = admin(['cms.manage', 'cms.publish']);
+    tokenStore.set('at');
+    renderAt('/admin/website/content');
+    expect(await screen.findByText('Starting text', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByText(/^Edited/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'Edit Header & footer' }));
+
+    const tagline = await screen.findByLabelText('Line under the logo', {}, { timeout: 5000 });
+    expect(tagline).toHaveValue('Workforce & Field Ops');
+    await userEvent.clear(tagline);
+    await userEvent.type(tagline, 'Crews on call');
+    await userEvent.click(screen.getByRole('button', { name: 'Remove badge 3' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(seen.map((s) => s.path)).toContain('/content/header-footer'));
+    const save = seen.find((s) => s.path === '/content/header-footer');
+    expect(save?.headers['if-match']).toBe('0');
+    expect(save?.body).toMatchObject({
+      tagline: 'Crews on call',
+      footer: { badges: ['36 States & UTs', '130+ Cities'] },
+    });
+    expect(await screen.findByText(/Saved\. The site shows the new text/)).toBeInTheDocument();
+  });
+
+  it('checks legal content in the browser before saving', async () => {
+    me = admin(['cms.manage', 'cms.publish']);
+    tokenStore.set('at');
+    renderAt('/admin/website/content/terms-and-conditions');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Using the platform & eligibility' }, { timeout: 5000 }),
+    );
+    const heading = screen.getAllByLabelText('Heading')[1]!;
+    await userEvent.clear(heading);
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText(/sections › 1 › heading: Required/)).toBeInTheDocument();
+    expect(seen.filter((s) => s.path.startsWith('/content/'))).toHaveLength(0);
+  });
+
+  it('lets editors without publish rights view site content but not save it', async () => {
+    me = admin(['cms.manage']);
+    tokenStore.set('at');
+    renderAt('/admin/website/content/refund-policy');
+    expect(await screen.findByText(/saving needs the/, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   });
 
   it('hides Website and Locations from staff without the permissions', async () => {

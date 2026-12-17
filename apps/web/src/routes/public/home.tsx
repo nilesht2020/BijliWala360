@@ -3,9 +3,9 @@ import { useEffect, useMemo } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { Advertisement } from '@/components/ads/advertisement';
 import { usePageMeta } from '@/components/cms/blocks';
+import { AdvertiserBanner } from '@/components/marketing/home/advertiser-banner';
 import { BudgetPlanner } from '@/components/marketing/home/budget-planner';
 import { HomeHero } from '@/components/marketing/home/hero';
-import { LocationsSection } from '@/components/marketing/home/locations';
 import { QuoteDesk } from '@/components/marketing/home/quote-desk';
 import {
   FALLBACK_TRADES,
@@ -82,7 +82,7 @@ export default function HomePage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Advertisement placementId="AD_HOME_BOTTOM" frame={(ad) => <div className="py-8">{ad}</div>} />
         </div>
-        <LocationsSection />
+        <AdvertiserBanner />
         <QuoteDesk trades={trades} />
         <HomeFaq />
       </div>

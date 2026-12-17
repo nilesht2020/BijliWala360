@@ -701,6 +701,21 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
   });
 
   describe('employee wizard (Phase 5A, FR-TEC-01..08)', () => {
+    it('refuses a date of birth for someone under 18', async () => {
+      const user = await signUpViaOtp(t, t.agent(), { userType: 'PROFESSIONAL' });
+      await t.http().post('/api/v1/professionals/me').set(bearer(user.accessToken)).expect(201);
+      const lastYear = new Date().getFullYear() - 1;
+      const res = await t
+        .http()
+        .patch('/api/v1/professionals/me')
+        .set(bearer(user.accessToken))
+        .send({ dob: `${lastYear}-01-01` })
+        .expect(400);
+      expect(res.body.error.details).toEqual([
+        expect.objectContaining({ path: 'dob', message: 'You must be at least 18 years old to register' }),
+      ]);
+    });
+
     it('lists current policies and refuses a declaration for an outdated version', async () => {
       const policies = await t.http().get('/api/v1/public/policies/current').expect(200);
       expect(policies.body.data.map((p: { code: string }) => p.code)).toEqual([

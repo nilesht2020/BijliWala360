@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { HEADCOUNT_OPTIONS, HERO_TRUST } from '@/content/home';
 import { cn } from '@/lib/utils';
 import { useHomeQuote, type TradeOption } from './quote-state';
@@ -9,8 +10,12 @@ const heroField =
   'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-900 focus:border-amber-500 focus:bg-white focus:outline-none';
 const heroLabel = 'mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500';
 
+/** Site manpower is hired by builders and contractors through their portal. */
+const SITE_MANPOWER_SIGN_IN = '/login/builder-contractor';
+
 export function HomeHero({ trades }: { trades: TradeOption[] }) {
   const { draft, update, goToQuote } = useHomeQuote();
+  const navigate = useNavigate();
   const [mode, setMode] = useState<'b2b' | 'visit'>('b2b');
   const [trade, setTrade] = useState(draft.trade);
   const [city, setCity] = useState(draft.city);
@@ -81,6 +86,10 @@ export function HomeHero({ trades }: { trades: TradeOption[] }) {
                 className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12"
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (mode === 'b2b') {
+                    navigate(SITE_MANPOWER_SIGN_IN);
+                    return;
+                  }
                   update({
                     trade,
                     city,
@@ -117,7 +126,7 @@ export function HomeHero({ trades }: { trades: TradeOption[] }) {
                   <input
                     id="hero-city"
                     type="text"
-                    required
+                    required={mode === 'visit'}
                     placeholder="e.g. Mumbai or 400001"
                     className={heroField}
                     value={city}
@@ -150,9 +159,10 @@ export function HomeHero({ trades }: { trades: TradeOption[] }) {
                   </div>
                   <button
                     type="submit"
+                    aria-label={mode === 'b2b' ? 'Sign In to hire site manpower' : undefined}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-6 py-3 text-sm font-bold text-slate-950 shadow-sm transition hover:bg-amber-400 sm:w-auto"
                   >
-                    <span>Get Instant Quotation</span>
+                    <span>{mode === 'b2b' ? 'Sign In' : 'Get Instant Quotation'}</span>
                     <svg
                       className="h-4 w-4"
                       fill="none"

@@ -13,6 +13,30 @@ export const localDateSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be a date in YYYY-MM-DD format')
   .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), 'Invalid calendar date');
 
+/** Youngest age a technician may register at. */
+export const MIN_PROFESSIONAL_AGE = 18;
+
+/** Latest date of birth (YYYY-MM-DD) for someone who is at least `years` old today. */
+export function latestDobForAge(years: number, today: Date = new Date()): string {
+  const y = today.getFullYear() - years;
+  const m = String(today.getMonth() + 1).padStart(2, '0');
+  const d = String(today.getDate()).padStart(2, '0');
+  // 29 Feb on a non-leap year rolls to 1 Mar, which is still a valid cut-off for "at least N".
+  const probe = new Date(y, today.getMonth(), today.getDate());
+  return probe.getMonth() === today.getMonth() ? `${y}-${m}-${d}` : `${y}-03-01`;
+}
+
+/** Whether someone born on `dob` (YYYY-MM-DD) is at least `years` old today. */
+export function isAtLeastAge(dob: string, years: number, today: Date = new Date()): boolean {
+  return dob <= latestDobForAge(years, today);
+}
+
+/** Date of birth for a technician: a valid date, not in the future, at least 18 years ago. */
+export const adultDobSchema = localDateSchema.refine(
+  (v) => isAtLeastAge(v, MIN_PROFESSIONAL_AGE),
+  `You must be at least ${MIN_PROFESSIONAL_AGE} years old to register`,
+);
+
 /** Minutes from local midnight (0..1439). */
 export const minuteOfDaySchema = z.number().int().min(0).max(1439);
 

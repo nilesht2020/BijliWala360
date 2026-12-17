@@ -11,12 +11,15 @@ import {
   type CmsPageStatus,
   type CmsPageType,
   type CmsSeo,
+  SITE_CONTENT_KEYS,
+  type SiteContentKey,
 } from '@bijliwala/contracts';
 
 export const CMS_PAGE_MODEL = 'CmsPage';
 export const CMS_PAGE_VERSION_MODEL = 'CmsPageVersion';
 export const CMS_MENU_MODEL = 'CmsMenu';
 export const CMS_MEDIA_MODEL = 'CmsMedia';
+export const CMS_SITE_CONTENT_MODEL = 'CmsSiteContent';
 
 const base = { timestamps: true, versionKey: false } as const;
 
@@ -172,3 +175,27 @@ export const cmsMediaSchema = new Schema<CmsMediaDoc>(
 );
 cmsMediaSchema.index({ tags: 1 });
 cmsMediaSchema.index({ status: 1, createdAt: -1 });
+
+/**
+ * `cms_site_content`: saved text of a coded page or the header/footer (one row per key). No row means
+ * the site shows the starting text built into the web app.
+ */
+export interface CmsSiteContentDoc {
+  _id: Types.ObjectId;
+  key: SiteContentKey;
+  data: Record<string, unknown>;
+  version: number;
+  updatedBy?: Types.ObjectId | null;
+  updatedAt?: Date;
+}
+
+export const cmsSiteContentSchema = new Schema<CmsSiteContentDoc>(
+  {
+    key: { type: String, enum: SITE_CONTENT_KEYS, required: true },
+    data: { type: Schema.Types.Mixed, required: true },
+    version: { type: Number, default: 1 },
+    updatedBy: { type: Schema.Types.ObjectId, default: null },
+  },
+  { ...base, collection: 'cms_site_content', minimize: false },
+);
+cmsSiteContentSchema.index({ key: 1 }, { unique: true });

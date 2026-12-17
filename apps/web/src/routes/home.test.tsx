@@ -136,12 +136,49 @@ describe('home page (BijliWala360 design)', () => {
     expect(params.get('headcount')).toBe('2');
   });
 
+  it('sends site manpower hiring to the builder / contractor sign-in, and keeps the quote for visits', async () => {
+    const router = renderAt('/');
+    await heading();
+    const booking = screen.getByRole('group', { name: 'Booking type' });
+    expect(within(booking).getByRole('button', { name: 'Hire Site Manpower' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.queryByRole('button', { name: /Get Instant Quotation/ })).not.toBeInTheDocument();
+
+    await userEvent.click(within(booking).getByRole('button', { name: 'On-Demand Service Visit' }));
+    expect(screen.getByRole('button', { name: /Get Instant Quotation/ })).toBeInTheDocument();
+
+    await userEvent.click(within(booking).getByRole('button', { name: 'Hire Site Manpower' }));
+    await userEvent.clear(screen.getByLabelText('City or PIN Code')); // an empty city does not block sign-in
+    const form = screen.getByLabelText('Select Trade / Skill').closest('form')!;
+    await userEvent.click(within(form).getByRole('button', { name: 'Sign In to hire site manpower' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login/builder-contractor'));
+  });
+
+  it('invites brands to advertise where the locations directory used to be', async () => {
+    renderAt('/');
+    await heading();
+    const banner = screen.getByRole('region', {
+      name: 'Promote Your Electrical Goods, Tools & Safety Gear to Active Buyers',
+    });
+    expect(within(banner).getByRole('link', { name: 'Explore Ad Packages' })).toHaveAttribute(
+      'href',
+      '/advertise#packages',
+    );
+    expect(within(banner).getByRole('link', { name: 'Register as Advertiser' })).toHaveAttribute(
+      'href',
+      '/login/advertiser?mode=register',
+    );
+    expect(screen.queryByText(/Operating Across 36 States/)).not.toBeInTheDocument();
+  });
+
   it('lists every portal under Sign In', async () => {
     renderAt('/');
     await heading();
     await userEvent.click(screen.getByRole('button', { name: 'Sign In' }));
     const menu = document.getElementById('portal-menu')!;
-    expect(within(menu).getByRole('link', { name: /Business \/ Company/ })).toHaveAttribute(
+    expect(within(menu).getByRole('link', { name: /Builder \/ Contractor/ })).toHaveAttribute(
       'href',
       '/login/builder-contractor',
     );
@@ -149,7 +186,7 @@ describe('home page (BijliWala360 design)', () => {
       'href',
       '/login/technician',
     );
-    expect(within(menu).queryByRole('link', { name: /Builder \/ Contractor/ })).toBeNull();
+    expect(within(menu).queryByRole('link', { name: /Business \/ Company/ })).toBeNull();
     expect(within(menu).getByRole('link', { name: /Advertiser/ })).toHaveAttribute(
       'href',
       '/login/advertiser',

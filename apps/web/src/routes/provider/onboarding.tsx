@@ -20,6 +20,8 @@ import {
   emergencyContactSchema,
   ENGAGEMENT_MODES,
   ENTITY_TYPES,
+  latestDobForAge,
+  MIN_PROFESSIONAL_AGE,
   type ID_TYPES,
   missingDeclarations,
   OFFLINE_METHODS,
@@ -933,7 +935,17 @@ function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; dis
         label="Date of Birth"
         required
         {...L}
-        render={(f, a) => <Input {...a} {...f} type="date" className={ui.input} disabled={disabled} />}
+        hint={`You must be at least ${MIN_PROFESSIONAL_AGE} years old.`}
+        render={(f, a) => (
+          <Input
+            {...a}
+            {...f}
+            type="date"
+            max={latestDobForAge(MIN_PROFESSIONAL_AGE)}
+            className={ui.input}
+            disabled={disabled}
+          />
+        )}
       />
       <FormField
         control={form.control}

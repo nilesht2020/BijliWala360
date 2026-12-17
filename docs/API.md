@@ -712,6 +712,9 @@ As built; this replaces the designs in §4.30 (geography part) and §4.34. List 
 | POST | `/admin/cms/pages/:id/publish` · `/admin/cms/pages/:id/unpublish` | `cms.publish` |
 | GET/POST | `/admin/cms/pages/:id/versions` · POST `/admin/cms/pages/:id/versions/:publishNo/restore` (copies into the draft) | `cms.manage` |
 | GET/PUT | `/admin/cms/menus/:key` (PUT with `If-Match`) | `cms.manage` |
+| GET | `/public/site-content/:key` → `{key, data, version}` (`data` is null while the key shows its starting text). `/public/site` also returns `headerFooter`. | 🔓 |
+| GET | `/admin/cms/site-content` (every key with `customised`, `version`, `updatedAt`) · `/admin/cms/site-content/:key` | `cms.manage` |
+| PUT/DELETE | `/admin/cms/site-content/:key` (PUT: the key's whole content, `If-Match: <version>`, 0 before the first save; goes live at once. DELETE resets to the starting text.) Keys: `header-footer`, `privacy-policy`, `terms-and-conditions`, `refund-policy`, `blog` (articles open at `/blog/<slug>`; each post may carry space-separated `tags` hashtags; old `/blog?article=<slug>` links redirect). Audited as `cms.content.update` and `cms.content.reset`. | `cms.publish` |
 | GET/POST/PATCH | `/admin/cms/media?q&tag` (paged) · POST `/admin/cms/media/upload-intent` · POST `/admin/cms/media/:id/complete` · PATCH `/admin/cms/media/:id` `{alt, tags}` | `cms.manage` |
 
 Slugs under `login`, `admin`, `app`, `company`, `provider`, `advertiser`, `api`, `health`, `forgot-password`, `reset-password`, `notifications`, `i` and `ad` are reserved. Publishing fails with `CMS_BLOCK_INVALID` when an image is not ready or a city page has no city.
