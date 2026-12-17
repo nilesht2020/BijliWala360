@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   addressSchema,
+  adultDobSchema,
   localDateSchema,
   minuteOfDaySchema,
   mobileSchema,
@@ -259,7 +260,7 @@ export type EngagementMode = (typeof ENGAGEMENT_MODES)[number];
 export const professionalProfileSchema = z
   .object({
     fullName: z.string().trim().min(2).max(100),
-    dob: localDateSchema,
+    dob: adultDobSchema,
     gender: z.enum(['FEMALE', 'MALE', 'OTHER', 'UNDISCLOSED']).optional(),
     address: addressSchema,
     /** Current address when it differs from the permanent address above. */

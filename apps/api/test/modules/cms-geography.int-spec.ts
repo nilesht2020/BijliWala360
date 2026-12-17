@@ -508,6 +508,121 @@ describe('Geography masters and CMS', () => {
       expect(site.body.data.footerLegal.map((i: { label: string }) => i.label)).toContain('Refunds');
     });
 
+    it('saves, cleans, versions and resets site content (FR-CMS-04)', async () => {
+      const headerFooter = {
+        announcement: {
+          enabled: true,
+          badge: 'PAN-INDIA',
+          text: 'Verified crews in **36 States**',
+          links: [{ label: 'Advertise with Us', href: '/advertise' }],
+        },
+        tagline: 'Workforce & Field Ops',
+        footer: {
+          blurb: 'Technical manpower across India.',
+          badges: ['GST Ready'],
+          copyright: '© {year} Test',
+        },
+      };
+      const list = await t.http().get(api('/admin/cms/site-content')).set(bearer(editor)).expect(200);
+      expect(list.body.data.map((r: { key: string }) => r.key)).toEqual([
+        'header-footer',
+        'privacy-policy',
+        'terms-and-conditions',
+        'refund-policy',
+        'blog',
+      ]);
+      expect(list.body.data.every((r: { customised: boolean }) => !r.customised)).toBe(true);
+      const unsaved = await t.http().get(api('/public/site-content/privacy-policy')).expect(200);
+      expect(unsaved.body.data).toMatchObject({ key: 'privacy-policy', data: null, version: 0 });
+      await t.http().get(api('/public/site-content/careers')).expect(404);
+
+      // Saving goes live, so editors without the publish permission cannot.
+      await t
+        .http()
+        .put(api('/admin/cms/site-content/header-footer'))
+        .set(bearer(editor))
+        .send(headerFooter)
+        .expect(403);
+      await t
+        .http()
+        .put(api('/admin/cms/site-content/header-footer'))
+        .set(bearer(publisher))
+        .set('If-Match', '0')
+        .send(headerFooter)
+        .expect(200);
+      const site = await t.http().get(api('/public/site')).expect(200);
+      expect(site.body.data.headerFooter.announcement.text).toBe('Verified crews in **36 States**');
+      // A stale version is refused.
+      await t
+        .http()
+        .put(api('/admin/cms/site-content/header-footer'))
+        .set(bearer(publisher))
+        .set('If-Match', '0')
+        .send(headerFooter)
+        .expect(409);
+      // Unknown fields and unsafe links are refused.
+      const bad = await t
+        .http()
+        .put(api('/admin/cms/site-content/header-footer'))
+        .set(bearer(publisher))
+        .send({ ...headerFooter, tagline: undefined, extra: 1 })
+        .expect(400);
+      expect(bad.body.error.code).toBe('VALIDATION_FAILED');
+
+      const legal = {
+        seo: { title: 'Privacy policy', description: 'How we use data.' },
+        badge: 'Legal',
+        effectiveDate: '1 January 2027',
+        title: 'Privacy policy',
+        intro: 'Intro with <strong>bold</strong><script>alert(1)</script>',
+        notice: 'Notice',
+        sections: [
+          {
+            anchor: 'scope',
+            toc: 'Scope',
+            heading: 'Scope',
+            html: '<p onclick="x()">Hello <a href="javascript:alert(1)">bad</a></p>',
+            cards: [{ title: 'A', text: 'B' }],
+          },
+        ],
+        sideCard: { badge: 'Help', title: 'Ask us', html: 'Write to us.', actions: [] },
+      };
+      const saved = await t
+        .http()
+        .put(api('/admin/cms/site-content/privacy-policy'))
+        .set(bearer(publisher))
+        .send(legal)
+        .expect(200);
+      expect(saved.body.data.version).toBe(1);
+      expect(saved.body.data.data.intro).toBe('Intro with <strong>bold</strong>');
+      expect(saved.body.data.data.sections[0]).toMatchObject({
+        html: '<p>Hello <a>bad</a></p>',
+        chips: [],
+      });
+      await t
+        .http()
+        .put(api('/admin/cms/site-content/privacy-policy'))
+        .set(bearer(publisher))
+        .send({ ...legal, sections: [legal.sections[0], legal.sections[0]] })
+        .expect(400);
+
+      const reset = await t
+        .http()
+        .delete(api('/admin/cms/site-content/privacy-policy'))
+        .set(bearer(publisher))
+        .expect(200);
+      expect(reset.body.data).toMatchObject({ data: null, version: 0 });
+      const audit = await t.connection
+        .collection('audit_logs')
+        .find({ entityType: 'CmsSiteContent' })
+        .toArray();
+      expect(audit.map((a) => a.action).sort()).toEqual([
+        'cms.content.reset',
+        'cms.content.update',
+        'cms.content.update',
+      ]);
+    });
+
     it('refreshes never-edited starter menus on seed but keeps admin-edited ones', async () => {
       // A database seeded by an older release still holds that release's starter header (version 0).
       await t.connection

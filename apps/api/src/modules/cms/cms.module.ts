@@ -37,6 +37,8 @@ import {
   type CmsPageView,
   type PublicCmsPageView,
   type PublicSiteView,
+  type SiteContentSummaryView,
+  type SiteContentView,
 } from '@bijliwala/contracts';
 import type { AuditContext } from '../../core/audit/audit.service';
 import type { AuthUser } from '../../core/auth/auth.types';
@@ -54,11 +56,14 @@ import {
   CMS_MENU_MODEL,
   CMS_PAGE_MODEL,
   CMS_PAGE_VERSION_MODEL,
+  CMS_SITE_CONTENT_MODEL,
   cmsMediaSchema,
   cmsMenuSchema as cmsMenuMongooseSchema,
   cmsPageSchema,
   cmsPageVersionSchema,
+  cmsSiteContentSchema,
 } from './schemas';
+import { SiteContentService } from './site-content.service';
 
 class PageCreateDto extends createZodDto(cmsPageCreateSchema) {}
 class PageUpdateDto extends createZodDto(cmsPageUpdateSchema) {}
@@ -95,7 +100,15 @@ export class CmsPublicController {
   constructor(
     private readonly cms: CmsService,
     private readonly media: CmsMediaService,
+    private readonly content: SiteContentService,
   ) {}
+
+  /** Saved text of a coded page (`data` is null while it shows its starting text). */
+  @Get('site-content/:key')
+  @Header('Cache-Control', PUBLIC_CACHE)
+  siteContent(@Param('key') key: string): Promise<SiteContentView> {
+    return this.content.get(this.content.key(key));
+  }
 
   /** The published page at a site path (`/`, `/about`, `/locations/pune`). */
   @Get('cms/page')
@@ -164,7 +177,46 @@ export class CmsAdminController {
   constructor(
     private readonly cms: CmsService,
     private readonly media: CmsMediaService,
+    private readonly content: SiteContentService,
   ) {}
+
+  /* ---------------------------------------------------------------- site content (FR-CMS-04) */
+
+  @Get('site-content')
+  @RequirePermissions('cms.manage')
+  listSiteContent(): Promise<SiteContentSummaryView[]> {
+    return this.content.list();
+  }
+
+  @Get('site-content/:key')
+  @RequirePermissions('cms.manage')
+  getSiteContent(@Param('key') key: string): Promise<SiteContentView> {
+    return this.content.get(this.content.key(key));
+  }
+
+  /** Saving goes live at once, so it needs the publish permission. Body: the key's whole content. */
+  @Put('site-content/:key')
+  @RequirePermissions('cms.publish')
+  putSiteContent(
+    @Param('key') key: string,
+    @Body() body: unknown,
+    @Headers('if-match') ifMatch: string | undefined,
+    @CurrentUser() user: AuthUser,
+    @ReqContext() ctx: AuditContext,
+  ): Promise<SiteContentView> {
+    return this.content.put(this.content.key(key), body, parseIfMatch(ifMatch), user, ctx);
+  }
+
+  /** Back to the starting text built into the site. */
+  @Delete('site-content/:key')
+  @RequirePermissions('cms.publish')
+  resetSiteContent(
+    @Param('key') key: string,
+    @CurrentUser() user: AuthUser,
+    @ReqContext() ctx: AuditContext,
+  ): Promise<SiteContentView> {
+    return this.content.reset(this.content.key(key), user, ctx);
+  }
 
   @Get('pages')
   @RequirePermissions('cms.manage')
@@ -314,10 +366,11 @@ export class CmsAdminController {
       { name: CMS_PAGE_VERSION_MODEL, schema: cmsPageVersionSchema },
       { name: CMS_MENU_MODEL, schema: cmsMenuMongooseSchema },
       { name: CMS_MEDIA_MODEL, schema: cmsMediaSchema },
+      { name: CMS_SITE_CONTENT_MODEL, schema: cmsSiteContentSchema },
     ]),
   ],
   controllers: [CmsPublicController, CmsAdminController],
-  providers: [CmsService, CmsMediaService],
+  providers: [CmsService, CmsMediaService, SiteContentService],
   exports: [CmsService, CmsMediaService],
 })
 export class CmsModule {}

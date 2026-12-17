@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AD_PLACEMENT_IDS } from './ads';
 import { objectIdSchema } from './common';
+import type { HeaderFooterContent } from './site-content';
 
 /* ================================================================ website CMS (SRS §18.4, FR-CMS-01..03) */
 
@@ -548,4 +549,6 @@ export interface PublicSiteView {
   header: CmsMenuItem[];
   footer: CmsMenuItem[];
   footerLegal: CmsMenuItem[];
+  /** Saved header and footer text; null while the site shows its starting text. */
+  headerFooter: HeaderFooterContent | null;
 }

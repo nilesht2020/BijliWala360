@@ -1,12 +1,14 @@
 import { X } from 'lucide-react';
 import { APP_NAME, type CmsMenuItem } from '@bijliwala/contracts';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/app/auth';
 import { Advertisement, AdSlotsProvider, isAdFreePath } from '@/components/ads/advertisement';
+import { withBold } from '@/components/cms/rich-html';
 import { SiteLink } from '@/components/cms/site-link';
 import { CityProvider, useActiveCity } from '@/components/marketing/city-picker';
 import { APP_STORE_URL, PLAY_STORE_URL } from '@/content/home';
+import { HEADER_FOOTER_DEFAULT } from '@/content/site/header-footer';
 import { useSite } from '@/features/cms/api';
 import { cn } from '@/lib/utils';
 
@@ -40,6 +42,7 @@ const FALLBACK_FOOTER: CmsMenuItem[] = [
       { href: '/#budget-planner', label: 'Budget Planner' },
       { href: '/locations', label: 'Locations & City Hubs' },
       { href: '/#faq', label: 'FAQs' },
+      { href: '/blog', label: 'Blog' },
       { href: '/contact', label: 'Contact Us' },
     ],
   },
@@ -47,7 +50,7 @@ const FALLBACK_FOOTER: CmsMenuItem[] = [
     href: '/login',
     label: 'Portals',
     children: [
-      { href: '/login/builder-contractor', label: 'Business Portal' },
+      { href: '/login/builder-contractor', label: 'Builder / Contractor Portal' },
       { href: '/login/technician', label: 'Professional Portal' },
       { href: '/login/advertiser', label: 'Advertiser Portal' },
     ],
@@ -63,14 +66,14 @@ const HOME_ANCHORS = [
   { href: '/#for-partners', label: 'For Partners' },
   { href: '/#testimonials', label: 'Testimonials' },
   { href: '/#blog', label: 'Blog' },
-  { href: '/#locations', label: 'Cities & States' },
+  { href: '/locations', label: 'Cities & States' },
 ];
 
 const PORTALS = [
   {
     code: 'B2B',
     tone: 'bg-amber-100 text-amber-800',
-    title: 'Business / Company',
+    title: 'Builder / Contractor',
     text: 'Hire manpower, work orders & billing',
     to: '/login/builder-contractor',
   },
@@ -146,6 +149,7 @@ function PinIcon({ className }: { className?: string }) {
 
 /** Wordmark "Bijli<amber>Wala</amber>360" with the amber bolt tile. */
 export function PublicLogo() {
+  const { tagline } = useHeaderFooter();
   return (
     <Link to="/" className="group flex items-center gap-2.5" aria-label={`${APP_NAME} home`}>
       <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500 text-slate-950 shadow-sm transition group-hover:bg-amber-400">
@@ -155,9 +159,11 @@ export function PublicLogo() {
         <span className="text-xl font-extrabold tracking-tight text-slate-900">
           Bijli<span className="text-amber-600">Wala</span>360
         </span>
-        <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-500">
-          Workforce &amp; Field Ops
-        </span>
+        {tagline && (
+          <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-500">
+            {tagline}
+          </span>
+        )}
       </span>
     </Link>
   );
@@ -184,36 +190,49 @@ function useDismiss(open: boolean, close: () => void) {
 
 /* ------------------------------------------------------------------ header parts */
 
+/** Saved header/footer text, or the starting text while it loads or when the CMS cannot be reached. */
+function useHeaderFooter() {
+  const site = useSite();
+  return site.data?.headerFooter ?? HEADER_FOOTER_DEFAULT;
+}
+
 function AnnouncementBar() {
+  const { announcement } = useHeaderFooter();
+  if (!announcement.enabled || (!announcement.text && announcement.links.length === 0)) return null;
   return (
     <div className="border-b border-slate-800 bg-slate-950 px-4 py-2 text-xs text-slate-200">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-400">
-            PAN-INDIA
-          </span>
-          <span>
-            Verified Technical Workforce &amp; Field Operations across <strong>36 States &amp; UTs</strong> ·{' '}
-            <strong>130+ Major Cities</strong>
-          </span>
+          {announcement.badge && (
+            <span className="inline-flex items-center rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-400">
+              {announcement.badge}
+            </span>
+          )}
+          {announcement.text && <span>{withBold(announcement.text)}</span>}
         </div>
-        <div className="hidden items-center gap-4 text-slate-300 sm:flex">
-          <Link to="/login/technician" className="transition hover:text-amber-400">
-            Register as Technician
-          </Link>
-          <span className="text-slate-600" aria-hidden>
-            |
-          </span>
-          <Link to="/advertise" className="transition hover:text-amber-400">
-            Advertise with Us
-          </Link>
-          <span className="text-slate-600" aria-hidden>
-            |
-          </span>
-          <Link to="/#quote-section" className="font-semibold text-amber-400 hover:underline">
-            24×7 Site Support
-          </Link>
-        </div>
+        {announcement.links.length > 0 && (
+          <div className="hidden items-center gap-4 text-slate-300 sm:flex">
+            {announcement.links.map((link, i) => (
+              <Fragment key={link.href + link.label}>
+                {i > 0 && (
+                  <span className="text-slate-600" aria-hidden>
+                    |
+                  </span>
+                )}
+                <SiteLink
+                  href={link.href}
+                  className={
+                    i === announcement.links.length - 1 && i > 0
+                      ? 'font-semibold text-amber-400 hover:underline'
+                      : 'transition hover:text-amber-400'
+                  }
+                >
+                  {link.label}
+                </SiteLink>
+              </Fragment>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -557,6 +576,7 @@ function PublicFooter() {
   const social = (site.data?.social ?? []).filter((s) => s.href);
   const legal = site.data?.footerLegal ?? [];
   const showApps = Boolean(APP_STORE_URL || PLAY_STORE_URL);
+  const { footer } = site.data?.headerFooter ?? HEADER_FOOTER_DEFAULT;
 
   return (
     <footer className="border-t border-slate-800 bg-slate-950 pb-8 pt-12 text-xs text-slate-400">
@@ -571,17 +591,16 @@ function PublicFooter() {
                 Bijli<span className="text-amber-400">Wala</span>360
               </span>
             </div>
-            <p className="leading-relaxed text-slate-400">
-              Technical manpower, field service operations, digital work orders, attendance &amp; billing
-              workflows, and B2B/trade advertising across India.
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1 text-[11px] font-semibold text-slate-300">
-              {['36 States & UTs', '130+ Cities', 'GST Ready'].map((b) => (
-                <span key={b} className="rounded-md border border-slate-800 bg-slate-900 px-2.5 py-1">
-                  {b}
-                </span>
-              ))}
-            </div>
+            {footer.blurb && <p className="leading-relaxed text-slate-400">{footer.blurb}</p>}
+            {footer.badges.length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1 text-[11px] font-semibold text-slate-300">
+                {footer.badges.map((b) => (
+                  <span key={b} className="rounded-md border border-slate-800 bg-slate-900 px-2.5 py-1">
+                    {b}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           {groups.length > 0 ? (
@@ -688,9 +707,7 @@ function PublicFooter() {
         </div>
 
         <div className="flex flex-col items-center justify-between gap-4 pt-6 text-[11px] text-slate-500 sm:flex-row">
-          <div>
-            © {new Date().getFullYear()} {APP_NAME}. All rights reserved. Powered by DDLP Private Limited
-          </div>
+          <div>{footer.copyright.replace(/\{year\}/g, String(new Date().getFullYear()))}</div>
           {legal.length > 0 && (
             <ul className="flex flex-wrap items-center gap-5">
               {legal.map((link) => (

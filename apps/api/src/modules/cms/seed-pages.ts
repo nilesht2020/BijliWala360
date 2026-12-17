@@ -579,6 +579,7 @@ export const SEED_MENUS: Record<CmsMenuKey, CmsMenuItem[]> = {
         { label: 'Budget Planner', href: '/#budget-planner' },
         { label: 'Locations & City Hubs', href: '/locations' },
         { label: 'FAQs', href: '/#faq' },
+        { label: 'Blog', href: '/blog' },
         { label: 'Contact Us', href: '/contact' },
       ],
     },
@@ -586,7 +587,7 @@ export const SEED_MENUS: Record<CmsMenuKey, CmsMenuItem[]> = {
       label: 'Portals',
       href: '/login',
       children: [
-        { label: 'Business Portal', href: '/login/builder-contractor' },
+        { label: 'Builder / Contractor Portal', href: '/login/builder-contractor' },
         { label: 'Professional Portal', href: '/login/technician' },
         { label: 'Advertiser Portal', href: '/login/advertiser' },
       ],

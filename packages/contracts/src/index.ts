@@ -25,6 +25,7 @@ export * from './ads';
 export * from './advertisers';
 export * from './geography';
 export * from './cms';
+export * from './site-content';
 export * from './departments';
 export * from './reports';
 export * from './privacy';

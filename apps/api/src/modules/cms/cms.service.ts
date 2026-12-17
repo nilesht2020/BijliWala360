@@ -35,6 +35,7 @@ import { DomainError, NotFoundError } from '../../core/errors/domain-error';
 import { OutboxService } from '../../core/outbox/outbox.service';
 import { GeographyService } from '../geography/geography.module';
 import { CmsMediaService } from './media.service';
+import { SiteContentService } from './site-content.service';
 import {
   CMS_MENU_MODEL,
   CMS_PAGE_MODEL,
@@ -153,6 +154,7 @@ export class CmsService implements OnApplicationBootstrap {
     @InjectModel(CMS_PAGE_VERSION_MODEL) private readonly versions: Model<CmsPageVersionDoc>,
     @InjectModel(CMS_MENU_MODEL) private readonly menus: Model<CmsMenuDoc>,
     private readonly media: CmsMediaService,
+    private readonly content: SiteContentService,
     private readonly geo: GeographyService,
     private readonly config: BusinessConfigService,
     private readonly audit: AuditService,
@@ -688,13 +690,14 @@ export class CmsService implements OnApplicationBootstrap {
   }
 
   async site(): Promise<PublicSiteView> {
-    const [contact, social, seo, header, footer, footerLegal] = await Promise.all([
+    const [contact, social, seo, header, footer, footerLegal, headerFooter] = await Promise.all([
       this.config.get('site.contact'),
       this.config.get('site.social'),
       this.config.get('site.seo'),
       this.getMenu('HEADER'),
       this.getMenu('FOOTER'),
       this.getMenu('FOOTER_LEGAL'),
+      this.content.headerFooter(),
     ]);
     return {
       name: APP_NAME,
@@ -704,6 +707,7 @@ export class CmsService implements OnApplicationBootstrap {
       header: header.items,
       footer: footer.items,
       footerLegal: footerLegal.items,
+      headerFooter,
     };
   }
 

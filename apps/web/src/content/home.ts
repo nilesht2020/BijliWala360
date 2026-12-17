@@ -247,7 +247,7 @@ export type BlogPost = {
   href: string;
 };
 
-/** Point `href` at the CMS article once it is published (e.g. "/blog/gps-attendance"). */
+/** `href` opens the matching article on /blog (Admin › Website › Site content › Blog). */
 export const BLOG_POSTS: BlogPost[] = [
   {
     title: 'How GPS & Site-Code Attendance Improves Multi-Site Accountability',
@@ -256,7 +256,7 @@ export const BLOG_POSTS: BlogPost[] = [
     category: 'Workforce Ops',
     image: '/images/hero/industrial-crew.webp',
     imageAlt: 'Industrial workforce planning',
-    href: '/blog',
+    href: '/blog/gps-site-attendance',
   },
   {
     title: 'Preventive Electrical & HVAC Checklists Before Peak Load',
@@ -265,7 +265,7 @@ export const BLOG_POSTS: BlogPost[] = [
     category: 'Preventive AMC',
     image: '/images/blog/preventive-amc.webp',
     imageAlt: 'Electrical panel safety inspection',
-    href: '/blog',
+    href: '/blog/hvac-amc-checklists',
   },
   {
     title: 'Structuring Work Orders for Smooth GST Invoicing & Payouts',
@@ -273,7 +273,7 @@ export const BLOG_POSTS: BlogPost[] = [
     category: 'Billing & Compliance',
     image: '/images/blog/billing-compliance.webp',
     imageAlt: 'GST invoicing and work order management',
-    href: '/blog',
+    href: '/blog/gst-work-orders-billing',
   },
 ];
 

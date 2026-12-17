@@ -17,6 +17,8 @@ import { InjectModel, MongooseModule } from '@nestjs/mongoose';
 import { Schema, Types, type ClientSession, type FilterQuery, type Model } from 'mongoose';
 import {
   availabilitySchema,
+  isAtLeastAge,
+  MIN_PROFESSIONAL_AGE,
   bankDetailsSchema,
   BANK_ACCOUNT_TYPES,
   declarationSchema,
@@ -225,6 +227,8 @@ professionalSchema.index({ status: 1, createdAt: -1 });
 export function professionalGaps(p: ProfessionalDoc): string[] {
   const gaps: string[] = [];
   if (!p.dob) gaps.push('Date of birth');
+  else if (!isAtLeastAge(p.dob, MIN_PROFESSIONAL_AGE))
+    gaps.push(`Date of birth (you must be at least ${MIN_PROFESSIONAL_AGE} years old)`);
   if (!p.address) gaps.push('Address');
   if (!p.serviceLocation || !p.radiusKm) gaps.push('Work location and travel radius');
   if (p.experienceYears === undefined) gaps.push('Years of experience');

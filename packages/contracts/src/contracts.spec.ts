@@ -5,7 +5,10 @@ import {
   PERMISSIONS,
   SYSTEM_ROLES,
   applyBasisPoints,
+  adultDobSchema,
   employeeStatusOf,
+  isAtLeastAge,
+  latestDobForAge,
   localDateSchema,
   missingDeclarations,
   parseBusinessConfigValue,
@@ -104,5 +107,26 @@ describe('employee wizard rules (FR-TEC-05, FR-TEC-07)', () => {
     const accepted = Object.entries(current).map(([code]) => ({ code, version: '1.0' }));
     expect(missingDeclarations(accepted, current)).toEqual(['TERMS']);
     expect(missingDeclarations([], current)).toHaveLength(5);
+  });
+});
+
+describe('technician minimum age', () => {
+  const today = new Date(2026, 11, 17);
+
+  it('accepts someone who turns 18 today and refuses someone a day younger', () => {
+    expect(latestDobForAge(18, today)).toBe('2008-12-17');
+    expect(isAtLeastAge('2008-12-17', 18, today)).toBe(true);
+    expect(isAtLeastAge('2008-12-18', 18, today)).toBe(false);
+  });
+
+  it('treats a 29 Feb birthday as 18 on 1 Mar in a non-leap year', () => {
+    expect(latestDobForAge(18, new Date(2028, 1, 29))).toBe('2010-03-01');
+  });
+
+  it('refuses an under-18 or future date of birth with a clear message', () => {
+    const res = adultDobSchema.safeParse('2030-01-01');
+    expect(res.success).toBe(false);
+    expect(res.error?.issues[0]?.message).toBe('You must be at least 18 years old to register');
+    expect(adultDobSchema.safeParse('1990-05-01').success).toBe(true);
   });
 });

@@ -93,6 +93,8 @@ const LocationsPage = lazy(() => import('@/routes/public/locations'));
 const RefundPolicyPage = lazy(() => import('@/routes/public/refund-policy'));
 const TermsAndConditionsPage = lazy(() => import('@/routes/public/terms-and-conditions'));
 const PrivacyPolicyPage = lazy(() => import('@/routes/public/privacy-policy'));
+const BlogPage = lazy(() => import('@/routes/public/blog'));
+const BlogDetailPage = lazy(() => import('@/routes/public/blog-detail'));
 const cmsPages = () => import('@/routes/public/cms-page');
 const CmsRoute = lazy(() => cmsPages().then((m) => ({ default: m.CmsRoute })));
 const CmsOverride = lazy(() => cmsPages().then((m) => ({ default: m.CmsOverride })));
@@ -158,6 +160,9 @@ const WebsitePagesPage = lazy(() => website().then((m) => ({ default: m.WebsiteP
 const WebsitePageEditor = lazy(() => website().then((m) => ({ default: m.WebsitePageEditor })));
 const WebsiteMenusPage = lazy(() => website().then((m) => ({ default: m.WebsiteMenusPage })));
 const WebsiteMediaPage = lazy(() => website().then((m) => ({ default: m.WebsiteMediaPage })));
+const siteContent = () => import('@/routes/admin/site-content');
+const SiteContentListPage = lazy(() => siteContent().then((m) => ({ default: m.SiteContentListPage })));
+const SiteContentEditorPage = lazy(() => siteContent().then((m) => ({ default: m.SiteContentEditorPage })));
 const GeographyPage = lazy(() =>
   import('@/routes/admin/geography').then((m) => ({ default: m.GeographyPage })),
 );
@@ -285,6 +290,8 @@ export const routes: RouteObject[] = [
       { path: 'refund-policy', element: withSuspense(<RefundPolicyPage />) },
       { path: 'terms-and-conditions', element: withSuspense(<TermsAndConditionsPage />) },
       { path: 'privacy-policy', element: withSuspense(<PrivacyPolicyPage />) },
+      { path: 'blog', element: withSuspense(<BlogPage />) },
+      { path: 'blog/:slug', element: withSuspense(<BlogDetailPage />) },
       { path: 'advertise', element: withSuspense(<AdvertisePage />) },
       {
         path: 'services/:slug',
@@ -349,6 +356,8 @@ export const routes: RouteObject[] = [
       { path: 'website/pages/:id', element: withSuspense(<WebsitePageEditor />) },
       { path: 'website/menus', element: withSuspense(<WebsiteMenusPage />) },
       { path: 'website/media', element: withSuspense(<WebsiteMediaPage />) },
+      { path: 'website/content', element: withSuspense(<SiteContentListPage />) },
+      { path: 'website/content/:key', element: withSuspense(<SiteContentEditorPage />) },
       { path: 'geography', element: withSuspense(<GeographyPage />) },
       { path: 'companies', element: withSuspense(<CompaniesPage />) },
       { path: 'companies/:id', element: withSuspense(<CompanyDetailPage />) },
