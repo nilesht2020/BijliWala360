@@ -1,5 +1,8 @@
 # Advertisement Management — Testing
 
+For step-by-step manual testing of every feature, with example data and end-to-end scenarios, see
+[manual-test-guide.md](manual-test-guide.md).
+
 Run with the repo's quality gates (`.claude/skills/quality-gates`). Counts as of 2026-11-29.
 
 ## Automated tests

@@ -557,9 +557,31 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
         .set(bearer(pro.accessToken))
         .expect(200);
       expect(submitted.body.data).toMatchObject({
-        providerStatus: 'PENDING_PAYMENT',
-        verification: { status: 'NOT_SUBMITTED' },
+        providerStatus: 'PENDING_VERIFICATION',
+        payment: { status: 'UNPAID' },
+        verification: { status: 'PENDING' },
       });
+
+      const queue = await t
+        .http()
+        .get('/api/v1/admin/registrations?verificationStatus=PENDING&providerType=PROFESSIONAL')
+        .set(bearer(superToken))
+        .expect(200);
+      expect(queue.body.data).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: submitted.body.data.id,
+            payment: expect.objectContaining({ status: 'UNPAID' }),
+            verification: expect.objectContaining({ status: 'PENDING' }),
+          }),
+        ]),
+      );
+      const unpaidApproval = await t
+        .http()
+        .post(`/api/v1/admin/registrations/${submitted.body.data.id}/approve`)
+        .set(bearer(superToken))
+        .expect(422);
+      expect(unpaidApproval.body.error.code).toBe('INVALID_STATE_TRANSITION');
 
       const paymentId = await payOnline(pro.accessToken);
       const reg = await t.http().get('/api/v1/registrations/me').set(bearer(pro.accessToken)).expect(200);
@@ -633,8 +655,8 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
 
     it('blocks a second active profile for the same person and records the conflict', async () => {
       const first = await readyProfessional('CCCCC3333C');
-      await t.http().post('/api/v1/registrations/me/submit').set(bearer(first.accessToken)).expect(200);
       const second = await readyProfessional('CCCCC3333C');
+      await t.http().post('/api/v1/registrations/me/submit').set(bearer(first.accessToken)).expect(200);
       const res = await t
         .http()
         .post('/api/v1/registrations/me/submit')
@@ -651,6 +673,31 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
         matchedOn: ['ID'],
         attemptedRole: { type: 'PROFESSIONAL' },
       });
+    });
+
+    it('rejects an ID already claimed by an active profile when saving the profile', async () => {
+      const first = await readyProfessional('JJJJJ9999J');
+      await t.http().post('/api/v1/registrations/me/submit').set(bearer(first.accessToken)).expect(200);
+
+      const user = await signUpViaOtp(t, t.agent(), { userType: 'PROFESSIONAL', name: 'Asha Kumar' });
+      await t.http().post('/api/v1/professionals/me').set(bearer(user.accessToken)).expect(201);
+      const res = await t
+        .http()
+        .patch('/api/v1/professionals/me')
+        .set(bearer(user.accessToken))
+        .send({ identity: { idType: 'PAN', idNumber: 'JJJJJ9999J' } })
+        .expect(422);
+
+      expect(res.body.error.code).toBe('PERSON_ALREADY_ACTIVE');
+      expect(res.body.error.details).toEqual(
+        expect.arrayContaining([expect.objectContaining({ path: 'identity.idNumber' })]),
+      );
+      const profile = await t
+        .http()
+        .get('/api/v1/professionals/me')
+        .set(bearer(user.accessToken))
+        .expect(200);
+      expect(profile.body.data.identity).toBeFalsy();
     });
 
     it('refunds per policy on rejection, with maker-checker on the refund', async () => {
@@ -802,7 +849,7 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
     });
 
     it('issues an Employee ID once and skips payment on a zero-fee plan', async () => {
-      const pro = await readyProfessional('FFFFF6666F');
+      const pro = await readyProfessional('IIIII8888I');
       await t
         .http()
         .put('/api/v1/registrations/me/plan')
@@ -875,6 +922,143 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
   });
 
   describe('payment webhooks (FR-WHK-01..05)', () => {
+    it('settles at checkout when the gateway confirms the capture, before any webhook', async () => {
+      const pro = await readyProfessional('KKKKK1234K');
+      const order = await t
+        .http()
+        .post('/api/v1/registrations/me/payments/online')
+        .set(bearer(pro.accessToken))
+        .set('Idempotency-Key', 'co-order-0001')
+        .expect(201);
+      const gateway = t.app.get(PaymentGateway) as FakePaymentGateway;
+      const orderId = order.body.data.razorpay.orderId as string;
+      const checkout = gateway.checkoutResult(orderId);
+      // The gateway reports the payment as captured; no webhook is delivered.
+      gateway.payments.set(checkout.razorpay_payment_id, {
+        id: checkout.razorpay_payment_id,
+        orderId,
+        amountPaise: 118_000,
+        status: 'captured',
+        method: 'upi',
+        createdAt: new Date(),
+      });
+      const verified = await t
+        .http()
+        .post(`/api/v1/registrations/me/payments/${order.body.data.paymentId}/verify`)
+        .set(bearer(pro.accessToken))
+        .send(checkout)
+        .expect(200);
+      expect(verified.body.data).toMatchObject({ status: 'SUCCESS', capturedPaise: 118_000 });
+      const reg = await t.http().get('/api/v1/registrations/me').set(bearer(pro.accessToken)).expect(200);
+      expect(reg.body.data.payment).toMatchObject({ status: 'PAID', paidPaise: 118_000 });
+
+      // A later webhook for the same payment changes nothing (no double credit).
+      const fakeOrder = gateway.orders.get(orderId);
+      if (!fakeOrder) throw new Error('order missing');
+      const hook = gateway.webhook('payment.captured', fakeOrder, checkout.razorpay_payment_id);
+      await t
+        .http()
+        .post('/api/v1/webhooks/razorpay')
+        .set('Content-Type', 'application/json')
+        .set('X-Razorpay-Signature', hook.signature)
+        .set('X-Razorpay-Event-Id', hook.eventId)
+        .send(hook.body.toString())
+        .expect(200);
+      await pump();
+      const again = await t.http().get('/api/v1/registrations/me').set(bearer(pro.accessToken)).expect(200);
+      expect(again.body.data.payment).toMatchObject({ status: 'PAID', paidPaise: 118_000 });
+    });
+
+    it('never charges twice: an earlier captured order is settled instead of a new charge', async () => {
+      const pro = await readyProfessional('LLLLL2345L');
+      const first = await t
+        .http()
+        .post('/api/v1/registrations/me/payments/online')
+        .set(bearer(pro.accessToken))
+        .set('Idempotency-Key', 'dc-order-0001')
+        .expect(201);
+      const gateway = t.app.get(PaymentGateway) as FakePaymentGateway;
+      const orderId = first.body.data.razorpay.orderId as string;
+      // Paid at the gateway, but the browser closed before confirming and no webhook arrived.
+      gateway.payments.set('pay_fake_dc1', {
+        id: 'pay_fake_dc1',
+        orderId,
+        amountPaise: 118_000,
+        status: 'captured',
+        method: 'upi',
+        createdAt: new Date(),
+      });
+      const again = await t
+        .http()
+        .post('/api/v1/registrations/me/payments/online')
+        .set(bearer(pro.accessToken))
+        .set('Idempotency-Key', 'dc-order-0002')
+        .expect(422);
+      expect(again.body.error.code).toBe('REGISTRATION_ALREADY_PAID');
+      expect(gateway.orders.size).toBeGreaterThan(0);
+      const reg = await t.http().get('/api/v1/registrations/me').set(bearer(pro.accessToken)).expect(200);
+      expect(reg.body.data.payment).toMatchObject({ status: 'PAID', paidPaise: 118_000 });
+      const mine = await t
+        .http()
+        .get('/api/v1/registrations/me/payments')
+        .set(bearer(pro.accessToken))
+        .expect(200);
+      expect(mine.body.data).toHaveLength(1); // no second order was created
+      expect(mine.body.data[0]).toMatchObject({ status: 'SUCCESS', gateway: { paymentId: 'pay_fake_dc1' } });
+    });
+
+    it('refuses a new charge while the bank is still authorising an earlier one', async () => {
+      const pro = await readyProfessional('MMMMM3456M');
+      const first = await t
+        .http()
+        .post('/api/v1/registrations/me/payments/online')
+        .set(bearer(pro.accessToken))
+        .set('Idempotency-Key', 'dc-order-0003')
+        .expect(201);
+      const gateway = t.app.get(PaymentGateway) as FakePaymentGateway;
+      gateway.payments.set('pay_fake_dc2', {
+        id: 'pay_fake_dc2',
+        orderId: first.body.data.razorpay.orderId,
+        amountPaise: 118_000,
+        status: 'authorized',
+        createdAt: new Date(),
+      });
+      const again = await t
+        .http()
+        .post('/api/v1/registrations/me/payments/online')
+        .set(bearer(pro.accessToken))
+        .set('Idempotency-Key', 'dc-order-0004')
+        .expect(409);
+      expect(again.body.error.code).toBe('STATE_CONFLICT');
+      // Once that attempt fails, a new payment can be started.
+      gateway.payments.set('pay_fake_dc2', { ...gateway.payments.get('pay_fake_dc2')!, status: 'failed' });
+      await t
+        .http()
+        .post('/api/v1/registrations/me/payments/online')
+        .set(bearer(pro.accessToken))
+        .set('Idempotency-Key', 'dc-order-0005')
+        .expect(201);
+    });
+
+    it('leaves the payment pending when the gateway has not captured it yet', async () => {
+      const pro = await readyProfessional('NNNNN4567N');
+      const order = await t
+        .http()
+        .post('/api/v1/registrations/me/payments/online')
+        .set(bearer(pro.accessToken))
+        .set('Idempotency-Key', 'co-order-0002')
+        .expect(201);
+      const gateway = t.app.get(PaymentGateway) as FakePaymentGateway;
+      const checkout = gateway.checkoutResult(order.body.data.razorpay.orderId);
+      const verified = await t
+        .http()
+        .post(`/api/v1/registrations/me/payments/${order.body.data.paymentId}/verify`)
+        .set(bearer(pro.accessToken))
+        .send(checkout)
+        .expect(200);
+      expect(verified.body.data.status).toBe('PENDING_CONFIRMATION');
+    });
+
     it('rejects bad signatures, ignores duplicates and never downgrades a captured payment', async () => {
       const pro = await readyProfessional('EEEEE5555E');
       const order = await t

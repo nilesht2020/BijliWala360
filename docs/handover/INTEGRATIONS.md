@@ -17,7 +17,9 @@ webhook means nothing is credited. Duplicate or late webhooks change nothing (id
 **Set up (live).**
 1. Razorpay dashboard › Settings › API keys › generate live keys → `RAZORPAY_KEY_ID` (`rzp_live_…`) and `RAZORPAY_KEY_SECRET`.
 2. Settings › Webhooks › Add: URL `https://<domain>/api/v1/webhooks/razorpay`, a strong secret → `RAZORPAY_WEBHOOK_SECRET`, events `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed`.
-3. Restart the API.
+3. Restart the API. On Hostinger, add the three variables under the Node.js app's environment variables and redeploy/restart.
+
+Without the three keys the API uses a built-in simulator (payments succeed instantly, no money moves); production refuses to start without them. The page security headers allow Razorpay Checkout both in `infra/nginx/web.conf` and in the API (`bootstrap.ts`), which covers pages served by `server.js`.
 
 **Test.** In test mode, pay with Razorpay's test card or UPI `success@razorpay`; the payment must
 turn "captured" within seconds of the webhook. Then Admin › Reconciliation › run for today: no

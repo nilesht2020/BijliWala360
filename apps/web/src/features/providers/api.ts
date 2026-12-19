@@ -231,7 +231,8 @@ export function useRegistrationMutations() {
     }),
     payOnline: useMutation({
       mutationFn: (prefill?: PaymentPrefill) => payOnline(prefill),
-      onSuccess: invalidate,
+      // Also on failure: the server may have found and confirmed an earlier payment instead.
+      onSettled: invalidate,
     }),
   };
 }

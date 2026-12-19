@@ -19,7 +19,7 @@ import { BusinessConfigService } from '../../core/business-config/business-confi
 import { TransactionRunner } from '../../core/database/transaction-runner';
 import { DomainError, NotFoundError } from '../../core/errors/domain-error';
 import { LedgerService } from '../../core/finance/ledger.service';
-import { PaymentGateway } from '../../core/finance/payment-gateway';
+import { PaymentGateway, type GatewayPayment } from '../../core/finance/payment-gateway';
 import {
   WEBHOOK_RECEIVED,
   WebhookIngestionService,
@@ -168,6 +168,7 @@ export class RegistrationPaymentsService implements OnModuleInit {
     if (await this.payments.exists({ registrationId: reg._id, status: 'PENDING_VERIFICATION' })) {
       throw new DomainError('STATE_CONFLICT', 'An offline payment is waiting for verification.');
     }
+    await this.guardAgainstDoubleCharge(reg);
     const _id = new Types.ObjectId();
     const { orderId } = await this.gateway.createOrder({
       amountPaise: due.amountPaise,
@@ -228,12 +229,99 @@ export class RegistrationPaymentsService implements OnModuleInit {
       { _id: payment._id, status: 'CREATED' },
       { $set: { status: 'PENDING_CONFIRMATION', 'gateway.signatureVerifiedAt': new Date() } },
     );
+    await this.settleFromGateway(payment, input.razorpay_payment_id);
     return toPaymentView(
       (await this.payments
         .findById(payment._id)
         .lean<RegistrationPaymentDoc>()
         .exec()) as RegistrationPaymentDoc,
     );
+  }
+
+  /**
+   * Settles the payment as soon as the browser reports success, without waiting for the webhook:
+   * the server asks the gateway itself (the browser's word is never enough) and applies the same
+   * idempotent success path the webhook uses, so a later webhook changes nothing. If the gateway
+   * cannot confirm yet (still authorising, or unreachable) the payment stays PENDING_CONFIRMATION
+   * and the webhook or daily reconciliation settles it.
+   */
+  private async settleFromGateway(payment: RegistrationPaymentDoc, gatewayPaymentId: string): Promise<void> {
+    try {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const gp = await this.gateway.fetchPayment(gatewayPaymentId);
+        if (!gp || gp.orderId !== payment.gateway?.orderId) return;
+        if (gp.status === 'captured') {
+          await this.applyCaptured(payment, gp);
+          return;
+        }
+        if (gp.status !== 'authorized' && gp.status !== 'created') return; // failed/refunded: leave it to the webhook
+        await new Promise((r) => setTimeout(r, 1500)); // auto-capture usually follows within seconds
+      }
+    } catch (err) {
+      this.logger.warn(
+        { err, paymentId: payment._id.toHexString() },
+        'Could not confirm the payment with the gateway; waiting for the webhook',
+      );
+    }
+  }
+
+  /** Applies a payment the gateway reports as captured; false if the amount does not match. */
+  private async applyCaptured(payment: RegistrationPaymentDoc, gp: GatewayPayment): Promise<boolean> {
+    if (gp.amountPaise !== payment.amountPaise) {
+      this.logger.error(
+        { paymentId: payment._id.toHexString(), expected: payment.amountPaise, got: gp.amountPaise },
+        'Gateway amount mismatch',
+      );
+      return false;
+    }
+    await this.txn.run((session) =>
+      this.applySuccess(
+        payment._id,
+        { gatewayPaymentId: gp.id, ...(gp.method ? { method: gp.method } : {}) },
+        'system:razorpay',
+        session,
+      ),
+    );
+    return true;
+  }
+
+  /**
+   * Never charge twice: before a new order, ask the gateway about this registration's unfinished
+   * online orders (the browser may have closed, or the confirmation never arrived). A captured one
+   * is settled and the new charge refused; one the bank is still authorising blocks a new charge
+   * until it resolves. If the gateway cannot be asked, no new order is created either.
+   */
+  private async guardAgainstDoubleCharge(reg: RegistrationDoc): Promise<void> {
+    const open = await this.payments
+      .find({
+        registrationId: reg._id,
+        mode: 'ONLINE',
+        status: { $in: OPEN_ONLINE },
+        'gateway.orderId': { $exists: true },
+        createdAt: { $gte: new Date(Date.now() - 7 * 24 * 3600_000) },
+      })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean<RegistrationPaymentDoc[]>()
+      .exec();
+    let inFlight = false;
+    for (const payment of open) {
+      const attempts = await this.gateway.listOrderPayments(payment.gateway?.orderId ?? '');
+      const captured = attempts.find((a) => a.status === 'captured');
+      if (captured && (await this.applyCaptured(payment, captured))) {
+        throw new DomainError(
+          'REGISTRATION_ALREADY_PAID',
+          'We found your earlier payment and confirmed it. No new payment is needed.',
+        );
+      }
+      if (attempts.some((a) => a.status === 'authorized')) inFlight = true;
+    }
+    if (inFlight) {
+      throw new DomainError(
+        'STATE_CONFLICT',
+        'Your previous payment is still being confirmed by your bank. Please wait a few minutes and refresh the page before trying again.',
+      );
+    }
   }
 
   /* ------------------------------------------------------------------ webhook (FR-WHK-*) */

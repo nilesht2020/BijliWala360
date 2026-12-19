@@ -58,6 +58,18 @@ describe('AllExceptionsFilter.toResponse', () => {
     expect(body.error.message).not.toContain('secret');
   });
 
+  it('names the duplicated field, never its value', () => {
+    const { body } = filter.toResponse(
+      Object.assign(new Error('E11000 dup key: ABCDE1234F'), {
+        code: 11000,
+        keyPattern: { panHash: 1 },
+        keyValue: { panHash: 'ABCDE1234F' },
+      }),
+    );
+    expect(body.error.details).toEqual([{ path: 'pan', message: 'is already used by another record' }]);
+    expect(JSON.stringify(body)).not.toContain('ABCDE1234F');
+  });
+
   it('hides unknown errors behind a generic 500', () => {
     const { status, body } = filter.toResponse(new Error('db password is hunter2'));
     expect(status).toBe(500);

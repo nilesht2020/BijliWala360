@@ -130,7 +130,7 @@ describe('FileUpload', () => {
     const api: FileUploadApi = { requestIntent: vi.fn(), complete: vi.fn() };
     render(<FileUpload accept={['application/pdf']} maxSizeBytes={100} api={api} onUploaded={vi.fn()} />);
     await userEvent.upload(screen.getByTestId('file-input'), file('application/pdf', 1000));
-    expect(await screen.findByText(/File is too large/)).toBeInTheDocument();
+    expect(await screen.findByText(/Maximum size is/)).toBeInTheDocument();
     expect(api.requestIntent).not.toHaveBeenCalled();
   });
 
@@ -145,7 +145,9 @@ describe('FileUpload', () => {
       <FileUpload accept={['application/pdf']} maxSizeBytes={5_000_000} api={api} onUploaded={vi.fn()} />,
     );
     await userEvent.upload(screen.getByTestId('file-input'), file());
-    expect(await screen.findByText('This file type is not allowed for PAN.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Preparing the upload failed: This file type is not allowed for PAN.'),
+    ).toBeInTheDocument();
   });
 });
 

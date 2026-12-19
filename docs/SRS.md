@@ -224,9 +224,9 @@ Permissions are defined as fine-grained permission codes, for example `allocatio
 | ID | Requirement |
 |---|---|
 | FR-PRO-01 | A professional profile holds full name, photo, date of birth, gender (optional), address, service location (geo point and travel radius in km), languages, years of experience, service categories, skills (each with a proficiency level and years), certifications, and bank details. Bank details are used for payouts outside the system and are stored encrypted. |
-| FR-PRO-02 | The profile tracks completion percentage, and a profile cannot be submitted for verification until all mandatory fields and documents are present. |
+| FR-PRO-02 | The profile tracks completion percentage, required form fields are marked with `*`, and a profile cannot be submitted for verification until all mandatory fields and documents are present. |
 | FR-PRO-03 | A professional maintains an **availability calendar**: recurring weekly availability plus specific blocked dates. |
-| FR-PRO-04 | Profile lifecycle states: `DRAFT → PENDING_PAYMENT → PENDING_VERIFICATION → (CHANGES_REQUESTED ↔ PENDING_VERIFICATION) → APPROVED / REJECTED`, plus `SUSPENDED` and `DEACTIVATED`. |
+| FR-PRO-04 | Profile lifecycle states: `DRAFT → PENDING_VERIFICATION → (CHANGES_REQUESTED ↔ PENDING_VERIFICATION) → APPROVED / REJECTED`, plus `SUSPENDED` and `DEACTIVATED`. Payment is tracked separately; an unpaid application may be reviewed, but the fee must be settled before approval. |
 | FR-PRO-05 | Only `APPROVED` professionals who are not suspended are eligible for matching and invitations. |
 | FR-PRO-06 | After approval, editing verified fields (identity, certifications) sets those fields to pending re-verification. The professional stays approved for unaffected skills. |
 
@@ -274,19 +274,19 @@ Permissions are defined as fine-grained permission codes, for example `allocatio
 
 ```
 Mobile OTP → Account created → Choose provider type → Profile completion
-→ Document upload → Select plan → Pay registration fee (Razorpay or offline)
-→ Submit for verification → Verification Officer review
+→ Document upload → Select plan → Submit for verification → Verification Officer review
+→ Pay registration fee (any time after plan selection; required before approval)
 → (Changes requested ↺) → Approved / Rejected → Notification
 ```
 
 | ID | Requirement |
 |---|---|
 | FR-REG-01 | A provider chooses `PROFESSIONAL` or `VENDOR` after OTP verification. The choice cannot be changed after payment. |
-| FR-REG-02 | The registration fee is paid online through Razorpay (Order, then Checkout, then signature verification, then webhook confirmation). Offline payment is possible only if the plan allows it, and requires Finance verification. |
+| FR-REG-02 | The registration fee may be paid online through Razorpay (Order, then Checkout, then signature verification, then webhook confirmation) any time after plan selection. Offline payment is possible only if the plan allows it, and requires Finance verification. |
 | FR-REG-03 | If a vendor exceeds its plan's worker cap, it must upgrade before adding more active workers. |
-| FR-REG-04 | Payment is required **before** verification review. An admin with `registration.waive` can override this. |
+| FR-REG-04 | A complete application may be submitted and reviewed while its registration fee is unpaid. Reviewers may request changes or reject it; approval is blocked until the fee is paid or waived. A zero-fee plan satisfies this requirement without payment. |
 | FR-REG-05 | If a registration is rejected, the refund follows the configurable refund policy for that plan: full, partial or none. Refunds run through the Refunds flow. |
-| FR-REG-06 | The Verification Officer sees a checklist for each document and field, and can approve, reject or request changes, with comments per item. |
+| FR-REG-06 | The Verification Officer sees a checklist for each document and field, and can reject or request changes while payment is unpaid. Approval is allowed only after the fee is paid, waived or zero, with comments per item. |
 | FR-REG-07 | Approval sets the provider to `APPROVED`, records the verifier, timestamp and checklist snapshot, and triggers a welcome notification. |
 | FR-REG-08 | Registration payments are stored in a **separate collection and ledger** from business payments. |
 
@@ -298,7 +298,7 @@ Mobile OTP → Account created → Choose provider type → Profile completion
 | FR-DOC-02 | Uploads go through presigned URLs to private object storage. The backend validates MIME type by magic bytes, size and extension, and runs a virus scan (ClamAV or equivalent) before marking the document `UPLOADED`. |
 | FR-DOC-03 | Files are never public. Downloads use short-lived presigned URLs and are authorised per request. |
 | FR-DOC-04 | Document states: `PENDING_UPLOAD`, `UPLOADED`, `VERIFIED`, `REJECTED`, `EXPIRED`. |
-| FR-DOC-05 | Sensitive ID numbers are stored encrypted, plus a hash for duplicate detection. Only the last 4 digits are displayed. Full Aadhaar numbers are never stored; masked Aadhaar images are required. |
+| FR-DOC-05 | Sensitive ID numbers are stored encrypted, plus a hash for duplicate detection. Active identity conflicts are checked when the ID is saved and rechecked at submission. Only the last 4 digits are displayed. Full Aadhaar numbers are never stored; masked Aadhaar images are required. |
 | FR-DOC-06 | Documents that expire trigger reminders a configurable number of days before expiry. When a document expires, the affected skill or provider becomes ineligible for matching until it is renewed. |
 | FR-DOC-07 | Re-uploading a document creates a new version. Previous versions are kept for audit. |
 
@@ -671,7 +671,7 @@ All reports can be filtered by date, company, category and location, and exporte
 | # | Assumption | Default taken in this SRS |
 |---|---|---|
 | A-01 | Who pays providers? | **Superseded in v2.0.** Payroll is calculated and recorded in the platform (Section 16), and disbursement happens outside it with a recorded reference. |
-| A-02 | Is the registration fee paid before or after verification? | Before verification. A configurable refund applies on rejection. |
+| A-02 | When must the registration fee be paid? | Applications may enter verification while unpaid; the fee must be paid or waived before approval. A configurable refund applies on rejection. |
 | A-03 | Must a proposal be approved by a different admin than the one who created it? | Yes, configurable, default on. |
 | A-04 | Do vendor workers log in? | Optional OTP login. A vendor can mark attendance on a worker's behalf. |
 | A-05 | Can companies see provider identities before assignment? | No, only after assignment is confirmed. |
@@ -699,9 +699,9 @@ The public entry point is **"Register as a Technical Professional"**. Registrati
 | FR-TEC-03 | **Step 3, Work availability.** Current employment status, whether available for work, available-from date, preferred states and cities, willing to relocate, willing to travel, preferred employment type, expected daily wage, expected monthly salary, shift preference and an emergency contact. |
 | FR-TEC-04 | **Step 4, Documents and verification.** Identity proof through a compliant verification process, PAN where required, qualification and experience certificates, resume, and bank verification details where required. Unnecessary Aadhaar data is not stored (FR-DOC-05). Access to these documents is restricted. |
 | FR-TEC-05 | **Step 5, Declaration.** The employee accepts the terms and conditions, the privacy policy, consent for verification, a statement that the submitted information is accurate, and the employment and deployment policies. Each acceptance is stored with the policy version, timestamp, IP address and user agent. |
-| FR-TEC-06 | **Step 6, Submission.** The system generates a unique **Employee ID** with a configurable prefix and an atomic counter. It sends confirmation by SMS and email, creates the employee dashboard, sets the status to `PENDING_VERIFICATION` and notifies HR. HR can approve, reject or request corrections. |
+| FR-TEC-06 | **Step 6, Submission.** The system generates a unique **Employee ID** with a configurable prefix and an atomic counter. It sends confirmation by SMS and email, creates the employee dashboard, sets the status to `PENDING_VERIFICATION` and notifies HR. HR can review, reject or request corrections while payment is unpaid; approval requires the fee to be paid, waived or zero. |
 | FR-TEC-07 | **Employee account statuses:** `DRAFT`, `SUBMITTED`, `PENDING_VERIFICATION`, `DOCUMENTS_REQUIRED`, `UNDER_REVIEW`, `APPROVED`, `ACTIVE`, `TEMPORARILY_UNAVAILABLE`, `ON_ASSIGNMENT`, `SUSPENDED`, `REJECTED`, `INACTIVE`. These map onto the existing provider lifecycle (FR-PRO-04): `DOCUMENTS_REQUIRED` maps to `CHANGES_REQUESTED`, while `ON_ASSIGNMENT` and `TEMPORARILY_UNAVAILABLE` are derived operational states. Only approved and eligible employees can be assigned. |
-| FR-TEC-08 | Whether a registration fee applies (Section 4.5) is configurable per plan. A plan with a zero fee skips the payment step. |
+| FR-TEC-08 | Whether a registration fee applies (Section 4.5) is configurable per plan. A technician may submit for verification before paying; any required fee must be paid or waived before approval. A plan with a zero fee skips payment. |
 
 ### 14.2 Employee dashboard (EMP)
 | ID | Requirement |

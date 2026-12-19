@@ -37,6 +37,16 @@ describe('HTTP pipeline (envelope, errors, validation, auth, rate limit, idempot
       expect(res.headers['x-request-id']).toBe('client-abc-12345');
     });
 
+    it('sends security headers that still allow Razorpay Checkout (pages served by server.js)', async () => {
+      const res = await t.http().get('/api/v1/probe/public').expect(200);
+      const csp = String(res.headers['content-security-policy']);
+      expect(csp).toContain("script-src 'self' https://checkout.razorpay.com");
+      expect(csp).toContain('frame-src');
+      expect(csp).toContain('https://api.razorpay.com');
+      expect(csp).toContain("object-src 'none'");
+      expect(res.headers['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
+    });
+
     it('lifts pagination meta and coerces query params', async () => {
       const res = await t.http().get('/api/v1/probe/list?page=2&pageSize=5').expect(200);
       expect(res.body).toEqual({ success: true, data: [1, 2, 3], meta: { page: 2, pageSize: 5, total: 3 } });
