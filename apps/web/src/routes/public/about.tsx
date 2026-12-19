@@ -1,14 +1,9 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { usePageMeta } from '@/components/cms/blocks';
-
-const TITLE = 'About BijliWala360';
-const DESCRIPTION = 'BijliWala360 connects businesses with verified technical manpower across India.';
+import { SiteLink } from '@/components/cms/site-link';
+import { ABOUT_DEFAULT } from '@/content/site/pages/about';
+import { DesignedPageSkeleton, Highlight, usePageText } from '@/features/cms/page-text';
 
 const container = 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8';
-
-const TRADES = ['Electricians', 'Plumbers', 'HVAC Technicians', 'Civil & Mechanical', 'Industrial Manpower'];
-const ENVIRONMENTS = ['Factories & Plants', 'Construction Sites', 'Facilities', 'Offices'];
 
 const iconPath = {
   shield:
@@ -19,55 +14,11 @@ const iconPath = {
   receipt: 'M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z',
 };
 
-const PILLARS: { title: string; text: string; icon: keyof typeof iconPath }[] = [
-  {
-    title: 'Verification first',
-    text: 'Identity, documents and skills are checked before deployment.',
-    icon: 'shield',
-  },
-  {
-    title: 'Transparent pricing',
-    text: 'A quotation and a signed work order before work starts.',
-    icon: 'document',
-  },
-  {
-    title: 'Daily attendance',
-    text: 'GPS or site-code check-in, approved by you before billing.',
-    icon: 'clock',
-  },
-  {
-    title: 'Fair pay',
-    text: 'Technicians see their assignments, attendance and earnings in their own dashboard.',
-    icon: 'receipt',
-  },
-];
-
-const AUDIENCES = [
-  {
-    tag: 'Businesses',
-    tagClass: 'bg-amber-100 text-amber-900',
-    title: 'For businesses',
-    text: 'Hire skilled people for maintenance, projects and shutdowns.',
-    cta: 'Hire manpower',
-    href: '/request-a-quote',
-  },
-  {
-    tag: 'Technicians',
-    tagClass: 'bg-teal-100 text-teal-900',
-    title: 'For technicians',
-    text: 'Register once, get verified and receive work near you.',
-    cta: 'Register as technician',
-    href: '/login/technician',
-  },
-  {
-    tag: 'Advertisers',
-    tagClass: 'bg-slate-100 text-slate-800',
-    title: 'For advertisers',
-    text: 'Reach facility managers, contractors and site decision-makers with sponsored placements.',
-    cta: 'Book ad placement',
-    href: '/advertise',
-  },
-];
+const tagClass: Record<string, string> = {
+  amber: 'bg-amber-100 text-amber-900',
+  teal: 'bg-teal-100 text-teal-900',
+  slate: 'bg-slate-100 text-slate-800',
+};
 
 function SectionIntro({
   eyebrow,
@@ -90,11 +41,13 @@ function SectionIntro({
 }
 
 /**
- * About page (approved BijliWala360 design). Coded rather than CMS-driven, so it replaces any
- * published CMS page at /about.
+ * About page (approved BijliWala360 design). The layout is coded; its text is edited in Admin ›
+ * Website › Site content › About. It replaces any CMS page at /about.
  */
 export default function AboutPage() {
-  usePageMeta(TITLE, DESCRIPTION);
+  const c = usePageText('about', ABOUT_DEFAULT);
+  if (!c) return <DesignedPageSkeleton />;
+  const { hero, coverage, howWeWork, whoWeServe } = c;
 
   return (
     <div className="bg-white text-slate-900">
@@ -106,30 +59,28 @@ export default function AboutPage() {
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
             <div className="lg:col-span-7">
               <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/80 bg-amber-50 px-3.5 py-1 text-xs font-semibold text-amber-900">
-                About BijliWala360
+                {hero.badge}
               </div>
               <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:leading-[1.12]">
-                About <span className="text-amber-600">BijliWala360</span>
+                <Highlight text={hero.title} />
               </h1>
               <p className="mt-4 text-lg font-medium leading-relaxed text-slate-800 sm:text-xl">
-                We connect businesses with verified technical manpower, and skilled people with steady, fairly
-                paid work.
+                {hero.lead}
               </p>
               <div className="mt-6 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
-                <h2 className="text-sm font-extrabold uppercase tracking-wider text-teal-800">What we do</h2>
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-teal-800">
+                  {hero.whatWeDoTitle}
+                </h2>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600 sm:text-base">
-                  BijliWala360 supplies electricians, plumbers, HVAC technicians, civil and mechanical workers
-                  and industrial manpower to factories, construction sites, facilities and offices. Every
-                  technician is registered, verified and tracked on one platform, from the first enquiry to
-                  the final invoice.
+                  {hero.whatWeDoText}
                 </p>
               </div>
               <div className="mt-7 flex flex-wrap items-center gap-3.5">
-                <Link
-                  to="/request-a-quote"
+                <SiteLink
+                  href={hero.primaryCta.href}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-6 py-3.5 text-sm font-bold text-slate-950 shadow-sm transition hover:bg-amber-400"
                 >
-                  <span>Hire Skilled Manpower</span>
+                  <span>{hero.primaryCta.label}</span>
                   <svg
                     aria-hidden="true"
                     className="h-4 w-4"
@@ -140,13 +91,13 @@ export default function AboutPage() {
                   >
                     <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
                   </svg>
-                </Link>
-                <a
-                  href="#how-we-work"
+                </SiteLink>
+                <SiteLink
+                  href={hero.secondaryCta.href}
                   className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3.5 text-sm font-bold text-slate-800 transition hover:bg-slate-50"
                 >
-                  How we work
-                </a>
+                  {hero.secondaryCta.label}
+                </SiteLink>
               </div>
             </div>
 
@@ -154,20 +105,20 @@ export default function AboutPage() {
               <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-md">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Trades &amp; Sites Covered
+                    {coverage.title}
                   </span>
                   <span className="rounded-full bg-teal-100 px-2.5 py-0.5 text-[11px] font-bold text-teal-900">
-                    End-to-End Platform
+                    {coverage.badge}
                   </span>
                 </div>
                 <div className="mt-4">
                   <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Technical &amp; Industrial Trades
+                    {coverage.tradesTitle}
                   </h3>
                   <ul className="mt-2.5 flex flex-wrap gap-2">
-                    {TRADES.map((t) => (
+                    {coverage.trades.map((t, i) => (
                       <li
-                        key={t}
+                        key={i}
                         className="rounded-xl border border-amber-200/80 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-950"
                       >
                         {t}
@@ -177,12 +128,12 @@ export default function AboutPage() {
                 </div>
                 <div className="mt-5 border-t border-slate-100 pt-4">
                   <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Work Environments
+                    {coverage.environmentsTitle}
                   </h3>
                   <ul className="mt-2.5 grid grid-cols-2 gap-2.5 text-xs font-semibold text-slate-700">
-                    {ENVIRONMENTS.map((e) => (
+                    {coverage.environments.map((e, i) => (
                       <li
-                        key={e}
+                        key={i}
                         className="rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5"
                       >
                         {e}
@@ -191,8 +142,8 @@ export default function AboutPage() {
                   </ul>
                 </div>
                 <div className="mt-5 flex items-center justify-between rounded-2xl bg-slate-950 px-4 py-3 text-xs text-slate-200">
-                  <span>Tracked from enquiry to final invoice</span>
-                  <span className="font-bold text-amber-400">One Platform</span>
+                  <span>{coverage.footerText}</span>
+                  <span className="font-bold text-amber-400">{coverage.footerBadge}</span>
                 </div>
               </div>
             </div>
@@ -205,14 +156,13 @@ export default function AboutPage() {
         className="scroll-mt-24 border-b border-slate-200/80 bg-slate-50/70 py-16 lg:py-20"
       >
         <div className={container}>
-          <SectionIntro eyebrow="Operating Standards" eyebrowClass="text-amber-700" title="How we work">
-            Every deployment runs on clear verification, upfront work orders, approved daily attendance, and
-            visible earnings.
+          <SectionIntro eyebrow={howWeWork.eyebrow} eyebrowClass="text-amber-700" title={howWeWork.title}>
+            {howWeWork.intro}
           </SectionIntro>
           <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {PILLARS.map((p) => (
+            {howWeWork.pillars.map((p, i) => (
               <div
-                key={p.title}
+                key={i}
                 className="flex flex-col rounded-3xl border border-slate-200/90 bg-white p-6 shadow-sm transition hover:border-amber-400/80 hover:shadow-md"
               >
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-100/90 text-amber-950 ring-1 ring-amber-200/80">
@@ -224,7 +174,11 @@ export default function AboutPage() {
                     strokeWidth="2"
                     viewBox="0 0 24 24"
                   >
-                    <path strokeLinecap="round" strokeLinejoin="round" d={iconPath[p.icon]} />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d={iconPath[p.icon as keyof typeof iconPath] ?? iconPath.shield}
+                    />
                   </svg>
                 </div>
                 <h3 className="mt-5 text-base font-extrabold text-slate-900">{p.title}</h3>
@@ -237,35 +191,32 @@ export default function AboutPage() {
 
       <section id="who-we-serve" className="bg-white py-16 lg:py-20">
         <div className={container}>
-          <SectionIntro
-            eyebrow="Built for Every Role"
-            eyebrowClass="text-teal-800"
-            title="How BijliWala360 Supports You"
-          >
-            Purpose-built workflows for companies hiring manpower, skilled technicians, and brands advertising
-            to site decision-makers.
+          <SectionIntro eyebrow={whoWeServe.eyebrow} eyebrowClass="text-teal-800" title={whoWeServe.title}>
+            {whoWeServe.intro}
           </SectionIntro>
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {AUDIENCES.map((a) => (
+            {whoWeServe.audiences.map((a, i) => (
               <article
-                key={a.title}
+                key={i}
                 className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-amber-400/80 hover:shadow-md"
               >
                 <div>
-                  <span className={`rounded-full px-3 py-1 text-[11px] font-bold ${a.tagClass}`}>
+                  <span
+                    className={`rounded-full px-3 py-1 text-[11px] font-bold ${tagClass[a.tagTone] ?? tagClass.slate}`}
+                  >
                     {a.tag}
                   </span>
                   <h3 className="mt-4 text-xl font-extrabold text-slate-900">{a.title}</h3>
                   <p className="mt-2.5 text-sm leading-relaxed text-slate-600">{a.text}</p>
                 </div>
                 <div className="mt-6 border-t border-slate-100 pt-4">
-                  <Link
-                    to={a.href}
+                  <SiteLink
+                    href={a.cta.href}
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 hover:text-amber-900"
                   >
-                    <span>{a.cta}</span>
+                    <span>{a.cta.label}</span>
                     <span aria-hidden="true">→</span>
-                  </Link>
+                  </SiteLink>
                 </div>
               </article>
             ))}

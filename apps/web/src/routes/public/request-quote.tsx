@@ -2,10 +2,12 @@ import { CheckCircle2 } from 'lucide-react';
 import { mobileSchema } from '@bijliwala/contracts';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { usePageMeta } from '@/components/cms/blocks';
+import { SiteLink } from '@/components/cms/site-link';
 import { useActiveCity } from '@/components/marketing/city-picker';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/primitives';
+import { REQUEST_QUOTE_DEFAULT } from '@/content/site/pages/request-a-quote';
+import { DesignedPageSkeleton, highlight, usePageText } from '@/features/cms/page-text';
 import { usePublicEnquiry } from '@/features/demand/api';
 import { EnquiryForm, requirementFieldsOf, type EnquiryPrefill } from '@/features/demand/enquiry-form';
 
@@ -99,34 +101,17 @@ export function RequestQuoteForm({
   );
 }
 
-const TITLE = 'Request a quote';
-const DESCRIPTION =
-  'Share your site location, trade, headcount and shift schedule. We reply with an itemised quotation including GST.';
-
-const ENGAGEMENTS = [
-  { value: 'Daily / Shift Manpower', hint: 'Per-day shift deployment' },
-  { value: 'Monthly Contract', hint: '26-day monthly roster' },
-  { value: 'Project / AMC Scope', hint: 'Shutdowns & preventive AMC' },
-];
-
-const NEXT_STEPS = [
-  {
-    title: 'Radius & Skill Matching',
-    text: 'We shortlist verified technicians near your site by trade credentials and availability.',
-  },
-  {
-    title: 'Formal Quote & Work Order',
-    text: 'You receive an itemised quotation with shift rates and GST, and approve the work order online.',
-  },
-  {
-    title: 'GPS Check-In & Approved Billing',
-    text: 'Daily site attendance is verified by GPS or QR before GST invoices are generated.',
-  },
-];
+type QuoteText = typeof REQUEST_QUOTE_DEFAULT;
 
 /** Public lead intake (FR-ENQ-01/04), laid out to the approved BijliWala360 "Request a quote" design. */
 export default function RequestQuotePage() {
-  usePageMeta(TITLE, DESCRIPTION);
+  const t = usePageText('request-a-quote', REQUEST_QUOTE_DEFAULT);
+  if (!t) return <DesignedPageSkeleton />;
+  return <RequestQuoteView t={t} />;
+}
+
+function RequestQuoteView({ t }: { t: QuoteText }) {
+  const f = t.form;
   const [search] = useSearchParams();
   const { city, openPicker } = useActiveCity();
   const prefill = useMemo(() => {
@@ -143,19 +128,15 @@ export default function RequestQuotePage() {
     <div className="mb-6 border-b border-slate-100 pb-6">
       <div className="mb-5 flex flex-col justify-between gap-1 sm:flex-row sm:items-end">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
-            Site Requirement Form
-          </span>
-          <h2 className="mt-0.5 text-xl font-extrabold text-slate-900">
-            Tell Us About Your Project &amp; Manpower Need
-          </h2>
+          <span className="text-xs font-bold uppercase tracking-wider text-amber-800">{f.eyebrow}</span>
+          <h2 className="mt-0.5 text-xl font-extrabold text-slate-900">{f.title}</h2>
         </div>
-        <span className="text-[11px] font-medium text-slate-500">All * fields are required</span>
+        <span className="text-[11px] font-medium text-slate-500">{f.requiredNote}</span>
       </div>
       <fieldset aria-describedby={engagementError ? 'engagement-error' : undefined}>
-        <legend className="mb-2 text-sm font-semibold text-slate-800">1. Select Engagement Type *</legend>
+        <legend className="mb-2 text-sm font-semibold text-slate-800">{f.engagementLegend}</legend>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {ENGAGEMENTS.map((e) => {
+          {f.engagements.map((e) => {
             const on = engagement === e.value;
             return (
               <label
@@ -185,13 +166,11 @@ export default function RequestQuotePage() {
         </div>
         {engagementError && (
           <p id="engagement-error" role="alert" className="mt-2 text-xs font-medium text-red-700">
-            Choose an engagement type.
+            {f.engagementError}
           </p>
         )}
       </fieldset>
-      <p className="mt-6 text-sm font-semibold text-slate-800">
-        2. Contact, Trade, Site &amp; Shift Requirement
-      </p>
+      <p className="mt-6 text-sm font-semibold text-slate-800">{f.detailsHeading}</p>
     </div>
   );
 
@@ -200,26 +179,24 @@ export default function RequestQuotePage() {
       <section className="border-b border-slate-200/80 bg-gradient-to-b from-slate-50 via-white to-white pb-8 pt-10 lg:pt-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/80 bg-amber-50 px-3.5 py-1 text-xs font-semibold text-amber-900">
-            Direct Quotation &amp; Site Deployment Desk
+            {t.hero.badge}
           </div>
           <h1 className="mt-4 max-w-3xl text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:leading-[1.12]">
-            Request a Quote for Site Manpower &amp; Field Services
+            {t.hero.title}
           </h1>
           <p className="mt-4 max-w-3xl text-base leading-relaxed text-slate-600 sm:text-lg">
-            Share your project site location, the trade skills you need, headcount and shift schedule. We send
-            a clear commercial quotation with signed work-order terms and GST-compliant billing. Already a
-            customer?{' '}
+            {t.hero.lead} {t.hero.signInBefore}{' '}
             <Link className="font-semibold text-amber-700 underline" to="/login">
-              Sign in
+              {t.hero.signInLabel}
             </Link>{' '}
-            to raise the enquiry from your company account.
+            {t.hero.signInAfter}
           </p>
 
           <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-3">
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  Selected Site Hub
+                  {t.hero.hubLabel}
                 </div>
                 <div className="text-sm font-bold text-slate-900">📍 {city}</div>
               </div>
@@ -228,11 +205,11 @@ export default function RequestQuotePage() {
                 onClick={openPicker}
                 className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-amber-400 hover:bg-amber-50/40"
               >
-                Change City / PIN
+                {t.hero.changeHubLabel}
               </button>
             </div>
             <span className="self-start rounded-full border border-teal-200/70 bg-teal-50 px-3 py-1 text-[11px] font-semibold text-teal-800 sm:self-auto">
-              Quotation usually within one working day
+              {t.hero.turnaround}
             </span>
           </div>
         </div>
@@ -253,13 +230,13 @@ export default function RequestQuotePage() {
               }}
             />
             <p className="mt-3 text-xs text-slate-500">
-              By submitting, you agree to our{' '}
+              {f.agreementBefore}{' '}
               <Link to="/terms-and-conditions" className="underline hover:text-slate-700">
-                Terms &amp; Conditions
+                {f.termsLabel}
               </Link>{' '}
-              and{' '}
+              {f.agreementJoin}{' '}
               <Link to="/privacy-policy" className="underline hover:text-slate-700">
-                Privacy Policy
+                {f.privacyLabel}
               </Link>
               .
             </p>
@@ -267,10 +244,10 @@ export default function RequestQuotePage() {
 
           <aside className="space-y-5 lg:col-span-4">
             <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h3 className="text-base font-extrabold text-slate-900">What Happens Next</h3>
+              <h3 className="text-base font-extrabold text-slate-900">{t.sidebar.nextTitle}</h3>
               <ol className="mt-4 space-y-4">
-                {NEXT_STEPS.map((s, i) => (
-                  <li key={s.title} className="flex gap-3">
+                {t.sidebar.nextSteps.map((s, i) => (
+                  <li key={i} className="flex gap-3">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-xs font-extrabold text-amber-900">
                       {i + 1}
                     </span>
@@ -285,12 +262,11 @@ export default function RequestQuotePage() {
 
             <div className="rounded-3xl border border-amber-300 bg-gradient-to-br from-amber-50 to-white p-6">
               <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
-                Priority Site Mobilization
+                {t.sidebar.urgentEyebrow}
               </span>
-              <h3 className="mt-1 text-base font-extrabold text-slate-900">Urgent Shutdown / Bulk Crew?</h3>
+              <h3 className="mt-1 text-base font-extrabold text-slate-900">{t.sidebar.urgentTitle}</h3>
               <p className="mt-2 text-xs leading-relaxed text-slate-700">
-                Need 15+ technicians or immediate breakdown support? Write <strong>“Urgent”</strong> in the
-                work description and we prioritise your dispatch.
+                {highlight(t.sidebar.urgentText, 'font-bold')}
               </p>
             </div>
           </aside>
@@ -301,28 +277,23 @@ export default function RequestQuotePage() {
         <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
           <div className="max-w-3xl">
             <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
-              Brand &amp; Product Visibility
+              {t.advertise.eyebrow}
             </span>
-            <h2 className="mt-2 text-2xl font-extrabold sm:text-3xl">
-              Reach Businesses &amp; Technical Teams Across India
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-slate-300">
-              Run targeted campaigns by placement, active dates and states, upload desktop and mobile
-              creatives, and manage GST billing in the Advertiser portal.
-            </p>
+            <h2 className="mt-2 text-2xl font-extrabold sm:text-3xl">{t.advertise.title}</h2>
+            <p className="mt-3 text-sm leading-relaxed text-slate-300">{t.advertise.text}</p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-3">
-            <Link
-              to="/advertise"
+            <SiteLink
+              href={t.advertise.primaryCta.href}
               className="inline-flex items-center rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-400"
             >
-              Start Advertising
-            </Link>
+              {t.advertise.primaryCta.label}
+            </SiteLink>
             <a
               href="#request-quote-form"
               className="inline-flex items-center rounded-xl border border-slate-600 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-amber-400 hover:text-amber-400"
             >
-              Back to Quote Form
+              {t.advertise.backLabel}
             </a>
           </div>
         </div>

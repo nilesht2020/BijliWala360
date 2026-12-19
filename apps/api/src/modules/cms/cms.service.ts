@@ -9,8 +9,10 @@ import {
   cmsMediaUrl,
   cmsPagePath,
   cmsSeoSchema,
+  DESIGNED_PAGE_KEYS,
   richTextToPlain,
   sanitizeRichText,
+  SITE_CONTENT_META,
   type CmsBlock,
   type CmsMenuInput,
   type CmsMenuKey,
@@ -22,6 +24,7 @@ import {
   type CmsPageVersionView,
   type CmsPageView,
   type CmsSeo,
+  type DesignedPageKey,
   type PageMeta,
   type PublicCmsPageView,
   type PublicSiteView,
@@ -76,6 +79,14 @@ export const RESERVED_SLUG_ROOTS = new Set([
 ]);
 
 const SNAPSHOT_TTL_MS = 60_000;
+
+/** Slugs whose address is a designed page of the web app, which wins over any CMS page there. */
+const DESIGNED_PAGE_BY_SLUG = new Map<string, DesignedPageKey>(
+  DESIGNED_PAGE_KEYS.map((key) => {
+    const path = SITE_CONTENT_META[key].path ?? '/';
+    return [path === '/' ? CMS_HOME_SLUG : path.replace(/^\//, ''), key];
+  }),
+);
 
 export interface SeoSnapshot {
   head: string;
@@ -758,6 +769,13 @@ export class CmsService implements OnApplicationBootstrap {
     const hit = this.snapshots.get(slug);
     if (hit && Date.now() - hit.at < SNAPSHOT_TTL_MS) return hit.value;
     let value: SeoSnapshot | null = null;
+    const designed = DESIGNED_PAGE_BY_SLUG.get(slug);
+    if (designed) {
+      // The designed page owns this address: never serve a CMS page's text here.
+      value = await this.designedSnapshot(designed, slug);
+      this.snapshots.set(slug, { at: Date.now(), value });
+      return value;
+    }
     try {
       const page = await this.publicByPath(path);
       const [siteSeo, ctx] = await Promise.all([this.config.get('site.seo'), this.renderContext()]);
@@ -784,6 +802,26 @@ export class CmsService implements OnApplicationBootstrap {
     if (this.snapshots.size > 2000) this.snapshots.clear();
     this.snapshots.set(slug, { at: Date.now(), value });
     return value;
+  }
+
+  /** Head tags from a designed page's saved SEO text; null while it shows its starting text. */
+  private async designedSnapshot(key: DesignedPageKey, slug: string): Promise<SeoSnapshot | null> {
+    const seo = (await this.content.get(key)).data?.seo;
+    if (!seo || typeof seo !== 'object' || Array.isArray(seo) || typeof seo.title !== 'string' || !seo.title)
+      return null;
+    const [siteSeo, baseUrl] = await Promise.all([
+      this.config.get('site.seo'),
+      this.config.get('site.publicBaseUrl'),
+    ]);
+    const description = typeof seo.description === 'string' && seo.description ? seo.description : undefined;
+    return {
+      head: renderHeadTags({
+        title: seo.title + siteSeo.titleSuffix,
+        description: description ?? siteSeo.description,
+        canonicalUrl: baseUrl + (slug === CMS_HOME_SLUG ? '/' : `/${slug}`),
+      }),
+      body: '',
+    };
   }
 
   private invalidate(): void {

@@ -1,178 +1,34 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { usePageMeta } from '@/components/cms/blocks';
-
-const TITLE = 'How It Works';
-const DESCRIPTION =
-  'How BijliWala360 deploys verified manpower and field teams, from enquiry and work order to GPS attendance, GST billing and payroll.';
+import { SiteLink } from '@/components/cms/site-link';
+import { HOW_IT_WORKS_DEFAULT } from '@/content/site/pages/how-it-works';
+import { DesignedPageSkeleton, usePageText } from '@/features/cms/page-text';
 
 const container = 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8';
 
 type Track = 'client' | 'provider';
+const TRACK_KEYS: Track[] = ['client', 'provider'];
 
-interface Step {
-  num: string;
-  tag: string;
-  title: string;
-  desc: string;
-  bullets: string[];
-}
-
-const TRACKS: Record<Track, { pill: string; badge: string; heading: string; steps: Step[] }> = {
-  client: {
-    pill: '1. Hiring Businesses & Clients',
-    badge: 'Client & Enterprise Workflow',
-    heading: 'Four Stages from Site Requirement to GST Invoice',
-    steps: [
-      {
-        num: '01',
-        tag: 'Enquiry & Estimation',
-        title: 'Share Trade, Location & Headcount Requirement',
-        desc: 'Submit your required skill trade (Electrical, HVAC, Carpentry, Civil/Mechanical, or Industrial/Technical manpower), site PIN code or city, shift count, and expected duration.',
-        bullets: [
-          'Specify single-visit service or multi-day / monthly site deployment',
-          'Receive a structured quotation with transparent shift rates and GST',
-          'Track enquiry status directly through your client workflow',
-        ],
-      },
-      {
-        num: '02',
-        tag: 'Work Order & Assignment',
-        title: 'Approve Work Order & Mobilize Verified Crew',
-        desc: 'Once the quotation is approved, a digital work order is issued and matched to verified technicians operating within your site radius.',
-        bullets: [
-          'Clear scope, shift timing, and site assignment details',
-          'Supports individual specialists or multi-worker crews',
-          'Escalation and site-support visibility from day one',
-        ],
-      },
-      {
-        num: '03',
-        tag: 'Attendance & Field Ops',
-        title: 'Monitor Daily Shift Check-Ins & Site Progress',
-        desc: 'Technicians and crew members log shift attendance via mobile GPS / site check-in so supervisors can verify presence, leave requests, and field updates cleanly.',
-        bullets: [
-          'Location-aware check-in and shift records',
-          'Streamlined approval of working days prior to billing',
-          'Dedicated channels for site adjustments or complaints',
-        ],
-      },
-      {
-        num: '04',
-        tag: 'Invoicing & Ledger',
-        title: 'Receive Attendance-Linked GST Invoices & Track Payments',
-        desc: 'Approved attendance feeds into itemized invoices with applicable CGST/SGST or IGST, giving finance teams clear visibility into receivables and payment history.',
-        bullets: [
-          'Attendance-backed invoice generation',
-          'Clear tracking of paid, pending, and offline payment verifications',
-          'Audit-ready records for recurring facility contracts',
-        ],
-      },
-    ],
-  },
-  provider: {
-    pill: '2. Technicians & Professionals',
-    badge: 'Technician & Professional Workflow',
-    heading: 'Four Stages from Onboarding to Shift Payouts',
-    steps: [
-      {
-        num: '01',
-        tag: 'Registration',
-        title: 'Sign Up as a Technical Professional',
-        desc: 'Create your professional account, choose the trades you work in, and select your registration tier.',
-        bullets: [
-          'Select primary trades, service cities, and travel radius',
-          'Add your skills, experience and certifications in one place',
-          'Transparent registration fee and onboarding status tracking',
-        ],
-      },
-      {
-        num: '02',
-        tag: 'Verification',
-        title: 'Complete Document Review & Activate BWE ID',
-        desc: 'Upload identity, trade, and compliance documents for operations verification. Once approved, your profile and BWE ID are ready for nearby allocations.',
-        bullets: [
-          'Clear status updates if any document needs re-upload',
-          'Verified profile badge builds client trust on site',
-          'Eligibility for radius-matched job offers and work orders',
-        ],
-      },
-      {
-        num: '03',
-        tag: 'Active Shifts',
-        title: 'Accept Assignments & Mark Shift Attendance',
-        desc: 'Review assigned job and work-order details, report on schedule, and record shift attendance accurately through your portal.',
-        bullets: [
-          'Clear shift timings, site locations, and reporting rules',
-          'Simple leave requests and attendance log visibility',
-          'Direct coordination for multi-day or recurring deployments',
-        ],
-      },
-      {
-        num: '04',
-        tag: 'Payroll & Records',
-        title: 'Track Approved Days, Payroll & Payslips',
-        desc: 'Approved shift records flow into payroll runs so technicians have clear visibility into payout cycles and downloadable payslips.',
-        bullets: [
-          'Transparent mapping between approved attendance and payouts',
-          'Access to historical payslips and assignment records',
-          'Support for resolving attendance or payout queries quickly',
-        ],
-      },
-    ],
-  },
+const toneClass: Record<string, string> = {
+  amber: 'bg-amber-100 text-amber-900',
+  teal: 'bg-teal-100 text-teal-900',
+  dark: 'bg-slate-900 text-amber-400',
 };
 
-const SAFEGUARDS = [
-  {
-    code: 'KYC',
-    codeClass: 'bg-amber-100 text-amber-900',
-    title: 'Document & Identity Verification',
-    text: 'Registrations and uploaded credentials are reviewed before activation so clients work with vetted personnel.',
-  },
-  {
-    code: 'GPS',
-    codeClass: 'bg-teal-100 text-teal-900',
-    title: 'Location & Shift Attendance',
-    text: 'Daily check-ins, site codes, leave logs, and work-order updates stay tied to each shift for accurate billing and payroll runs.',
-  },
-  {
-    code: 'GST',
-    codeClass: 'bg-slate-900 text-amber-400',
-    title: 'Work Orders & GST Invoicing',
-    text: 'Approved quotations convert into structured work orders with attendance-backed invoices, receivables tracking, and clear payment records.',
-  },
-];
-
-const FAQS = [
-  {
-    q: 'Can we hire both individual technicians and larger crews?',
-    a: 'Yes. You can request single specialists for focused tasks or larger multi-worker teams for ongoing commercial, industrial, or facility operations.',
-  },
-  {
-    q: 'How are technicians verified before deployment?',
-    a: 'Registrations and uploaded documents go through verification checks before activation so clients receive vetted field personnel.',
-  },
-  {
-    q: 'How does shift attendance connect to billing and payroll?',
-    a: 'Shift check-ins and attendance records are reviewed and approved against active work orders, forming the basis for client invoicing and payout processing.',
-  },
-  {
-    q: 'Do you support GST-compliant billing across states?',
-    a: 'Yes. Work orders and invoices are structured for GST-compliant billing across India’s states and union territories.',
-  },
-];
+/** "01", "02"… from the step's position. */
+const stepNo = (i: number) => String(i + 1).padStart(2, '0');
 
 function scrollToStep(num: string) {
   document.getElementById(`step-${num}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
 }
 
-/** How It Works page (approved BijliWala360 design). */
+/** How It Works page (approved BijliWala360 design); text from Website › Site content. */
 export default function HowItWorksPage() {
-  usePageMeta(TITLE, DESCRIPTION);
+  const c = usePageText('how-it-works', HOW_IT_WORKS_DEFAULT);
   const [track, setTrack] = useState<Track>('client');
   const [openFaq, setOpenFaq] = useState<number | null>(null);
-  const data = TRACKS[track];
+  if (!c) return <DesignedPageSkeleton />;
+  const data = c.tracks[track];
+  const startCta = track === 'client' ? c.steps.clientCta : c.steps.providerCta;
 
   return (
     <div className="bg-white text-slate-900">
@@ -180,23 +36,23 @@ export default function HowItWorksPage() {
         <div className={container}>
           <div className="max-w-3xl">
             <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3.5 py-1.5 text-xs font-bold text-teal-900">
-              <span>Transparent Field Execution</span>
-              <span aria-hidden="true">·</span>
-              <span>From Enquiry to GST Billing &amp; Payroll</span>
+              {c.hero.badges.map((b, i) => (
+                <span key={i} className="contents">
+                  {i > 0 && <span aria-hidden="true">·</span>}
+                  <span>{b}</span>
+                </span>
+              ))}
             </div>
             <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:leading-[1.12]">
-              How BijliWala360 Deploys Verified Manpower &amp; Field Teams
+              {c.hero.title}
             </h1>
-            <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
-              Whether you are mobilizing technical crews for commercial sites or onboarding as a verified
-              technician, every step is tracked with digital work orders, GPS check-ins, and clear billing.
-            </p>
+            <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">{c.hero.lead}</p>
             <div
               role="group"
               aria-label="Choose a workflow"
               className="mt-7 inline-flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1.5"
             >
-              {(Object.keys(TRACKS) as Track[]).map((t) => {
+              {TRACK_KEYS.map((t) => {
                 const active = t === track;
                 return (
                   <button
@@ -210,7 +66,7 @@ export default function HowItWorksPage() {
                         : 'rounded-xl px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:text-slate-950 sm:text-sm'
                     }
                   >
-                    {TRACKS[t].pill}
+                    {c.tracks[t].pill}
                   </button>
                 );
               })}
@@ -218,17 +74,19 @@ export default function HowItWorksPage() {
           </div>
 
           <nav aria-label="Steps" className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {data.steps.map((s) => (
+            {data.steps.map((s, i) => (
               <a
-                key={s.num}
-                href={`#step-${s.num}`}
+                key={i}
+                href={`#step-${stepNo(i)}`}
                 onClick={(e) => {
                   e.preventDefault();
-                  scrollToStep(s.num);
+                  scrollToStep(stepNo(i));
                 }}
                 className="rounded-2xl border border-slate-200 bg-white p-3.5 transition hover:border-amber-400 hover:bg-amber-50/30"
               >
-                <span className="block text-[11px] font-extrabold text-amber-800">STEP {s.num}</span>
+                <span className="block text-[11px] font-extrabold text-amber-800">
+                  {c.steps.stepLabel} {stepNo(i)}
+                </span>
                 <span className="mt-0.5 line-clamp-1 block text-xs font-bold text-slate-900">{s.title}</span>
               </a>
             ))}
@@ -245,27 +103,27 @@ export default function HowItWorksPage() {
                 {data.heading}
               </h2>
             </div>
-            <Link
-              to={track === 'client' ? '/#quote-section' : '/login/technician'}
+            <SiteLink
+              href={startCta.href}
               className="inline-flex items-center gap-2 self-start rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-amber-400 sm:self-auto"
             >
-              <span>Start With Step 01</span>
+              <span>{startCta.label}</span>
               <span aria-hidden="true">→</span>
-            </Link>
+            </SiteLink>
           </div>
 
           <div className="mt-8 space-y-6">
-            {data.steps.map((s) => (
+            {data.steps.map((s, i) => (
               <div
-                key={`${track}-${s.num}`}
-                id={`step-${s.num}`}
+                key={`${track}-${i}`}
+                id={`step-${stepNo(i)}`}
                 className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-slate-300 sm:p-8"
               >
                 <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
                   <div className="lg:col-span-7">
                     <div className="flex items-center gap-3">
                       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-sm font-extrabold text-amber-400">
-                        {s.num}
+                        {stepNo(i)}
                       </span>
                       <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-700">
                         {s.tag}
@@ -276,11 +134,11 @@ export default function HowItWorksPage() {
                   </div>
                   <div className="rounded-2xl border border-slate-100 bg-slate-50 p-5 lg:col-span-5">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Key Highlights
+                      {c.steps.highlightsTitle}
                     </h4>
                     <ul className="mt-3 space-y-2.5 text-xs font-medium text-slate-700">
-                      {s.bullets.map((b) => (
-                        <li key={b} className="flex items-start gap-2.5">
+                      {s.bullets.map((b, j) => (
+                        <li key={j} className="flex items-start gap-2.5">
                           <span aria-hidden="true" className="mt-0.5 font-bold text-teal-800">
                             ✓
                           </span>
@@ -300,21 +158,18 @@ export default function HowItWorksPage() {
         <div className={container}>
           <div className="max-w-2xl">
             <span className="text-xs font-bold uppercase tracking-wider text-teal-800">
-              Operational Safeguards
+              {c.safeguards.eyebrow}
             </span>
             <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-              Built-In Controls Across Every Site &amp; Shift
+              {c.safeguards.title}
             </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Standardized checks keep site deployment predictable for facility teams and fair for
-              technicians.
-            </p>
+            <p className="mt-2 text-sm text-slate-600">{c.safeguards.intro}</p>
           </div>
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {SAFEGUARDS.map((g) => (
-              <div key={g.code} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            {c.safeguards.items.map((g, i) => (
+              <div key={i} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-xl text-sm font-extrabold ${g.codeClass}`}
+                  className={`flex h-10 w-10 items-center justify-center rounded-xl text-sm font-extrabold ${toneClass[g.tone] ?? toneClass.amber}`}
                 >
                   {g.code}
                 </div>
@@ -329,16 +184,16 @@ export default function HowItWorksPage() {
       <section id="faqs" className="py-14 lg:py-20">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
           <div className="text-center">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-800">Quick Answers</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-800">{c.faq.eyebrow}</span>
             <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-              Frequently Asked Questions
+              {c.faq.title}
             </h2>
           </div>
           <div className="mt-8 space-y-3">
-            {FAQS.map((f, i) => {
+            {c.faq.faqs.map((f, i) => {
               const isOpen = openFaq === i;
               return (
-                <div key={f.q} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <div key={i} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                   <button
                     type="button"
                     id={`hiw-faq-q-${i}`}
@@ -368,19 +223,15 @@ export default function HowItWorksPage() {
 
           <div className="mt-10 flex flex-col justify-between gap-5 rounded-3xl border border-slate-200 bg-slate-900 p-6 text-white sm:flex-row sm:items-center sm:p-8">
             <div>
-              <h3 className="text-lg font-extrabold text-white">
-                Ready to deploy crew or join as a technician?
-              </h3>
-              <p className="mt-1 text-xs text-slate-300 sm:text-sm">
-                Request a site quotation or connect with our operations desk for onboarding assistance.
-              </p>
+              <h3 className="text-lg font-extrabold text-white">{c.closing.title}</h3>
+              <p className="mt-1 text-xs text-slate-300 sm:text-sm">{c.closing.text}</p>
             </div>
-            <Link
-              to="/#quote-section"
+            <SiteLink
+              href={c.closing.cta.href}
               className="shrink-0 rounded-xl bg-amber-500 px-5 py-3 text-center text-xs font-bold text-slate-950 transition hover:bg-amber-400 sm:text-sm"
             >
-              Request Quotation →
-            </Link>
+              {c.closing.cta.label}
+            </SiteLink>
           </div>
         </div>
       </section>

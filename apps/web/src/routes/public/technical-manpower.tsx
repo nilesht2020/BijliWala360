@@ -1,59 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Advertisement } from '@/components/ads/advertisement';
-import { usePageMeta } from '@/components/cms/blocks';
+import { SiteLink } from '@/components/cms/site-link';
 import { useActiveCity } from '@/components/marketing/city-picker';
 import { quoteHandoffUrl, toE164India } from '@/components/marketing/home/quote-desk';
 import type { CategoryCardData } from '@/components/marketing/service-category-card';
 import { FALLBACK_CATEGORIES } from '@/content/home';
+import { TECHNICAL_MANPOWER_DEFAULT } from '@/content/site/pages/technical-manpower';
+import { DesignedPageSkeleton, usePageText } from '@/features/cms/page-text';
 import { api } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-client';
 
-const TITLE = 'Hire technical manpower';
-const DESCRIPTION =
-  'Share your technical manpower requirement. We reply with an itemised quotation including GST, usually within one working day.';
-
 const INDIAN_MOBILE = /^\+91[6-9]\d{9}$/;
 
-const HIGHLIGHTS = [
-  {
-    num: '1',
-    numClass: 'bg-amber-100 text-amber-900',
-    title: 'No Account Needed Upfront',
-    text: 'Send your requirement directly; your company account is created when you accept the quotation.',
-  },
-  {
-    num: '2',
-    numClass: 'bg-teal-100 text-teal-900',
-    title: 'Itemized Quotation Including GST',
-    text: 'Rates reflect trade, city, shift, and duration—with every charge, including GST, shown clearly.',
-  },
-  {
-    num: '3',
-    numClass: 'bg-slate-100 text-slate-800',
-    title: 'Fast Turnaround',
-    text: 'Our team reviews your scope and sends a quotation, usually within one working day.',
-  },
-];
+type ManpowerText = typeof TECHNICAL_MANPOWER_DEFAULT;
 
-const FAQS = [
-  {
-    num: '01',
-    numClass: 'bg-amber-100 text-amber-900',
-    q: 'Do I need an account?',
-    a: 'No. Send the requirement now; we create your company account when you accept the quotation.',
-  },
-  {
-    num: '02',
-    numClass: 'bg-teal-100 text-teal-900',
-    q: 'What does it cost?',
-    a: 'Rates depend on trade, city, shift and duration. The quotation shows every charge, including GST.',
-  },
-];
-
-const SHIFTS = ['General / Day Shift', 'Night Shift', 'Rotational / Multi-Shift'];
-const DURATIONS = ['Daily', 'Weekly', 'Monthly', 'Shutdown / Project'];
+const numClass: Record<string, string> = {
+  amber: 'bg-amber-100 text-amber-900',
+  teal: 'bg-teal-100 text-teal-900',
+  slate: 'bg-slate-100 text-slate-800',
+};
 
 const fieldClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none';
@@ -71,7 +38,13 @@ function defaultTrade(services: CategoryCardData[]): string {
  * Services menu. The requirement form hands off to /request-a-quote, which creates the enquiry.
  */
 export default function TechnicalManpowerPage() {
-  usePageMeta(TITLE, DESCRIPTION);
+  const t = usePageText('technical-manpower', TECHNICAL_MANPOWER_DEFAULT);
+  if (!t) return <DesignedPageSkeleton />;
+  return <TechnicalManpowerView t={t} />;
+}
+
+function TechnicalManpowerView({ t }: { t: ManpowerText }) {
+  const f = t.form;
   const navigate = useNavigate();
   const { city } = useActiveCity();
   const categories = useQuery({
@@ -87,8 +60,8 @@ export default function TechnicalManpowerPage() {
   const [mobile, setMobile] = useState('');
   const [trade, setTrade] = useState('');
   const [site, setSite] = useState(city);
-  const [shift, setShift] = useState(SHIFTS[0]!);
-  const [duration, setDuration] = useState('Monthly');
+  const [shift, setShift] = useState(f.shifts[0] ?? '');
+  const [duration, setDuration] = useState(f.defaultDuration || (f.durations[0] ?? ''));
   const [headcount, setHeadcount] = useState('4');
   const [details, setDetails] = useState('');
   const [mobileError, setMobileError] = useState('');
@@ -134,25 +107,23 @@ export default function TechnicalManpowerPage() {
           <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-12">
             <div className="lg:col-span-5">
               <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/80 bg-amber-50 px-3.5 py-1 text-xs font-semibold text-amber-900">
-                Direct Requirement Intake
+                {t.hero.badge}
               </div>
               <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:leading-[1.12]">
-                Hire technical manpower
+                {t.hero.title}
               </h1>
-              <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
-                Share your requirement. We reply with a quotation, usually within one working day.
-              </p>
+              <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">{t.hero.lead}</p>
 
               <ul className="mt-7 space-y-3.5">
-                {HIGHLIGHTS.map((h) => (
+                {t.hero.highlights.map((h, i) => (
                   <li
-                    key={h.title}
+                    key={i}
                     className="flex items-start gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
                   >
                     <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${h.numClass}`}
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${numClass[h.tone] ?? numClass.slate}`}
                     >
-                      {h.num}
+                      {i + 1}
                     </span>
                     <div>
                       <div className="text-sm font-bold text-slate-900">{h.title}</div>
@@ -171,21 +142,17 @@ export default function TechnicalManpowerPage() {
                     <div className="rounded-2xl border border-amber-200/90 bg-amber-50/50 p-4">
                       <div className="flex items-center justify-between gap-2">
                         <span className="rounded bg-slate-900 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-400">
-                          Ad
+                          {t.sidebarAd.label}
                         </span>
-                        <Link
-                          to="/advertise"
+                        <SiteLink
+                          href={t.sidebarAd.link.href}
                           className="text-[11px] font-semibold text-slate-600 underline hover:text-slate-800"
                         >
-                          Advertise here
-                        </Link>
+                          {t.sidebarAd.link.label}
+                        </SiteLink>
                       </div>
-                      <p className="mt-2 text-xs font-semibold text-slate-800">
-                        Industrial Switchgear, Pumps, HVAC &amp; Site Safety Suppliers
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-slate-600">
-                        Reach businesses hiring technical crews across India.
-                      </p>
+                      <p className="mt-2 text-xs font-semibold text-slate-800">{t.sidebarAd.title}</p>
+                      <p className="mt-0.5 text-[11px] text-slate-600">{t.sidebarAd.text}</p>
                     </div>
                   }
                 />
@@ -197,12 +164,12 @@ export default function TechnicalManpowerPage() {
                 <div className="flex flex-col justify-between gap-2 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
                   <div>
                     <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
-                      Requirement Form
+                      {f.eyebrow}
                     </span>
-                    <h2 className="mt-0.5 text-xl font-extrabold text-slate-900">Share your requirement</h2>
+                    <h2 className="mt-0.5 text-xl font-extrabold text-slate-900">{f.title}</h2>
                   </div>
                   <span className="rounded-full border border-teal-200/70 bg-teal-50 px-3 py-1 text-[11px] font-semibold text-teal-800">
-                    No account required to start
+                    {f.badge}
                   </span>
                 </div>
 
@@ -213,13 +180,13 @@ export default function TechnicalManpowerPage() {
                 >
                   <div>
                     <label htmlFor="hm-name" className={labelClass}>
-                      Your Name / Company *
+                      {f.nameLabel}
                     </label>
                     <input
                       id="hm-name"
                       required
                       maxLength={120}
-                      placeholder="e.g. Apex Engineering & Facilities"
+                      placeholder={f.namePlaceholder}
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       className={fieldClass}
@@ -227,14 +194,14 @@ export default function TechnicalManpowerPage() {
                   </div>
                   <div>
                     <label htmlFor="hm-mobile" className={labelClass}>
-                      Mobile / WhatsApp (+91) *
+                      {f.mobileLabel}
                     </label>
                     <input
                       id="hm-mobile"
                       type="tel"
                       required
                       autoComplete="tel"
-                      placeholder="+91 98XXXXXXXX"
+                      placeholder={f.mobilePlaceholder}
                       value={mobile}
                       aria-invalid={Boolean(mobileError)}
                       aria-describedby={mobileError ? 'hm-mobile-error' : undefined}
@@ -249,7 +216,7 @@ export default function TechnicalManpowerPage() {
                   </div>
                   <div>
                     <label htmlFor="hm-trade" className={labelClass}>
-                      Trade / Service *
+                      {f.tradeLabel}
                     </label>
                     <select
                       id="hm-trade"
@@ -267,7 +234,7 @@ export default function TechnicalManpowerPage() {
                   </div>
                   <div>
                     <label htmlFor="hm-city" className={labelClass}>
-                      City &amp; Site Location *
+                      {f.cityLabel}
                     </label>
                     <input
                       id="hm-city"
@@ -283,7 +250,7 @@ export default function TechnicalManpowerPage() {
                   </div>
                   <div>
                     <label htmlFor="hm-shift" className={labelClass}>
-                      Shift *
+                      {f.shiftLabel}
                     </label>
                     <select
                       id="hm-shift"
@@ -291,7 +258,7 @@ export default function TechnicalManpowerPage() {
                       onChange={(e) => setShift(e.target.value)}
                       className={fieldClass}
                     >
-                      {SHIFTS.map((s) => (
+                      {f.shifts.map((s) => (
                         <option key={s} value={s}>
                           {s}
                         </option>
@@ -299,7 +266,7 @@ export default function TechnicalManpowerPage() {
                     </select>
                   </div>
                   <fieldset>
-                    <legend className={labelClass}>Duration &amp; Headcount *</legend>
+                    <legend className={labelClass}>{f.durationLabel}</legend>
                     <div className="grid grid-cols-2 gap-2">
                       <select
                         aria-label="Duration"
@@ -307,7 +274,7 @@ export default function TechnicalManpowerPage() {
                         onChange={(e) => setDuration(e.target.value)}
                         className={smallFieldClass}
                       >
-                        {DURATIONS.map((d) => (
+                        {f.durations.map((d) => (
                           <option key={d} value={d}>
                             {d}
                           </option>
@@ -327,27 +294,25 @@ export default function TechnicalManpowerPage() {
                   </fieldset>
                   <div className="sm:col-span-2">
                     <label htmlFor="hm-details" className={labelClass}>
-                      Requirement Details &amp; Start Date
+                      {f.detailsLabel}
                     </label>
                     <textarea
                       id="hm-details"
                       rows={3}
                       maxLength={2000}
-                      placeholder="Describe required skills, start date, shift timings, or work scope so we can prepare an accurate quotation..."
+                      placeholder={f.detailsPlaceholder}
                       value={details}
                       onChange={(e) => setDetails(e.target.value)}
                       className={fieldClass}
                     />
                   </div>
                   <div className="flex flex-col justify-between gap-4 pt-2 sm:col-span-2 sm:flex-row sm:items-center">
-                    <p className="text-xs text-slate-500">
-                      Quotation includes all charges, including GST. Company account created upon acceptance.
-                    </p>
+                    <p className="text-xs text-slate-500">{f.note}</p>
                     <button
                       type="submit"
                       className="rounded-xl bg-amber-500 px-7 py-3 text-sm font-bold text-slate-950 shadow-sm transition hover:bg-amber-400"
                     >
-                      Send Requirement
+                      {f.button}
                     </button>
                   </div>
                 </form>
@@ -360,24 +325,22 @@ export default function TechnicalManpowerPage() {
       <section id="before-you-ask" className="py-16 lg:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-800">Hiring FAQs</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-800">{t.faq.eyebrow}</span>
             <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-              Before you ask
+              {t.faq.title}
             </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Clear answers on getting started and how quotations are structured.
-            </p>
+            <p className="mt-2 text-sm text-slate-600">{t.faq.intro}</p>
           </div>
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-            {FAQS.map((f) => (
-              <div key={f.q} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+            {t.faq.faqs.map((q, i) => (
+              <div key={i} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <div
-                  className={`inline-flex h-10 w-10 items-center justify-center rounded-xl text-sm font-extrabold ${f.numClass}`}
+                  className={`inline-flex h-10 w-10 items-center justify-center rounded-xl text-sm font-extrabold ${numClass[q.tone] ?? numClass.slate}`}
                 >
-                  {f.num}
+                  {String(i + 1).padStart(2, '0')}
                 </div>
-                <h3 className="mt-4 text-lg font-extrabold text-slate-900">{f.q}</h3>
-                <p className="mt-2.5 text-sm leading-relaxed text-slate-600">{f.a}</p>
+                <h3 className="mt-4 text-lg font-extrabold text-slate-900">{q.q}</h3>
+                <p className="mt-2.5 text-sm leading-relaxed text-slate-600">{q.a}</p>
               </div>
             ))}
           </div>
@@ -385,18 +348,12 @@ export default function TechnicalManpowerPage() {
           <div className="mt-10 flex flex-col justify-between gap-5 rounded-2xl border border-slate-200 bg-slate-50 p-5 lg:flex-row lg:items-center">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-amber-400/40 bg-amber-500/15 text-center text-xs font-extrabold leading-tight text-amber-900">
-                ADS
+                {t.partnerBanner.badge}
               </div>
               <div>
-                <span className="text-xs font-semibold text-teal-800">
-                  Trade &amp; Industrial Partner Spotlight
-                </span>
-                <h3 className="mt-1 text-base font-bold text-slate-900">
-                  Supply Equipment, Tools, or Site Materials to Businesses?
-                </h3>
-                <p className="mt-0.5 text-xs text-slate-600">
-                  Feature your brand on BijliWala360 hiring, industry, and location pages.
-                </p>
+                <span className="text-xs font-semibold text-teal-800">{t.partnerBanner.eyebrow}</span>
+                <h3 className="mt-1 text-base font-bold text-slate-900">{t.partnerBanner.title}</h3>
+                <p className="mt-0.5 text-xs text-slate-600">{t.partnerBanner.text}</p>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-3">
@@ -405,14 +362,14 @@ export default function TechnicalManpowerPage() {
                 onClick={toForm}
                 className="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800"
               >
-                Send Requirement
+                {t.partnerBanner.formButton}
               </button>
-              <Link
-                to="/advertise"
+              <SiteLink
+                href={t.partnerBanner.secondaryCta.href}
                 className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
               >
-                Book Ad Slot
-              </Link>
+                {t.partnerBanner.secondaryCta.label}
+              </SiteLink>
             </div>
           </div>
         </div>

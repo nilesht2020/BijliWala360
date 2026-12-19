@@ -1,5 +1,7 @@
-import { Link } from 'react-router-dom';
 import { Advertisement } from '@/components/ads/advertisement';
+import { SiteLink } from '@/components/cms/site-link';
+import { highlight } from '@/features/cms/page-text';
+import { useHomeText } from './home-text';
 import { useHomeQuote } from './quote-state';
 
 /**
@@ -8,6 +10,7 @@ import { useHomeQuote } from './quote-state';
  */
 export function TopSponsoredBanner() {
   const { update, goToQuote } = useHomeQuote();
+  const t = useHomeText().sponsoredBar;
   return (
     <section aria-label="Sponsored placement" className="border-b border-slate-200 bg-white py-4">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -17,11 +20,10 @@ export function TopSponsoredBanner() {
             <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-amber-200/90 bg-amber-50/50 px-5 py-3.5 sm:flex-row">
               <div className="flex items-center gap-3.5">
                 <span className="shrink-0 rounded-md bg-slate-900 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-400">
-                  Ad · Featured Partner
+                  {t.label}
                 </span>
                 <p className="text-xs font-medium text-slate-800 sm:text-sm">
-                  <strong>Industrial Switchgear, MCBs &amp; Safety Gear</strong> — Bulk supply &amp; site
-                  delivery across active service states.
+                  {highlight(t.text, 'font-bold')}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-3">
@@ -33,14 +35,14 @@ export function TopSponsoredBanner() {
                   }}
                   className="rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-400"
                 >
-                  Explore Offer →
+                  {t.button}
                 </button>
-                <Link
-                  to="/advertise"
+                <SiteLink
+                  href={t.link.href}
                   className="text-[11px] font-semibold text-slate-500 underline hover:text-slate-800"
                 >
-                  Your Ad Here
-                </Link>
+                  {t.link.label}
+                </SiteLink>
               </div>
             </div>
           }
@@ -56,6 +58,7 @@ export function TopSponsoredBanner() {
  * invites advertisers instead.
  */
 export function InFeedSponsoredCard() {
+  const t = useHomeText().services.adSlot;
   return (
     <div className="mt-8">
       <Advertisement
@@ -69,20 +72,18 @@ export function InFeedSponsoredCard() {
             <div>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-700">
-                  Sponsored
+                  {t.label}
                 </span>
-                <span className="text-xs font-semibold text-teal-900">Your brand could appear here</span>
+                <span className="text-xs font-semibold text-teal-900">{t.title}</span>
               </div>
-              <p className="mt-1 text-xs text-slate-700 sm:text-sm">
-                Reach facility managers, site engineers and contractors while they browse technical trades.
-              </p>
+              <p className="mt-1 text-xs text-slate-700 sm:text-sm">{t.text}</p>
             </div>
-            <Link
-              to="/advertise"
+            <SiteLink
+              href={t.link.href}
               className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-900 transition hover:border-amber-400 hover:bg-amber-50/50"
             >
-              Advertise with us →
-            </Link>
+              {t.link.label}
+            </SiteLink>
           </div>
         }
       />

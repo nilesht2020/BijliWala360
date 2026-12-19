@@ -24,6 +24,7 @@ import {
   cmsPageCreateSchema,
   cmsPageUpdateSchema,
   placementDefinition,
+  SITE_CONTENT_META,
   type CmsBlock,
   type CmsBlockType,
   type CmsMenuItem,
@@ -70,6 +71,7 @@ import {
   useSaveCmsPage,
   useUploadCmsMedia,
 } from '@/features/cms/api';
+import { designedPageAt } from '@/features/cms/page-text';
 import type { ApiError } from '@/lib/api-client';
 import { formatDateTime, humanize } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -156,6 +158,29 @@ function Errors({ errors }: { errors: string[] }) {
   );
 }
 
+/**
+ * A CMS page at an address the site shows a designed page for (Home, About, Services…) is never
+ * shown to visitors; say so and link to where the visible page's words are edited.
+ */
+function DesignedPageNotice({ path }: { path: string }) {
+  const key = designedPageAt(path);
+  if (!key) return null;
+  const label = SITE_CONTENT_META[key].label;
+  return (
+    <Alert tone="warning" className="mb-4">
+      <p>
+        Visitors to <span className="font-mono">{path}</span> see the designed {label} page, so changes
+        published here do not appear on the site.
+      </p>
+      <p className="mt-1">
+        <NavLink to={`/admin/website/content/${key}`} className="font-semibold underline">
+          Edit the {label} page in Site content
+        </NavLink>
+      </p>
+    </Alert>
+  );
+}
+
 /* ------------------------------------------------------------------ pages list */
 
 const pageColumns: ColumnDef<CmsPageSummaryView, unknown>[] = [
@@ -177,6 +202,7 @@ const pageColumns: ColumnDef<CmsPageSummaryView, unknown>[] = [
         {row.original.hasUnpublishedChanges && row.original.status === 'PUBLISHED' && (
           <Badge tone="warning">Unpublished changes</Badge>
         )}
+        {designedPageAt(row.original.path) && <Badge tone="warning">Not shown: designed page</Badge>}
       </div>
     ),
   },
@@ -516,6 +542,7 @@ function PageEditor({ page }: { page: CmsPageView }) {
         }
       />
       <Errors errors={errors} />
+      <DesignedPageNotice path={page.path} />
       {notice && (
         <Alert tone="success" className="mb-4">
           {notice}

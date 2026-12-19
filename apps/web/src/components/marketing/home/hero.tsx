@@ -1,7 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { HEADCOUNT_OPTIONS, HERO_TRUST } from '@/content/home';
+import { HEADCOUNT_OPTIONS } from '@/content/home';
+import { highlight } from '@/features/cms/page-text';
 import { cn } from '@/lib/utils';
+import { useHomeText, type HomeText } from './home-text';
 import { useHomeQuote, type TradeOption } from './quote-state';
 
 const SLIDE_INTERVAL_MS = 5500;
@@ -15,6 +17,7 @@ const SITE_MANPOWER_SIGN_IN = '/login/builder-contractor';
 
 export function HomeHero({ trades }: { trades: TradeOption[] }) {
   const { draft, update, goToQuote } = useHomeQuote();
+  const h = useHomeText().hero;
   const navigate = useNavigate();
   const [mode, setMode] = useState<'b2b' | 'visit'>('b2b');
   const [trade, setTrade] = useState(draft.trade);
@@ -37,18 +40,15 @@ export function HomeHero({ trades }: { trades: TradeOption[] }) {
           <div className="lg:col-span-7">
             <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/80 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-amber-900">
               <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" aria-hidden />
-              <span>Verified Technical Workforce · 36 States &amp; UTs · 130+ Cities</span>
+              <span>{h.badge}</span>
             </div>
 
             <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:leading-[1.12]">
-              On-Demand Technical Manpower &amp; Field Services Across India
+              {h.title}
             </h1>
 
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
-              Hire document-verified{' '}
-              <strong>Electricians, HVAC Specialists, Carpenters &amp; Security Personnel</strong> for
-              commercial sites, projects, and facility operations—backed by GPS attendance, digital work
-              orders, and GST-ready billing.
+              {highlight(h.lead, 'font-bold')}
             </p>
 
             <div className="mt-7 rounded-2xl border border-slate-200 bg-white p-4 shadow-lg shadow-slate-200/50 sm:p-5">
@@ -64,7 +64,7 @@ export function HomeHero({ trades }: { trades: TradeOption[] }) {
                     onClick={() => setMode('b2b')}
                     className={modeButton(mode === 'b2b')}
                   >
-                    Hire Site Manpower
+                    {h.manpowerTab}
                   </button>
                   <button
                     type="button"
@@ -72,13 +72,11 @@ export function HomeHero({ trades }: { trades: TradeOption[] }) {
                     onClick={() => setMode('visit')}
                     className={modeButton(mode === 'visit')}
                   >
-                    On-Demand Service Visit
+                    {h.visitTab}
                   </button>
                 </div>
                 <span className="text-xs font-medium text-teal-800">
-                  {mode === 'b2b'
-                    ? 'Multi-day / Monthly site deployment'
-                    : 'Single-visit or urgent inspection'}
+                  {mode === 'b2b' ? h.manpowerNote : h.visitNote}
                 </span>
               </div>
 
@@ -103,7 +101,7 @@ export function HomeHero({ trades }: { trades: TradeOption[] }) {
               >
                 <div className="sm:col-span-4">
                   <label htmlFor="hero-trade" className={heroLabel}>
-                    Select Trade / Skill
+                    {h.tradeLabel}
                   </label>
                   <select
                     id="hero-trade"
@@ -121,13 +119,13 @@ export function HomeHero({ trades }: { trades: TradeOption[] }) {
 
                 <div className="sm:col-span-4">
                   <label htmlFor="hero-city" className={heroLabel}>
-                    City or PIN Code
+                    {h.cityLabel}
                   </label>
                   <input
                     id="hero-city"
                     type="text"
                     required={mode === 'visit'}
-                    placeholder="e.g. Mumbai or 400001"
+                    placeholder={h.cityPlaceholder}
                     className={heroField}
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
@@ -136,7 +134,7 @@ export function HomeHero({ trades }: { trades: TradeOption[] }) {
 
                 <div className="sm:col-span-4">
                   <label htmlFor="hero-headcount" className={heroLabel}>
-                    Team Size / Shift
+                    {h.teamLabel}
                   </label>
                   <select
                     id="hero-headcount"
@@ -154,15 +152,14 @@ export function HomeHero({ trades }: { trades: TradeOption[] }) {
 
                 <div className="flex flex-col justify-between gap-3 pt-1 sm:col-span-12 sm:flex-row sm:items-center">
                   <div className="text-xs text-slate-500">
-                    Instant matching within <strong className="text-slate-700">15–50 km travel radius</strong>{' '}
-                    · GST invoice ready
+                    {highlight(h.formNote, 'font-bold text-slate-700')}
                   </div>
                   <button
                     type="submit"
                     aria-label={mode === 'b2b' ? 'Sign In to hire site manpower' : undefined}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-6 py-3 text-sm font-bold text-slate-950 shadow-sm transition hover:bg-amber-400 sm:w-auto"
                   >
-                    <span>{mode === 'b2b' ? 'Sign In' : 'Get Instant Quotation'}</span>
+                    <span>{mode === 'b2b' ? h.manpowerButton : h.visitButton}</span>
                     <svg
                       className="h-4 w-4"
                       fill="none"
@@ -179,8 +176,8 @@ export function HomeHero({ trades }: { trades: TradeOption[] }) {
             </div>
 
             <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {HERO_TRUST.map((t) => (
-                <li key={t} className="flex items-center gap-2 text-xs font-medium text-slate-700">
+              {h.trust.map((t, i) => (
+                <li key={i} className="flex items-center gap-2 text-xs font-medium text-slate-700">
                   <span
                     className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-50 font-bold text-teal-800"
                     aria-hidden
@@ -227,120 +224,122 @@ function PhotoTile({
 
 const glass = 'absolute border border-slate-200/80 bg-white/95 backdrop-blur-md';
 
-const SLIDES: Array<{ key: string; content: ReactNode }> = [
-  {
-    key: 'electrical',
-    content: (
-      <>
-        <PhotoTile
-          src="/images/hero/electrical-panel.webp"
-          alt="Verified electrical technician inspecting panel"
-          className="col-span-7 h-full min-h-64"
-        >
-          <div className={cn(glass, 'bottom-3 left-3 right-3 rounded-2xl p-3 shadow-md')}>
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800">
-                BWE Verified ID
-              </span>
-              <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                Active
-              </span>
-            </div>
-            <div className="mt-0.5 text-xs font-bold text-slate-900">
-              Licensed Electrical &amp; Panel Crew
-            </div>
-          </div>
-        </PhotoTile>
-        <div className="col-span-5 flex flex-col gap-3.5">
+function slidesOf(t: HomeText['heroSlides']): Array<{ key: string; content: ReactNode }> {
+  return [
+    {
+      key: 'electrical',
+      content: (
+        <>
           <PhotoTile
-            src="/images/hero/hvac-technician.webp"
-            alt="HVAC technician servicing commercial system"
-            className="aspect-square"
+            src="/images/hero/electrical-panel.webp"
+            alt={t.electrical.photoAlt}
+            className="col-span-7 h-full min-h-64"
           >
-            <div className={cn(glass, 'bottom-2.5 left-2.5 right-2.5 rounded-xl px-2.5 py-1.5 shadow-sm')}>
-              <div className="text-[11px] font-bold text-slate-900">HVAC &amp; VRF Specialists</div>
+            <div className={cn(glass, 'bottom-3 left-3 right-3 rounded-2xl p-3 shadow-md')}>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800">
+                  {t.electrical.tag}
+                </span>
+                <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                  {t.electrical.status}
+                </span>
+              </div>
+              <div className="mt-0.5 text-xs font-bold text-slate-900">{t.electrical.caption}</div>
             </div>
           </PhotoTile>
-          <div className="relative flex aspect-square flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 p-4 text-white">
-            <div className="flex items-center justify-between">
-              <span
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-sm font-extrabold text-slate-950"
-                aria-hidden
-              >
-                📍
-              </span>
-              <span className="rounded-full bg-slate-800 px-2.5 py-1 text-[10px] font-semibold text-amber-400">
-                Live Geo-Match
-              </span>
-            </div>
-            <div>
-              <div className="text-2xl font-extrabold tracking-tight text-white">15–50 km</div>
-              <div className="mt-1 text-xs leading-snug text-slate-300">
-                Radius-matched professionals &amp; teams ready for shift check-in.
+          <div className="col-span-5 flex flex-col gap-3.5">
+            <PhotoTile
+              src="/images/hero/hvac-technician.webp"
+              alt={t.electrical.smallPhotoAlt}
+              className="aspect-square"
+            >
+              <div className={cn(glass, 'bottom-2.5 left-2.5 right-2.5 rounded-xl px-2.5 py-1.5 shadow-sm')}>
+                <div className="text-[11px] font-bold text-slate-900">{t.electrical.smallCaption}</div>
+              </div>
+            </PhotoTile>
+            <div className="relative flex aspect-square flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 p-4 text-white">
+              <div className="flex items-center justify-between">
+                <span
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-sm font-extrabold text-slate-950"
+                  aria-hidden
+                >
+                  📍
+                </span>
+                <span className="rounded-full bg-slate-800 px-2.5 py-1 text-[10px] font-semibold text-amber-400">
+                  {t.electrical.statBadge}
+                </span>
+              </div>
+              <div>
+                <div className="text-2xl font-extrabold tracking-tight text-white">
+                  {t.electrical.statValue}
+                </div>
+                <div className="mt-1 text-xs leading-snug text-slate-300">{t.electrical.statText}</div>
               </div>
             </div>
           </div>
-        </div>
-      </>
-    ),
-  },
-  {
-    key: 'industrial',
-    content: (
-      <>
-        <PhotoTile
-          src="/images/hero/industrial-crew.webp"
-          alt="Industrial maintenance and mechanical specialists"
-          className="col-span-7 h-full min-h-64"
-        >
-          <div className={cn(glass, 'bottom-3 left-3 right-3 rounded-2xl p-3 shadow-md')}>
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
-                Multi-Shift Crew
-              </span>
-              <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                24×7 Ready
-              </span>
-            </div>
-            <div className="mt-0.5 text-xs font-bold text-slate-900">Technical &amp; Industrial Manpower</div>
-          </div>
-        </PhotoTile>
-        <div className="col-span-5 flex flex-col gap-3.5">
+        </>
+      ),
+    },
+    {
+      key: 'industrial',
+      content: (
+        <>
           <PhotoTile
-            src="/images/hero/carpentry-tools.webp"
-            alt="Carpentry and commercial fit-out tools"
-            className="aspect-square"
+            src="/images/hero/industrial-crew.webp"
+            alt={t.industrial.photoAlt}
+            className="col-span-7 h-full min-h-64"
           >
-            <div className={cn(glass, 'bottom-2.5 left-2.5 right-2.5 rounded-xl px-2.5 py-1.5 shadow-sm')}>
-              <div className="text-[11px] font-bold text-slate-900">Fit-Out &amp; Carpentry</div>
+            <div className={cn(glass, 'bottom-3 left-3 right-3 rounded-2xl p-3 shadow-md')}>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                  {t.industrial.tag}
+                </span>
+                <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                  {t.industrial.status}
+                </span>
+              </div>
+              <div className="mt-0.5 text-xs font-bold text-slate-900">{t.industrial.caption}</div>
             </div>
           </PhotoTile>
-          <div className="relative flex aspect-square flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-teal-900 p-4 text-white">
-            <div className="flex items-center justify-between">
-              <span
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400 text-sm font-extrabold text-slate-950"
-                aria-hidden
-              >
-                ✓
-              </span>
-              <span className="rounded-full bg-teal-800 px-2.5 py-1 text-[10px] font-semibold text-amber-300">
-                GPS Logs
-              </span>
-            </div>
-            <div>
-              <div className="text-2xl font-extrabold tracking-tight text-white">130+ Cities</div>
-              <div className="mt-1 text-xs leading-snug text-teal-100">
-                Shift check-ins, work orders &amp; attendance-linked GST billing.
+          <div className="col-span-5 flex flex-col gap-3.5">
+            <PhotoTile
+              src="/images/hero/carpentry-tools.webp"
+              alt={t.industrial.smallPhotoAlt}
+              className="aspect-square"
+            >
+              <div className={cn(glass, 'bottom-2.5 left-2.5 right-2.5 rounded-xl px-2.5 py-1.5 shadow-sm')}>
+                <div className="text-[11px] font-bold text-slate-900">{t.industrial.smallCaption}</div>
+              </div>
+            </PhotoTile>
+            <div className="relative flex aspect-square flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-teal-900 p-4 text-white">
+              <div className="flex items-center justify-between">
+                <span
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400 text-sm font-extrabold text-slate-950"
+                  aria-hidden
+                >
+                  ✓
+                </span>
+                <span className="rounded-full bg-teal-800 px-2.5 py-1 text-[10px] font-semibold text-amber-300">
+                  {t.industrial.statBadge}
+                </span>
+              </div>
+              <div>
+                <div className="text-2xl font-extrabold tracking-tight text-white">
+                  {t.industrial.statValue}
+                </div>
+                <div className="mt-1 text-xs leading-snug text-teal-100">{t.industrial.statText}</div>
               </div>
             </div>
           </div>
-        </div>
-      </>
-    ),
-  },
-];
+        </>
+      ),
+    },
+  ];
+}
 
 function HeroSlider() {
+  const slideText = useHomeText().heroSlides;
+  const SLIDES = useMemo(() => slidesOf(slideText), [slideText]);
   const [active, setActive] = useState(0);
   const go = (i: number) => setActive((i + SLIDES.length) % SLIDES.length);
 
@@ -348,7 +347,7 @@ function HeroSlider() {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const id = window.setInterval(() => setActive((i) => (i + 1) % SLIDES.length), SLIDE_INTERVAL_MS);
     return () => window.clearInterval(id);
-  }, [active]);
+  }, [active, SLIDES.length]);
 
   return (
     <div

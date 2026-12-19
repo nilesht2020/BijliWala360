@@ -4,18 +4,21 @@ import { Link, useParams } from 'react-router-dom';
 import {
   SITE_CONTENT_META,
   SITE_CONTENT_SCHEMAS,
+  isDesignedPageKey,
   isSiteContentKey,
   type BlogContent,
   type BlogPostContent,
   type HeaderFooterContent,
   type LegalPageContent,
   type LegalSectionContent,
+  type PageTextContent,
   type RefundPolicyContent,
   type SiteContentKey,
   type SiteContentMap,
   type SiteContentView,
 } from '@bijliwala/contracts';
 import { useCan } from '@/app/auth';
+import { PageTextForm } from '@/components/cms/page-text-form';
 import { RichTextEditor } from '@/components/cms/rich-text-editor';
 import { ConfirmDialog } from '@/components/layout/confirm-dialog';
 import { PageHeader } from '@/components/layout/page-parts';
@@ -35,7 +38,7 @@ import {
   Skeleton,
   Textarea,
 } from '@/components/ui/primitives';
-import { SITE_CONTENT_DEFAULTS } from '@/content/site';
+import { DESIGNED_PAGE_CHOICES, SITE_CONTENT_DEFAULTS } from '@/content/site';
 import {
   useAdminSiteContent,
   useResetSiteContent,
@@ -58,7 +61,7 @@ export function SiteContentListPage() {
     <>
       <PageHeader
         title="Website"
-        description="Edit the text of the header, footer and the designed pages such as the legal pages."
+        description="Edit the words of the header, footer and every designed page of the public site."
       />
       <WebsiteTabs />
       {list.isLoading ? (
@@ -186,6 +189,15 @@ function Editor<K extends SiteContentKey>({ saved }: { saved: SiteContentView<K>
   };
 
   const form = (() => {
+    if (isDesignedPageKey(key))
+      return (
+        <PageTextForm
+          defaults={SITE_CONTENT_DEFAULTS[key]}
+          value={draft as PageTextContent}
+          onChange={(v) => setDraft(v as SiteContentMap[K])}
+          choices={DESIGNED_PAGE_CHOICES[key] ?? {}}
+        />
+      );
     switch (key) {
       case 'header-footer':
         return (

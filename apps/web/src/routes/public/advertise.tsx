@@ -1,147 +1,43 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { usePageMeta } from '@/components/cms/blocks';
+import { ADVERTISE_DEFAULT } from '@/content/site/pages/advertise';
 import { usePublicAdPackages } from '@/features/advertising/api';
 import { packagePriceLabel, placementName } from '@/features/advertising/components';
 import { useSite } from '@/features/cms/api';
+import { DesignedPageSkeleton, highlight, usePageText } from '@/features/cms/page-text';
 import { formatMoney } from '@/lib/format';
-
-const TITLE = 'Advertise with us';
-const DESCRIPTION =
-  'Put your equipment, switchgear, pumps, HVAC systems, safety supplies or trade services in front of decision-makers, facility teams and technical crews across India.';
 
 const SIGN_UP = '/login?as=ADVERTISER';
 const container = 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8';
 
-const PREVIEWS = {
-  strip: {
-    label: 'Strip Banner',
-    tag: 'Top Announcement / Strip Banner',
-    headline: 'Heavy-Duty LT/HT Switchgear, VFD Panels & Industrial Cables',
-    copy: 'Direct B2B supply for manufacturing plants, commercial campuses, and contractor crews across India.',
-    target: 'Target: Electrical · Manufacturing · Pan-India',
-  },
-  card: {
-    label: 'In-Feed Card',
-    tag: 'In-Section Sponsored Card',
-    headline: 'Commercial HVAC Chillers, VRF Systems & Annual Maintenance',
-    copy: 'Energy-efficient cooling solutions and preventive servicing for offices, hospitals, and retail hubs.',
-    target: 'Target: HVAC · Commercial & Healthcare',
-  },
-  sector: {
-    label: 'Sector Spotlight',
-    tag: 'City & Industry Takeover',
-    headline: 'Industrial Pumps, Pipe Fittings & Site Safety Equipment',
-    copy: 'Fast regional dispatch for plant shutdowns, utility upgrades, and active construction sites.',
-    target: 'Target: Plumbing & Civil · Chennai, Mumbai, Pune',
-  },
-} as const;
-type PreviewKey = keyof typeof PREVIEWS;
+type AdvertiseText = typeof ADVERTISE_DEFAULT;
 
-const STATS = [
-  { value: '36 States', valueClass: 'text-slate-900', text: '& UTs coverage' },
-  { value: '130+ Cities', valueClass: 'text-teal-800', text: 'City & hub targeting' },
-  { value: 'GST Ready', valueClass: 'text-amber-800', text: 'Instant GST invoice' },
-];
+const STEP_ICONS: Record<string, string> = {
+  register:
+    'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z',
+  book: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
+  pay: 'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z',
+  track: 'M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z',
+};
 
-const STEPS = [
-  {
-    title: '1. Register your business',
-    text: 'Sign up with your mobile number and tell us what you sell. Our team approves new advertisers.',
-    icon: 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z',
-  },
-  {
-    title: '2. Book your placements',
-    text: 'Pick a package, the pages and dates for your banner, and the states and devices to reach.',
-    icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
-  },
-  {
-    title: '3. Get approved and pay',
-    text: 'We check every ad. Once approved, pay online and get a GST invoice straight away.',
-    icon: 'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z',
-  },
-  {
-    title: '4. Track results',
-    text: 'Your ad goes live on its start date. See views, clicks and spend in your dashboard.',
-    icon: 'M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z',
-  },
-];
-
-const PLACEMENTS = [
-  {
-    name: 'Top & Mid-Page Banners',
-    tag: 'High Visibility',
-    tagClass: 'bg-amber-100 text-amber-900',
-    text: 'Full-width sponsored strips placed above or between core sections on trade, location, and hiring pages.',
-    points: [
-      'Clear "Ad" label and direct CTA link',
-      'Mobile and desktop responsive layout',
-      'Ideal for equipment, tools & trade brands',
-    ],
-    cta: 'Select Banner Placement →',
-  },
-  {
-    name: 'In-Section Sponsored Cards',
-    tag: 'Contextual',
-    tagClass: 'bg-teal-100 text-teal-900',
-    text: 'Dedicated spotlight cards inside service grids, industry listings, and city hub pages for targeted recall.',
-    points: [
-      'Aligned with active trade or city context',
-      'Supports lead or enquiry routing',
-      'Great for facility suppliers & service brands',
-    ],
-    cta: 'Select Card Placement →',
-  },
-  {
-    name: 'City & Industry Takeovers',
-    tag: 'Dedicated',
-    tagClass: 'bg-slate-100 text-slate-800',
-    text: 'Focused presence across specific metro hubs (such as Mumbai, Chennai, Bengaluru, Pune) or industrial sectors.',
-    points: [
-      'Regional or sector-specific campaign focus',
-      'Custom campaign duration & reporting',
-      'Suitable for launches & regional drives',
-    ],
-    cta: 'Select Regional Placement →',
-  },
-];
-
-const PLACEMENT_OPTIONS = [...PLACEMENTS.map((p) => p.name), 'Multi-Placement Package'];
-const DURATIONS = ['1 Month', '3 Months (Quarterly)', '6 Months', '12 Months (Annual)'];
-
-const TARGETING = [
-  {
-    title: 'Trades & Categories',
-    text: 'Reach buyers and crews across core technical categories:',
-    chipClass: 'border border-amber-200/80 bg-amber-50 text-amber-950',
-    chips: [
-      'Electrical',
-      'HVAC',
-      'Security',
-      'Civil & Mechanical',
-      'Technical Manpower',
-      'Industrial Manpower',
-    ],
-  },
-  {
-    title: 'Industry Sectors',
-    text: 'Connect with organizations operating in:',
-    chipClass: 'bg-slate-100 text-slate-700',
-    chips: [
-      'Manufacturing & Plants',
-      'Commercial Offices',
-      'Construction & Infra',
-      'Retail & Warehousing',
-      'Healthcare & Hospitality',
-    ],
-  },
-  {
-    title: 'Cities & Regions',
-    text: 'Run pan-India campaigns or focus on key city hubs:',
-    chipClass: 'border border-teal-200/80 bg-teal-50 text-teal-950',
-    chips: ['Mumbai', 'Chennai', 'Bengaluru', 'Hyderabad', 'New Delhi', 'Pune'],
-  },
-];
+const statTone: Record<string, string> = {
+  dark: 'text-slate-900',
+  teal: 'text-teal-800',
+  amber: 'text-amber-800',
+  slate: 'text-slate-700',
+};
+const tagTone: Record<string, string> = {
+  amber: 'bg-amber-100 text-amber-900',
+  teal: 'bg-teal-100 text-teal-900',
+  slate: 'bg-slate-100 text-slate-800',
+  dark: 'bg-slate-900 text-amber-400',
+};
+const chipTone: Record<string, string> = {
+  amber: 'border border-amber-200/80 bg-amber-50 text-amber-950',
+  slate: 'bg-slate-100 text-slate-700',
+  teal: 'border border-teal-200/80 bg-teal-50 text-teal-950',
+  dark: 'bg-slate-900 text-white',
+};
 
 const fieldClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none';
@@ -157,20 +53,30 @@ function scrollToId(id: string) {
  * and pay in the advertiser portal after signing up.
  */
 export default function AdvertisePage() {
-  usePageMeta(TITLE, DESCRIPTION);
+  const t = usePageText('advertise', ADVERTISE_DEFAULT);
+  if (!t) return <DesignedPageSkeleton />;
+  return <AdvertiseView t={t} />;
+}
+
+function AdvertiseView({ t }: { t: AdvertiseText }) {
+  const f = t.form;
+  const PREVIEWS = t.preview.slots;
+  const PLACEMENT_OPTIONS = [...t.placements.items.map((p) => p.name), t.placements.extraOption].filter(
+    Boolean,
+  );
   const packages = usePublicAdPackages();
   const site = useSite();
   const supportEmail = site.data?.contact?.email;
 
-  const [preview, setPreview] = useState<PreviewKey>('strip');
-  const slot = PREVIEWS[preview];
+  const [preview, setPreview] = useState(0);
+  const slot = PREVIEWS[preview] ?? PREVIEWS[0] ?? { label: '', tag: '', headline: '', copy: '', target: '' };
 
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
   const [contact, setContact] = useState('');
-  const [placement, setPlacement] = useState(PLACEMENT_OPTIONS[0]!);
-  const [targeting, setTargeting] = useState('Pan-India Targeting · Web & Mobile');
-  const [duration, setDuration] = useState('3 Months (Quarterly)');
+  const [placement, setPlacement] = useState(PLACEMENT_OPTIONS[0] ?? '');
+  const [targeting, setTargeting] = useState(f.defaultTargeting);
+  const [duration, setDuration] = useState(f.defaultDuration || (f.durations[0] ?? ''));
   const [notes, setNotes] = useState('');
   const [sent, setSent] = useState<string | null>(null);
 
@@ -212,14 +118,13 @@ export default function AdvertisePage() {
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
             <div className="lg:col-span-6">
               <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/80 bg-amber-50 px-3.5 py-1 text-xs font-semibold text-amber-900">
-                B2B &amp; Trade Advertising
+                {t.hero.badge}
               </div>
               <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:leading-[1.12]">
-                Advertise on <span className="text-amber-700">BijliWala360</span>
+                {highlight(t.hero.title, 'text-amber-700')}
               </h1>
               <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
-                Put your equipment, switchgear, pumps, HVAC systems, safety supplies, or trade services in
-                front of <strong>decision-makers, facility teams, and technical crews</strong> across India.
+                {highlight(t.hero.lead, 'font-bold')}
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-3.5">
                 <button
@@ -227,7 +132,7 @@ export default function AdvertisePage() {
                   onClick={() => scrollToId('campaign-form')}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-6 py-3.5 text-sm font-bold text-slate-950 shadow-sm transition hover:bg-amber-400"
                 >
-                  <span>Request Media Kit &amp; Quote</span>
+                  <span>{t.hero.formButton}</span>
                   <svg
                     aria-hidden="true"
                     className="h-4 w-4"
@@ -243,16 +148,15 @@ export default function AdvertisePage() {
                   to={SIGN_UP}
                   className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3.5 text-sm font-bold text-slate-800 transition hover:bg-slate-50"
                 >
-                  Start advertising
+                  {t.hero.signUpLabel}
                 </Link>
               </div>
               <ul className="mt-7 grid grid-cols-3 gap-3">
-                {STATS.map((s) => (
-                  <li
-                    key={s.value}
-                    className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm"
-                  >
-                    <div className={`text-sm font-extrabold ${s.valueClass}`}>{s.value}</div>
+                {t.hero.stats.map((s, i) => (
+                  <li key={i} className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm">
+                    <div className={`text-sm font-extrabold ${statTone[s.tone] ?? statTone.dark}`}>
+                      {s.value}
+                    </div>
                     <div className="mt-0.5 text-[11px] text-slate-500">{s.text}</div>
                   </li>
                 ))}
@@ -263,10 +167,10 @@ export default function AdvertisePage() {
               <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-md">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Live Placement Preview
+                    {t.preview.title}
                   </span>
                   <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
-                    Interactive Mockup
+                    {t.preview.badge}
                   </span>
                 </div>
                 <div
@@ -275,7 +179,7 @@ export default function AdvertisePage() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="rounded bg-slate-900 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-400">
-                      Ad · Sponsored
+                      {t.preview.adLabel}
                     </span>
                     <span className="text-[11px] font-semibold text-teal-800">{slot.tag}</span>
                   </div>
@@ -287,7 +191,7 @@ export default function AdvertisePage() {
                       aria-hidden="true"
                       className="rounded-xl bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950"
                     >
-                      Enquire Now →
+                      {t.preview.enquireLabel}
                     </span>
                   </div>
                 </div>
@@ -296,7 +200,7 @@ export default function AdvertisePage() {
                   aria-label="Preview a placement"
                   className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3"
                 >
-                  {(Object.keys(PREVIEWS) as PreviewKey[]).map((k) => (
+                  {PREVIEWS.map((p, k) => (
                     <button
                       key={k}
                       type="button"
@@ -306,7 +210,7 @@ export default function AdvertisePage() {
                         preview === k ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-slate-50'
                       }`}
                     >
-                      {PREVIEWS[k].label}
+                      {p.label}
                     </button>
                   ))}
                 </div>
@@ -322,20 +226,18 @@ export default function AdvertisePage() {
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
-                Advertiser Onboarding
+                {t.steps.eyebrow}
               </span>
               <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-                How it works
+                {t.steps.title}
               </h2>
             </div>
-            <p className="text-xs text-slate-500">
-              From registration and creative review to live delivery and dashboard analytics.
-            </p>
+            <p className="text-xs text-slate-500">{t.steps.intro}</p>
           </div>
           <ol className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {STEPS.map((s) => (
+            {t.steps.items.map((s, i) => (
               <li
-                key={s.title}
+                key={i}
                 className="flex flex-col rounded-3xl border border-slate-200/90 bg-white p-6 shadow-sm transition hover:border-amber-400/80 hover:shadow-md"
               >
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-100/85 text-amber-950 ring-1 ring-amber-200/70">
@@ -347,7 +249,11 @@ export default function AdvertisePage() {
                     strokeWidth="2"
                     viewBox="0 0 24 24"
                   >
-                    <path strokeLinecap="round" strokeLinejoin="round" d={s.icon} />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d={STEP_ICONS[s.icon] ?? STEP_ICONS.register}
+                    />
                   </svg>
                 </div>
                 <h3 className="mt-5 text-base font-extrabold tracking-tight text-slate-900">{s.title}</h3>
@@ -363,31 +269,30 @@ export default function AdvertisePage() {
         <div className={container}>
           <div className="max-w-2xl">
             <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
-              Placement Formats
+              {t.placements.eyebrow}
             </span>
             <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-              Where Your Brand Appears
+              {t.placements.title}
             </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Clean, high-visibility placements integrated across service, industry, location, and hiring
-              pages.
-            </p>
+            <p className="mt-2 text-sm text-slate-600">{t.placements.intro}</p>
           </div>
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {PLACEMENTS.map((p) => (
+            {t.placements.items.map((p, i) => (
               <article
-                key={p.name}
+                key={i}
                 className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-amber-400/80 hover:shadow-md"
               >
                 <div>
-                  <span className={`rounded-full px-3 py-1 text-[11px] font-bold ${p.tagClass}`}>
+                  <span
+                    className={`rounded-full px-3 py-1 text-[11px] font-bold ${tagTone[p.tone] ?? tagTone.slate}`}
+                  >
                     {p.tag}
                   </span>
                   <h3 className="mt-4 text-lg font-extrabold text-slate-900">{p.name}</h3>
                   <p className="mt-2 text-xs leading-relaxed text-slate-600">{p.text}</p>
                   <ul className="mt-4 space-y-1.5 text-xs text-slate-600">
-                    {p.points.map((pt) => (
-                      <li key={pt}>
+                    {p.points.map((pt, j) => (
+                      <li key={j}>
                         <span aria-hidden="true">• </span>
                         {pt}
                       </li>
@@ -414,23 +319,24 @@ export default function AdvertisePage() {
         <div className={container}>
           <div className="max-w-2xl">
             <span className="text-xs font-bold uppercase tracking-wider text-teal-800">
-              Audience &amp; Targeting
+              {t.targeting.eyebrow}
             </span>
             <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-              Target by Trade, Industry &amp; City
+              {t.targeting.title}
             </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Align your message with the exact trades, industries, and locations your business serves.
-            </p>
+            <p className="mt-2 text-sm text-slate-600">{t.targeting.intro}</p>
           </div>
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {TARGETING.map((t) => (
-              <div key={t.title} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h3 className="text-base font-bold text-slate-900">{t.title}</h3>
-                <p className="mt-1.5 text-xs text-slate-600">{t.text}</p>
+            {t.targeting.groups.map((g, i) => (
+              <div key={i} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h3 className="text-base font-bold text-slate-900">{g.title}</h3>
+                <p className="mt-1.5 text-xs text-slate-600">{g.text}</p>
                 <ul className="mt-4 flex flex-wrap gap-1.5">
-                  {t.chips.map((c) => (
-                    <li key={c} className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${t.chipClass}`}>
+                  {g.chips.map((c, j) => (
+                    <li
+                      key={j}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${chipTone[g.tone] ?? chipTone.slate}`}
+                    >
                       {c}
                     </li>
                   ))}
@@ -446,20 +352,22 @@ export default function AdvertisePage() {
         <div className={container}>
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-amber-800">Pricing</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                {t.packages.eyebrow}
+              </span>
               <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-                Packages
+                {t.packages.title}
               </h2>
             </div>
-            <p className="text-xs text-slate-500">Prices are before GST.</p>
+            <p className="text-xs text-slate-500">{t.packages.note}</p>
           </div>
           {packages.isLoading ? (
             <p role="status" className="mt-8 text-sm text-slate-500">
-              Loading packages…
+              {t.packages.loading}
             </p>
           ) : (packages.data ?? []).length === 0 ? (
             <p className="mt-8 rounded-2xl border border-slate-200 bg-slate-50 p-6 text-sm text-slate-600">
-              New packages are coming soon. Register now and we will let you know.
+              {t.packages.empty}
             </p>
           ) : (
             <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -478,13 +386,11 @@ export default function AdvertisePage() {
                   </p>
                   {p.minBudgetPaise ? (
                     <p className="mt-1 text-xs text-slate-500">
-                      Minimum budget {formatMoney(p.minBudgetPaise)}
+                      {t.packages.minBudgetLabel} {formatMoney(p.minBudgetPaise)}
                     </p>
                   ) : null}
                   {p.exclusive && (
-                    <p className="mt-1 text-xs font-semibold text-slate-800">
-                      Exclusive: no other advertiser on your days.
-                    </p>
+                    <p className="mt-1 text-xs font-semibold text-slate-800">{t.packages.exclusiveNote}</p>
                   )}
                 </article>
               ))}
@@ -494,7 +400,7 @@ export default function AdvertisePage() {
             to={SIGN_UP}
             className="mt-8 inline-flex items-center gap-1.5 text-sm font-bold text-amber-800 hover:text-amber-900"
           >
-            Create your advertiser account <span aria-hidden="true">→</span>
+            {t.packages.signUpLabel} <span aria-hidden="true">→</span>
           </Link>
         </div>
       </section>
@@ -507,16 +413,9 @@ export default function AdvertisePage() {
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
           <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-md sm:p-10">
             <div className="border-b border-slate-100 pb-5">
-              <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
-                Advertiser Inquiry
-              </span>
-              <h2 className="mt-1 text-2xl font-extrabold text-slate-900">
-                Plan Your Campaign on BijliWala360
-              </h2>
-              <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-                Share your business details, preferred placement, and target regions to receive a media
-                proposal with GST billing details.
-              </p>
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-800">{f.eyebrow}</span>
+              <h2 className="mt-1 text-2xl font-extrabold text-slate-900">{f.title}</h2>
+              <p className="mt-1 text-xs text-slate-600 sm:text-sm">{f.intro}</p>
             </div>
             <form
               aria-label="Campaign inquiry"
@@ -525,14 +424,14 @@ export default function AdvertisePage() {
             >
               <div>
                 <label htmlFor="ad-name" className={labelClass}>
-                  Your Name *
+                  {f.nameLabel}
                 </label>
                 <input
                   id="ad-name"
                   required
                   maxLength={120}
                   autoComplete="name"
-                  placeholder="e.g. Rajesh Kulkarni"
+                  placeholder={f.namePlaceholder}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className={fieldClass}
@@ -540,14 +439,14 @@ export default function AdvertisePage() {
               </div>
               <div>
                 <label htmlFor="ad-company" className={labelClass}>
-                  Company / Brand Name *
+                  {f.companyLabel}
                 </label>
                 <input
                   id="ad-company"
                   required
                   maxLength={120}
                   autoComplete="organization"
-                  placeholder="e.g. Bharat Switchgear & Controls"
+                  placeholder={f.companyPlaceholder}
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
                   className={fieldClass}
@@ -555,13 +454,13 @@ export default function AdvertisePage() {
               </div>
               <div>
                 <label htmlFor="ad-contact" className={labelClass}>
-                  Work Email or Mobile (+91) *
+                  {f.contactLabel}
                 </label>
                 <input
                   id="ad-contact"
                   required
                   maxLength={120}
-                  placeholder="name@company.com or +91 98XXXXXXXX"
+                  placeholder={f.contactPlaceholder}
                   value={contact}
                   onChange={(e) => setContact(e.target.value)}
                   className={fieldClass}
@@ -569,7 +468,7 @@ export default function AdvertisePage() {
               </div>
               <div>
                 <label htmlFor="ad-placement" className={labelClass}>
-                  Preferred Placement *
+                  {f.placementLabel}
                 </label>
                 <select
                   id="ad-placement"
@@ -586,7 +485,7 @@ export default function AdvertisePage() {
               </div>
               <div>
                 <label htmlFor="ad-targeting" className={labelClass}>
-                  Target States, Cities &amp; Devices
+                  {f.targetingLabel}
                 </label>
                 <input
                   id="ad-targeting"
@@ -598,7 +497,7 @@ export default function AdvertisePage() {
               </div>
               <div>
                 <label htmlFor="ad-duration" className={labelClass}>
-                  Campaign Dates &amp; Duration
+                  {f.durationLabel}
                 </label>
                 <select
                   id="ad-duration"
@@ -606,7 +505,7 @@ export default function AdvertisePage() {
                   onChange={(e) => setDuration(e.target.value)}
                   className={fieldClass}
                 >
-                  {DURATIONS.map((d) => (
+                  {f.durations.map((d) => (
                     <option key={d} value={d}>
                       {d}
                     </option>
@@ -615,27 +514,25 @@ export default function AdvertisePage() {
               </div>
               <div className="sm:col-span-2">
                 <label htmlFor="ad-notes" className={labelClass}>
-                  What You Sell, Target Pages &amp; Notes
+                  {f.notesLabel}
                 </label>
                 <textarea
                   id="ad-notes"
                   rows={3}
                   maxLength={2000}
-                  placeholder="Tell us what you sell, preferred pages/dates, target states or devices, and desired landing URL..."
+                  placeholder={f.notesPlaceholder}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   className={fieldClass}
                 />
               </div>
               <div className="flex flex-col justify-between gap-4 pt-2 sm:col-span-2 sm:flex-row sm:items-center">
-                <p className="text-xs text-slate-500">
-                  GST-compliant invoices issued upon approval and payment.
-                </p>
+                <p className="text-xs text-slate-500">{f.note}</p>
                 <button
                   type="submit"
                   className="rounded-xl bg-amber-500 px-7 py-3 text-sm font-bold text-slate-950 shadow-sm transition hover:bg-amber-400"
                 >
-                  Submit Campaign Inquiry
+                  {f.button}
                 </button>
               </div>
             </form>
@@ -647,7 +544,7 @@ export default function AdvertisePage() {
                 <div className="font-bold">Campaign Inquiry Ready</div>
                 <p className="mt-1 text-xs text-emerald-900">{sent}</p>
                 <Link to={SIGN_UP} className="mt-2 inline-flex text-xs font-bold text-emerald-900 underline">
-                  Create your advertiser account →
+                  {f.signUpLabel}
                 </Link>
               </div>
             )}

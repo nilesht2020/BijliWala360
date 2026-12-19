@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { categoryImage, type CategoryCardData } from '@/components/marketing/service-category-card';
 import { DEFAULT_SERVICE_EXTRA, SERVICE_CARD_EXTRAS } from '@/content/home';
+import { useHomeText } from './home-text';
 import { InFeedSponsoredCard } from './sponsored';
 
 const VISIBLE = 4;
@@ -25,6 +26,7 @@ export function ServicesCarousel({
   /** Header search term; shows the full catalogue filtered by it. */
   search: string;
 }) {
+  const t = useHomeText().services;
   const [offset, setOffset] = useState(0);
   const [showAll, setShowAll] = useState(false);
   const term = search.trim().toLowerCase();
@@ -51,16 +53,11 @@ export function ServicesCarousel({
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-700">
-              Starter &amp; Enterprise Catalogue
-            </span>
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-700">{t.eyebrow}</span>
             <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-              Explore Technical Trades &amp; Field Services
+              {t.title}
             </h2>
-            <p className="mt-2 max-w-2xl text-sm text-slate-600">
-              Book verified individual specialists and crews by shift, day, or monthly contract across core
-              facility trades.
-            </p>
+            <p className="mt-2 max-w-2xl text-sm text-slate-600">{t.intro}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -88,7 +85,7 @@ export function ServicesCarousel({
               onClick={() => setShowAll((v) => !v)}
               className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800"
             >
-              <span>{expanded ? 'Show Fewer' : 'View All Services'}</span>
+              <span>{expanded ? t.showFewer : t.showAll}</span>
               <span aria-hidden>{expanded ? '↑' : '→'}</span>
             </button>
           </div>
@@ -114,9 +111,7 @@ export function ServicesCarousel({
           </div>
         ) : (
           <div className="mt-8 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600">
-            {term
-              ? 'No matching services. Try a different search term.'
-              : 'Our service catalogue is being set up. Request a quote and our team will help you directly.'}
+            {term ? t.noMatch : t.empty}
           </div>
         )}
 

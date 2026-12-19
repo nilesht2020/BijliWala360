@@ -2,12 +2,16 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePageMeta } from '@/components/cms/blocks';
+import { SiteLink } from '@/components/cms/site-link';
 import { useActiveCity } from '@/components/marketing/city-picker';
 import { quoteHandoffUrl, toE164India } from '@/components/marketing/home/quote-desk';
 import type { CategoryCardData } from '@/components/marketing/service-category-card';
-import { ELECTRICAL_CATEGORY_SLUG, ELECTRICAL_ROLES, ENGAGEMENT_DURATIONS } from '@/content/electrical';
+import { ELECTRICAL_CATEGORY_SLUG } from '@/content/electrical';
 import { FALLBACK_CATEGORIES } from '@/content/home';
-import { INDUSTRIES } from '@/content/industries';
+import { ELECTRICAL_DEFAULT } from '@/content/site/pages/electrical-services';
+import { INDUSTRIES_DEFAULT } from '@/content/site/pages/industries';
+import { SERVICE_ENQUIRY_DEFAULT } from '@/content/site/pages/service-enquiry';
+import { DesignedPageSkeleton, usePageTextData } from '@/features/cms/page-text';
 import { api } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-client';
 
@@ -19,70 +23,7 @@ const labelClass = 'mb-1 block text-xs font-semibold text-slate-700';
 /** Which page sent the visitor here (`?for=`); it decides the heading, fields and wording. */
 type Variant = 'service' | 'industry' | 'electrical';
 
-interface VariantCopy {
-  title: string;
-  description: string;
-  eyebrow: string;
-  heading: string;
-  intro?: string;
-  back: { label: string; href: string };
-  namePlaceholder: string;
-  locationLabel: string;
-  headcountLabel: string;
-  defaultHeadcount: string;
-  notesLabel: string;
-  notesPlaceholder: string;
-  submit: string;
-}
-
-const COPY: Record<Variant, VariantCopy> = {
-  service: {
-    title: 'Request a Quote for Your Site',
-    description:
-      'Tell us the trade, site location, headcount and start date to get a quotation for verified technical manpower.',
-    eyebrow: 'Service Enquiry',
-    heading: 'Request a Quote for Your Site',
-    back: { label: 'All services', href: '/services' },
-    namePlaceholder: 'e.g. Metro Commercial Sites',
-    locationLabel: 'Site Location / City & PIN *',
-    headcountLabel: 'People Needed',
-    defaultHeadcount: '2',
-    notesLabel: 'Shift Timings, Working Days & Work Scope',
-    notesPlaceholder: 'Share shift hours, working days, or specific technical skills required...',
-    submit: 'Continue to Quotation →',
-  },
-  industry: {
-    title: 'Industry Quote Request',
-    description: 'Share your sector, trade roles, headcount and site location to get a quotation.',
-    eyebrow: 'Industry Quote Request',
-    heading: 'Need Technical Manpower for Your Industry?',
-    intro: 'Share your sector, trade roles, headcount, and site location to get started.',
-    back: { label: 'All industries', href: '/industries' },
-    namePlaceholder: 'e.g. Western Industrial & Facilities',
-    locationLabel: 'Site City / PIN *',
-    headcountLabel: 'Estimated Headcount',
-    defaultHeadcount: '4',
-    notesLabel: 'Required Trades & Shift Details',
-    notesPlaceholder: 'e.g. Electricians, panel technicians, plumbers, HVAC or shift support...',
-    submit: 'Submit Industry Quote Request',
-  },
-  electrical: {
-    title: 'Electrical Manpower Enquiry',
-    description: 'Tell us the electrical role, headcount and dates to get a quotation.',
-    eyebrow: 'Electrical Manpower Enquiry',
-    heading: 'Need skilled people on site?',
-    intro:
-      'Tell us the trade, headcount and dates. Our team sends a quotation, usually within one working day.',
-    back: { label: 'Electrical services', href: '/electrical-services' },
-    namePlaceholder: 'e.g. Bharat Electrical & Infra',
-    locationLabel: 'Site Location *',
-    headcountLabel: 'Headcount Needed *',
-    defaultHeadcount: '2',
-    notesLabel: 'Site Scope, Shift Timings or Licence Requirements',
-    notesPlaceholder: 'Mention LT/MCC panel details, shift hours, working days, or licence requirements...',
-    submit: 'Request a quote',
-  },
-};
+type EnquiryText = typeof SERVICE_ENQUIRY_DEFAULT;
 
 function variantOf(value: string | null): Variant {
   return value === 'industry' || value === 'electrical' ? value : 'service';
@@ -98,8 +39,38 @@ function variantOf(value: string | null): Variant {
 export default function ServiceEnquiryPage() {
   const [params] = useSearchParams();
   const variant = variantOf(params.get('for'));
-  const copy = COPY[variant];
-  usePageMeta(copy.title, copy.description);
+  const t = usePageTextData('service-enquiry', SERVICE_ENQUIRY_DEFAULT);
+  // The electrical roles and industry sectors are those edited on their own pages.
+  const electrical = usePageTextData('electrical-services', ELECTRICAL_DEFAULT);
+  const industries = usePageTextData('industries', INDUSTRIES_DEFAULT);
+  const copy = t?.variants[variant];
+  usePageMeta(copy?.title, copy?.description);
+  if (!t || !electrical || !industries) return <DesignedPageSkeleton />;
+  return (
+    <ServiceEnquiryView
+      key={variant}
+      t={t}
+      variant={variant}
+      roles={electrical.roles.items}
+      sectors={industries.sectors.items}
+    />
+  );
+}
+
+function ServiceEnquiryView({
+  t,
+  variant,
+  roles: ELECTRICAL_ROLES,
+  sectors: INDUSTRIES,
+}: {
+  t: EnquiryText;
+  variant: Variant;
+  roles: (typeof ELECTRICAL_DEFAULT)['roles']['items'];
+  sectors: (typeof INDUSTRIES_DEFAULT)['sectors']['items'];
+}) {
+  const [params] = useSearchParams();
+  const copy = t.variants[variant];
+  const c = t.common;
   const navigate = useNavigate();
   const { city } = useActiveCity();
   const categories = useQuery({
@@ -117,13 +88,13 @@ export default function ServiceEnquiryPage() {
   const [trade, setTrade] = useState(params.get('trade') ?? '');
   const [industry, setIndustry] = useState(() => {
     const id = params.get('industry');
-    return INDUSTRIES.some((i) => i.id === id) ? id! : INDUSTRIES[0]!.id;
+    return INDUSTRIES.some((i) => i.id === id) ? id! : (INDUSTRIES[0]?.id ?? '');
   });
   const [role, setRole] = useState(() => {
     const r = params.get('role');
-    return ELECTRICAL_ROLES.some((x) => x.role === r) ? r! : ELECTRICAL_ROLES[0]!.role;
+    return ELECTRICAL_ROLES.some((x) => x.role === r) ? r! : (ELECTRICAL_ROLES[0]?.role ?? '');
   });
-  const [duration, setDuration] = useState<string>('Monthly');
+  const [duration, setDuration] = useState<string>(c.defaultDuration || (c.durations[0] ?? ''));
   const [location, setLocation] = useState(city);
   const [people, setPeople] = useState(copy.defaultHeadcount);
   const [startDate, setStartDate] = useState('');
@@ -151,7 +122,7 @@ export default function ServiceEnquiryPage() {
     setMobileError('');
     const context =
       variant === 'industry'
-        ? [`Industry: ${INDUSTRIES.find((i) => i.id === industry)!.sector}`]
+        ? [`Industry: ${INDUSTRIES.find((i) => i.id === industry)?.sector ?? industry}`]
         : variant === 'electrical'
           ? [`Role: ${role}`, `Engagement: ${duration}`]
           : [];
@@ -173,12 +144,12 @@ export default function ServiceEnquiryPage() {
     <div className="bg-white text-slate-900">
       <section className="bg-gradient-to-b from-slate-50 via-white to-white py-12 lg:py-16">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-          <Link
-            to={copy.back.href}
+          <SiteLink
+            href={copy.back.href}
             className="mb-5 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900"
           >
             <span aria-hidden="true">←</span> {copy.back.label}
-          </Link>
+          </SiteLink>
           <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-md sm:p-10">
             <div className="flex flex-col justify-between gap-2 border-b border-slate-100 pb-5 sm:flex-row sm:items-center">
               <div>
@@ -189,9 +160,7 @@ export default function ServiceEnquiryPage() {
                 {copy.intro && <p className="mt-1 text-xs text-slate-600 sm:text-sm">{copy.intro}</p>}
               </div>
               {variant === 'service' && (
-                <span className="text-xs font-medium text-slate-500">
-                  Next: confirm site details &amp; submit
-                </span>
+                <span className="text-xs font-medium text-slate-500">{c.serviceNextNote}</span>
               )}
             </div>
 
@@ -202,7 +171,7 @@ export default function ServiceEnquiryPage() {
             >
               <div>
                 <label htmlFor="sq-name" className={labelClass}>
-                  Company / Full Name *
+                  {c.nameLabel}
                 </label>
                 <input
                   id="sq-name"
@@ -216,14 +185,14 @@ export default function ServiceEnquiryPage() {
               </div>
               <div>
                 <label htmlFor="sq-mobile" className={labelClass}>
-                  Mobile Number (+91) *
+                  {c.mobileLabel}
                 </label>
                 <input
                   id="sq-mobile"
                   type="tel"
                   required
                   autoComplete="tel"
-                  placeholder="+91 98XXXXXXXX"
+                  placeholder={c.mobilePlaceholder}
                   value={mobile}
                   aria-invalid={Boolean(mobileError)}
                   aria-describedby={mobileError ? 'sq-mobile-error' : undefined}
@@ -240,7 +209,7 @@ export default function ServiceEnquiryPage() {
               {variant === 'service' && (
                 <div>
                   <label htmlFor="sq-trade" className={labelClass}>
-                    Trade / Service *
+                    {c.tradeLabel}
                   </label>
                   <select
                     id="sq-trade"
@@ -260,7 +229,7 @@ export default function ServiceEnquiryPage() {
               {variant === 'industry' && (
                 <div>
                   <label htmlFor="sq-industry" className={labelClass}>
-                    Industry Sector *
+                    {c.industryLabel}
                   </label>
                   <select
                     id="sq-industry"
@@ -280,7 +249,7 @@ export default function ServiceEnquiryPage() {
                 <>
                   <div>
                     <label htmlFor="sq-role" className={labelClass}>
-                      Electrical Role Required *
+                      {c.roleLabel}
                     </label>
                     <select
                       id="sq-role"
@@ -289,7 +258,7 @@ export default function ServiceEnquiryPage() {
                       className={fieldClass}
                     >
                       {ELECTRICAL_ROLES.map((r) => (
-                        <option key={r.role} value={r.role}>
+                        <option key={`${r.role}-${r.scope}`} value={r.role}>
                           {r.role} ({r.scope.replace(/\.$/, '')})
                         </option>
                       ))}
@@ -297,7 +266,7 @@ export default function ServiceEnquiryPage() {
                   </div>
                   <div>
                     <label htmlFor="sq-duration" className={labelClass}>
-                      Engagement Duration
+                      {c.durationLabel}
                     </label>
                     <select
                       id="sq-duration"
@@ -305,7 +274,7 @@ export default function ServiceEnquiryPage() {
                       onChange={(e) => setDuration(e.target.value)}
                       className={fieldClass}
                     >
-                      {ENGAGEMENT_DURATIONS.map((d) => (
+                      {c.durations.map((d) => (
                         <option key={d} value={d}>
                           {d}
                         </option>
@@ -348,7 +317,7 @@ export default function ServiceEnquiryPage() {
               </div>
               <div>
                 <label htmlFor="sq-date" className={labelClass}>
-                  {variant === 'electrical' ? 'Start Date *' : 'Start Date'}
+                  {variant === 'electrical' ? c.startDateRequiredLabel : c.startDateLabel}
                 </label>
                 <input
                   id="sq-date"
@@ -375,13 +344,13 @@ export default function ServiceEnquiryPage() {
               </div>
               <div className="flex flex-col justify-between gap-4 pt-2 sm:col-span-2 sm:flex-row sm:items-center">
                 <p className="text-xs text-slate-500">
-                  By continuing, you agree to our{' '}
+                  {c.agreementBefore}{' '}
                   <Link to="/terms-and-conditions" className="underline hover:text-slate-800">
-                    Terms &amp; Conditions
+                    {c.termsLabel}
                   </Link>{' '}
-                  and{' '}
+                  {c.agreementJoin}{' '}
                   <Link to="/privacy-policy" className="underline hover:text-slate-800">
-                    Privacy Policy
+                    {c.privacyLabel}
                   </Link>
                   .
                 </p>
