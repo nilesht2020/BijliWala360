@@ -1,3 +1,4 @@
+import { SITE_CONTENT_KEYS } from '@bijliwala/contracts';
 import { CmsService } from '../../src/modules/cms/cms.service';
 import { CmsModule } from '../../src/modules/cms/cms.module';
 import { SEED_MENUS } from '../../src/modules/cms/seed-pages';
@@ -524,13 +525,11 @@ describe('Geography masters and CMS', () => {
         },
       };
       const list = await t.http().get(api('/admin/cms/site-content')).set(bearer(editor)).expect(200);
-      expect(list.body.data.map((r: { key: string }) => r.key)).toEqual([
-        'header-footer',
-        'privacy-policy',
-        'terms-and-conditions',
-        'refund-policy',
-        'blog',
-      ]);
+      expect(list.body.data.map((r: { key: string }) => r.key)).toEqual([...SITE_CONTENT_KEYS]);
+      expect(list.body.data.find((r: { key: string }) => r.key === 'about')).toMatchObject({
+        label: 'About',
+        path: '/about',
+      });
       expect(list.body.data.every((r: { customised: boolean }) => !r.customised)).toBe(true);
       const unsaved = await t.http().get(api('/public/site-content/privacy-policy')).expect(200);
       expect(unsaved.body.data).toMatchObject({ key: 'privacy-policy', data: null, version: 0 });
@@ -621,6 +620,54 @@ describe('Geography masters and CMS', () => {
         'cms.content.update',
         'cms.content.update',
       ]);
+    });
+
+    it('saves the text of a designed page such as About, checking links and keeping text plain', async () => {
+      const about = {
+        seo: { title: '  About us  ', description: 'Who we are' },
+        hero: { title: 'About <b>BijliWala360</b>', primaryCta: { label: 'Hire', href: '/request-a-quote' } },
+        trades: ['Electricians', 'Plumbers'],
+        pillars: [{ title: 'Verification first', text: 'Checked', icon: 'shield' }],
+      };
+      await t.http().put(api('/admin/cms/site-content/about')).set(bearer(editor)).send(about).expect(403);
+      const saved = await t
+        .http()
+        .put(api('/admin/cms/site-content/about'))
+        .set(bearer(publisher))
+        .set('If-Match', '0')
+        .send(about)
+        .expect(200);
+      expect(saved.body.data.version).toBe(1);
+      // Text is trimmed but never treated as HTML: the page renders it as text.
+      expect(saved.body.data.data.seo.title).toBe('About us');
+      expect(saved.body.data.data.hero.title).toBe('About <b>BijliWala360</b>');
+      const live = await t.http().get(api('/public/site-content/about')).expect(200);
+      expect(live.body.data.data.trades).toEqual(['Electricians', 'Plumbers']);
+      // Search engines get the designed page's title, never a CMS page published at the same address.
+      const cms = t.app.get(CmsService);
+      const snap = await cms.seoSnapshot('/about');
+      expect(snap?.head).toContain('<title>About us');
+      expect(snap?.head).toContain('content="Who we are"');
+      expect(snap?.body).toBe('');
+
+      for (const bad of [
+        { ...about, hero: { ...about.hero, primaryCta: { label: 'x', href: 'javascript:alert(1)' } } },
+        { ...about, hero: null },
+        { ...about, 'bad key': 'x' },
+        [about],
+      ]) {
+        const r = await t
+          .http()
+          .put(api('/admin/cms/site-content/about'))
+          .set(bearer(publisher))
+          .send(bad)
+          .expect(400);
+        expect(r.body.error.code).toBe('VALIDATION_FAILED');
+      }
+      await t.http().delete(api('/admin/cms/site-content/about')).set(bearer(publisher)).expect(200);
+      const back = await t.http().get(api('/public/site-content/about')).expect(200);
+      expect(back.body.data).toMatchObject({ data: null, version: 0 });
+      expect(await cms.seoSnapshot('/how-it-works')).toBeNull();
     });
 
     it('refreshes never-edited starter menus on seed but keeps admin-edited ones', async () => {

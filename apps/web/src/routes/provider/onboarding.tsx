@@ -47,6 +47,7 @@ import {
 import { useAuth } from '@/app/auth';
 import { usePageMeta } from '@/components/cms/blocks';
 import { ALL_STATES_UTS } from '@/content/home';
+import { ApiErrorAlert } from '@/components/forms/api-error-alert';
 import { FileUpload } from '@/components/forms/file-upload';
 import { applyServerErrors, FormField } from '@/components/forms/form-field';
 import { EmptyState, PageHeader, StatusBadge } from '@/components/layout/page-parts';
@@ -85,13 +86,39 @@ import {
   useRegistrationMutations,
   useSkills,
   useVendorMutations,
-  type PaymentPrefill,
 } from '@/features/providers/api';
 import type { ApiError } from '@/lib/api-client';
 import { formatMobile, formatMoney, humanize } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /* =============================================================== shared pieces */
+
+/** Names the registration form uses for server field paths, so error boxes match the labels on screen. */
+const PROFILE_LABELS: Record<string, string> = {
+  fullName: 'Full name',
+  dob: 'Date of birth',
+  address: 'Address',
+  currentAddress: 'Current address',
+  serviceLocation: 'Service location',
+  radiusKm: 'Service radius (km)',
+  experienceYears: 'Years of experience',
+  categoryIds: 'Trade / Skill Categories',
+  'identity.idType': 'ID type',
+  'identity.idNumber': 'ID number',
+  identity: 'Identity',
+  skills: 'Skills',
+  skillId: 'Skill',
+  accountNumber: 'Account number',
+  ifsc: 'IFSC code',
+  holderName: 'Account holder name',
+  emergencyContact: 'Emergency contact',
+  workPreferences: 'Work preferences',
+  experience: 'Work experience',
+  pan: 'PAN',
+  gstin: 'GSTIN',
+  legalName: 'Legal name',
+  registeredAddress: 'Registered address',
+};
 
 /** A numbered registration card (approved BijliWala360 design). `of` shows "Step n of N". */
 function Section({
@@ -162,7 +189,7 @@ const STATUS_COPY: Partial<
   DRAFT: { tone: 'info', text: 'Complete the steps below, then submit your registration for verification.' },
   PENDING_PAYMENT: {
     tone: 'warning',
-    text: 'Your registration is submitted. It goes to verification as soon as the fee is received.',
+    text: 'Your registration is awaiting payment. Complete the fee payment before an administrator can approve it.',
   },
   PENDING_VERIFICATION: {
     tone: 'info',
@@ -192,6 +219,7 @@ function StatusBanner({
 }) {
   const copy = STATUS_COPY[status];
   const lastDecision = registration?.verification.decisions.at(-1);
+  const feeUnpaid = registration?.payment.status === 'UNPAID' && (registration.plan?.totalPaise ?? 0) > 0;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
@@ -199,6 +227,12 @@ function StatusBanner({
         <StatusBadge status={status} />
       </div>
       {copy && <Alert tone={copy.tone}>{copy.text}</Alert>}
+      {status === 'PENDING_VERIFICATION' && feeUnpaid && (
+        <Alert tone="warning">
+          Your application is in the verification queue. The registration fee is unpaid and must be received
+          before approval.
+        </Alert>
+      )}
       {status === 'CHANGES_REQUESTED' && registration?.verification.changesRequested && (
         <Alert tone="warning">Reviewer note: {registration.verification.changesRequested.comment}</Alert>
       )}
@@ -642,7 +676,7 @@ function PlanAndPayment({
           .
         </Alert>
       )}
-      {error && <Alert>{error.message}</Alert>}
+      <ApiErrorAlert error={error} />
     </div>
   );
 }
@@ -723,12 +757,7 @@ function SubmitPanel({
       >
         {label}
       </Button>
-      {err && (
-        <Alert>
-          {err.message}
-          {err.details.length ? `: ${err.details.map((d) => d.message ?? d.field).join(', ')}` : ''}
-        </Alert>
-      )}
+      <ApiErrorAlert error={err} labels={PROFILE_LABELS} />
     </div>
   );
 }
@@ -752,6 +781,14 @@ const ui = {
     'inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800',
 };
 
+function RequiredMark() {
+  return (
+    <span aria-hidden="true" className="ml-0.5 text-destructive">
+      *
+    </span>
+  );
+}
+
 /** Plain label + control pair in the registration design. */
 function Field({
   id,
@@ -773,7 +810,7 @@ function Field({
     <div className={cn('flex flex-col gap-1.5', className)}>
       <Label htmlFor={id} className={wp ? ui.wpLabel : ui.label}>
         {label}
-        {required && ' *'}
+        {required && <RequiredMark />}
       </Label>
       {children}
     </div>
@@ -798,11 +835,22 @@ function SaveButton({
 }
 
 /** Small visible label above a control in a repeating row (qualifications, skills). */
-function RowField({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+function RowField({
+  id,
+  label,
+  required,
+  children,
+}: {
+  id: string;
+  label: string;
+  required?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <label htmlFor={id} className="text-[11px] font-semibold text-slate-600">
         {label}
+        {required && <RequiredMark />}
       </label>
       {children}
     </div>
@@ -1155,7 +1203,7 @@ function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; dis
           </Select>
         )}
       />
-      <Field id="langs" label="Languages Known">
+      <Field id="langs" label="Languages Known" required>
         <Input
           id="langs"
           placeholder="e.g. Hindi, English, Marathi"
@@ -1222,7 +1270,7 @@ function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; dis
         )}
       />
       <fieldset className="sm:col-span-2">
-        <legend className={cn(ui.label, 'mb-2')}>Bank Account Type *</legend>
+        <legend className={cn(ui.label, 'mb-2')}>Bank Account Type</legend>
         <div className="flex flex-wrap gap-3">
           {BANK_ACCOUNT_TYPES.map((t) => (
             <label key={t} className={ui.choice}>
@@ -1240,6 +1288,15 @@ function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; dis
           ))}
         </div>
       </fieldset>
+      <ApiErrorAlert
+        error={update.error}
+        labels={{
+          ...PROFILE_LABELS,
+          address: permanentDiffers ? 'Permanent address' : 'Address',
+          currentAddress: 'Current address',
+        }}
+        className="sm:col-span-2"
+      />
       {update.isSuccess && (
         <Alert tone="success" className="sm:col-span-2">
           Profile saved.
@@ -1384,10 +1441,12 @@ function ProfessionalInfoForm({ pro, disabled }: { pro: ProfessionalView; disabl
   return (
     <form className="space-y-5" onSubmit={save} noValidate>
       <div className="flex flex-col gap-2">
-        <span className={ui.label}>Qualifications &amp; Certifications *</span>
+        <span className={ui.label}>
+          Qualifications &amp; Certifications <RequiredMark />
+        </span>
         {rows.map((r, i) => (
           <div key={i} className={cn(box, 'grid items-end gap-2 sm:grid-cols-[9rem_1fr_1fr_6rem_auto]')}>
-            <RowField id={`q-level-${i}`} label="Qualification">
+            <RowField id={`q-level-${i}`} label="Qualification" required>
               <Select
                 id={`q-level-${i}`}
                 value={r.level}
@@ -1477,7 +1536,9 @@ function ProfessionalInfoForm({ pro, disabled }: { pro: ProfessionalView; disabl
       </div>
 
       <fieldset>
-        <legend className={cn(ui.label, 'mb-2')}>Trade / Skill Categories *</legend>
+        <legend className={cn(ui.label, 'mb-2')}>
+          Trade / Skill Categories <RequiredMark />
+        </legend>
         <div className="grid grid-cols-2 gap-2.5 text-xs font-semibold text-slate-800 sm:grid-cols-3">
           {(categories.data ?? [])
             .filter((c) => c.level === 1)
@@ -1507,10 +1568,12 @@ function ProfessionalInfoForm({ pro, disabled }: { pro: ProfessionalView; disabl
       </fieldset>
 
       <div className="flex flex-col gap-2">
-        <span className={ui.label}>Skills you want job invitations for *</span>
+        <span className={ui.label}>
+          Skills you want job invitations for <RequiredMark />
+        </span>
         {skillRows.map((r, i) => (
           <div key={i} className={cn(box, 'grid grid-cols-[1fr_auto_auto_auto] items-end gap-2')}>
-            <RowField id={`skill-${i}`} label="Skill">
+            <RowField id={`skill-${i}`} label="Skill" required>
               <Select
                 id={`skill-${i}`}
                 value={r.skillId}
@@ -1530,7 +1593,7 @@ function ProfessionalInfoForm({ pro, disabled }: { pro: ProfessionalView; disabl
                   ))}
               </Select>
             </RowField>
-            <RowField id={`skill-level-${i}`} label="Proficiency">
+            <RowField id={`skill-level-${i}`} label="Proficiency" required>
               <Select
                 id={`skill-level-${i}`}
                 value={r.proficiency}
@@ -1547,7 +1610,7 @@ function ProfessionalInfoForm({ pro, disabled }: { pro: ProfessionalView; disabl
                 ))}
               </Select>
             </RowField>
-            <RowField id={`skill-years-${i}`} label="Years of experience">
+            <RowField id={`skill-years-${i}`} label="Years of experience" required>
               <Input
                 id={`skill-years-${i}`}
                 type="number"
@@ -1645,7 +1708,7 @@ function ProfessionalInfoForm({ pro, disabled }: { pro: ProfessionalView; disabl
       </div>
 
       <fieldset>
-        <legend className={cn(ui.label, 'mb-2')}>Engagement Mode *</legend>
+        <legend className={cn(ui.label, 'mb-2')}>Engagement Mode</legend>
         <div className="flex flex-wrap gap-3">
           {ENGAGEMENT_MODES.map((m) => (
             <label key={m} className={ui.choice}>
@@ -1665,9 +1728,7 @@ function ProfessionalInfoForm({ pro, disabled }: { pro: ProfessionalView; disabl
       </fieldset>
 
       <IssueList issues={issues} />
-      {(update.error ?? saveSkills.error) && (
-        <Alert>{((update.error ?? saveSkills.error) as ApiError).message}</Alert>
-      )}
+      <ApiErrorAlert error={update.error ?? saveSkills.error} labels={PROFILE_LABELS} />
       {saved && <Alert tone="success">Professional information saved.</Alert>}
       {!disabled && <SaveButton pending={pending}>Save professional information</SaveButton>}
     </form>
@@ -1769,7 +1830,7 @@ function WorkAvailabilityForm({ pro, disabled }: { pro: ProfessionalView; disabl
     options: readonly string[],
     labels: Record<string, string>,
   ) => (
-    <Field id={id} label={label} wp>
+    <Field id={id} label={label} required wp>
       <Select
         id={id}
         value={v[key]}
@@ -1791,10 +1852,12 @@ function WorkAvailabilityForm({ pro, disabled }: { pro: ProfessionalView; disabl
     key: keyof typeof v,
     props: Record<string, unknown> = {},
     small = false,
+    required = false,
   ) => (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id} className={small ? 'text-xs font-medium text-slate-700' : ui.wpLabel}>
         {label}
+        {required && <RequiredMark />}
       </Label>
       <Input
         id={id}
@@ -1814,7 +1877,9 @@ function WorkAvailabilityForm({ pro, disabled }: { pro: ProfessionalView; disabl
         disabled={disabled}
         onChange={(e) => set(key, e.target.checked)}
       />
-      <span>{label}</span>
+      <span>
+        {label} <RequiredMark />
+      </span>
     </label>
   );
 
@@ -1871,19 +1936,20 @@ function WorkAvailabilityForm({ pro, disabled }: { pro: ProfessionalView; disabl
       <div className="pt-1">
         <div className="mb-2 text-xs font-bold text-slate-800">Emergency contact</div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {text('ec-name', 'Name', 'ecName', { placeholder: 'Full name' }, true)}
-          {text('ec-relation', 'Relation', 'ecRelation', { placeholder: 'e.g. Spouse / Parent' }, true)}
+          {text('ec-name', 'Name', 'ecName', { placeholder: 'Full name' }, true, true)}
+          {text('ec-relation', 'Relation', 'ecRelation', { placeholder: 'e.g. Spouse / Parent' }, true, true)}
           {text(
             'ec-mobile',
             'Mobile number',
             'ecMobile',
             { inputMode: 'tel', placeholder: '+91 98XXXXXXXX' },
             true,
+            true,
           )}
         </div>
       </div>
       <IssueList issues={issues} />
-      {update.error && <Alert>{(update.error as ApiError).message}</Alert>}
+      <ApiErrorAlert error={update.error} labels={PROFILE_LABELS} />
       {update.isSuccess && <Alert tone="success">Work availability saved.</Alert>}
       {!disabled && (
         <div className="pt-2">
@@ -1923,7 +1989,10 @@ function DocumentBox({
   return (
     <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 p-4">
       <div className="mb-1 flex items-start justify-between gap-2">
-        <span className="text-xs font-bold text-slate-800">{type.name}</span>
+        <span className="text-xs font-bold text-slate-800">
+          {type.name}
+          {required && <RequiredMark />}
+        </span>
         {required && (
           <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
             Required
@@ -1936,22 +2005,28 @@ function DocumentBox({
       {!disabled && (type.captureNumber || type.hasExpiry) && (
         <div className="mb-2.5 grid grid-cols-2 gap-2">
           {type.captureNumber && (
-            <Input
-              placeholder="Document number"
-              aria-label={`${type.name} number`}
-              value={number}
-              className={cn(ui.input, 'py-1.5 text-xs')}
-              onChange={(e) => setNumber(e.target.value.toUpperCase())}
-            />
+            <Field id={`${type.code}-number`} label={`${type.name} number`} required>
+              <Input
+                id={`${type.code}-number`}
+                placeholder="Document number"
+                aria-label={`${type.name} number`}
+                value={number}
+                className={cn(ui.input, 'py-1.5 text-xs')}
+                onChange={(e) => setNumber(e.target.value.toUpperCase())}
+              />
+            </Field>
           )}
           {type.hasExpiry && (
-            <Input
-              type="date"
-              aria-label={`${type.name} expiry date`}
-              value={expiresOn}
-              className={cn(ui.input, 'py-1.5 text-xs')}
-              onChange={(e) => setExpiresOn(e.target.value)}
-            />
+            <Field id={`${type.code}-expiry`} label={`${type.name} expiry date`} required>
+              <Input
+                id={`${type.code}-expiry`}
+                type="date"
+                aria-label={`${type.name} expiry date`}
+                value={expiresOn}
+                className={cn(ui.input, 'py-1.5 text-xs')}
+                onChange={(e) => setExpiresOn(e.target.value)}
+              />
+            </Field>
           )}
         </div>
       )}
@@ -2114,7 +2189,7 @@ function DocumentsKycForm({
       <div className="sm:col-span-2">
         <IssueList issues={issues} />
       </div>
-      {bank.error && <Alert className="sm:col-span-2">{(bank.error as ApiError).message}</Alert>}
+      <ApiErrorAlert error={bank.error} labels={PROFILE_LABELS} className="sm:col-span-2" />
       {note && (
         <Alert tone="success" className="sm:col-span-2">
           {note}
@@ -2179,7 +2254,7 @@ function DeclarationPanel({ pro, disabled }: { pro: ProfessionalView; disabled: 
               onChange={(e) => toggle(p.code, e.target.checked)}
             />
             <span>
-              {p.title}
+              {p.title} <RequiredMark />
               {href && (
                 <>
                   {' '}
@@ -2201,7 +2276,7 @@ function DeclarationPanel({ pro, disabled }: { pro: ProfessionalView; disabled: 
           </label>
         );
       })}
-      {declaration.error && <Alert>{(declaration.error as ApiError).message}</Alert>}
+      <ApiErrorAlert error={declaration.error} />
       {accepted && (
         <p className="text-[11px] font-semibold text-emerald-800">
           Accepted on{' '}
@@ -2214,114 +2289,24 @@ function DeclarationPanel({ pro, disabled }: { pro: ProfessionalView; disabled: 
 
 /* ---------------------------------------------------------------- step 6: payment */
 
-type PayMethod = 'UPI' | 'CARD' | 'NETBANKING' | 'OTHER';
-
-const PAY_METHODS: Array<{ id: PayMethod; title: string; sub: string; icon: ReactNode; tone: string }> = [
-  {
-    id: 'UPI',
-    title: 'UPI / QR',
-    sub: 'GPay, PhonePe, Paytm',
-    icon: 'UPI',
-    tone: 'bg-emerald-100 text-emerald-900',
-  },
-  {
-    id: 'CARD',
-    title: 'Credit / Debit Card',
-    sub: 'Visa, Mastercard, RuPay',
-    tone: 'bg-amber-100 text-amber-950',
-    icon: (
-      <svg
-        className="size-4"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        viewBox="0 0 24 24"
-        aria-hidden
-      >
-        <rect x="2" y="5" width="20" height="14" rx="2" />
-        <line x1="2" y1="10" x2="22" y2="10" />
-      </svg>
-    ),
-  },
-  {
-    id: 'NETBANKING',
-    title: 'Net Banking',
-    sub: 'SBI, HDFC, ICICI & more',
-    tone: 'bg-sky-100 text-sky-900',
-    icon: (
-      <svg
-        className="size-4"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        viewBox="0 0 24 24"
-        aria-hidden
-      >
-        <path strokeLinecap="round" strokeLinejoin="round" d="M3 10l9-6 9 6M4 10h16v9H4z" />
-      </svg>
-    ),
-  },
-  {
-    id: 'OTHER',
-    title: 'Other Options',
-    sub: 'Wallets / Pay Later',
-    icon: '•••',
-    tone: 'bg-purple-100 text-purple-900',
-  },
-];
-
-/** Net-banking banks, by the gateway's bank code. */
-const NETBANKING_BANKS: Array<[string, string]> = [
-  ['SBIN', 'State Bank of India (SBI)'],
-  ['HDFC', 'HDFC Bank'],
-  ['ICIC', 'ICICI Bank'],
-  ['UTIB', 'Axis Bank'],
-  ['KKBK', 'Kotak Mahindra Bank'],
-  ['PUNB_R', 'Punjab National Bank (PNB)'],
-  ['BARB_R', 'Bank of Baroda'],
-];
-/** Wallets by the gateway's wallet code; OFFLINE is a bank transfer reported with its reference. */
-const OTHER_MODES: Array<[string, string]> = [
-  ['paytm', 'Paytm Wallet'],
-  ['phonepe', 'PhonePe Wallet'],
-  ['amazonpay', 'Amazon Pay'],
-  ['mobikwik', 'MobiKwik / Freecharge'],
-  ['OFFLINE', 'IMPS / NEFT Reference'],
-];
-
-const UPI_ID = /^[\w.-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,63}$/;
-
+/**
+ * How the fee is paid: online in the gateway's window (which offers UPI, card, net banking and
+ * wallets), or a bank transfer the professional reports for Finance to verify.
+ */
 interface PaymentChoice {
-  method: PayMethod;
-  vpa: string;
-  bank: string;
-  other: string;
+  offline: boolean;
 }
 
 function choiceLabel(c: PaymentChoice): string {
-  if (c.method === 'OTHER') return OTHER_MODES.find(([k]) => k === c.other)?.[1] ?? 'Other Options';
-  return PAY_METHODS.find((m) => m.id === c.method)?.title ?? '';
-}
-
-function prefillOf(c: PaymentChoice): PaymentPrefill {
-  switch (c.method) {
-    case 'UPI':
-      return { method: 'upi', ...(UPI_ID.test(c.vpa.trim()) ? { vpa: c.vpa.trim() } : {}) };
-    case 'CARD':
-      return { method: 'card' };
-    case 'NETBANKING':
-      return { method: 'netbanking', bank: c.bank };
-    default:
-      return { method: 'wallet', wallet: c.other };
-  }
+  return c.offline ? 'Bank transfer (IMPS / NEFT)' : 'Online payment';
 }
 
 /** Whether the professional can still submit (or resubmit) the registration. */
 const SUBMITTABLE: ProviderStatus[] = ['DRAFT', 'CHANGES_REQUESTED'];
 
 /**
- * "Pay & Submit Application": submits the registration when it is ready, then opens the payment
- * window on the chosen method. Either half is skipped when it is already done.
+ * Pay first, then submit: "Pay" opens the payment window, and "Submit Application" is enabled once
+ * the fee is settled and the profile and documents are complete.
  */
 function usePayAndSubmit({
   pro,
@@ -2335,29 +2320,57 @@ function usePayAndSubmit({
   choice: PaymentChoice;
 }) {
   const m = useRegistrationMutations();
+  const invalidate = useInvalidateProvider();
   const plan = registration?.plan;
   const paid =
     plan?.totalPaise === 0 ||
     registration?.payment.status === 'PAID' ||
     registration?.payment.status === 'WAIVED';
   const needsSubmit = SUBMITTABLE.includes(pro.status);
-  const offline = choice.method === 'OTHER' && choice.other === 'OFFLINE';
-  const canSubmit = !!readiness?.canSubmit;
-  const canPay = !!plan && !paid && !offline;
-  const enabled = (needsSubmit && canSubmit) || (!needsSubmit && canPay);
-  const run = async () => {
-    if (needsSubmit) await m.submit.mutateAsync();
-    if (canPay) await m.payOnline.mutateAsync(prefillOf(choice));
-  };
+  const offline = choice.offline && !!plan?.offlinePaymentAllowed;
+  const offlinePending = registration?.payment.status === 'PENDING';
+  const canPay = !!plan && !paid && !offline && !offlinePending;
+  const paidNow = m.payOnline.data === 'paid';
+  // The server usually confirms at once; if the bank is slow, re-check until it does.
+  const confirming = paidNow && !paid;
+  const invalidateRef = useRef(invalidate);
+  invalidateRef.current = invalidate;
+  useEffect(() => {
+    if (!confirming) return;
+    const id = setInterval(() => void invalidateRef.current(), 3000);
+    return () => clearInterval(id);
+  }, [confirming]);
+
+  const submitEnabled = needsSubmit && paid && !!readiness?.canSubmit;
+  // What still stops "Submit Application".
+  const blockers =
+    needsSubmit && readiness && !submitEnabled
+      ? [
+          ...(readiness.planSelected ? [] : ['Choose a plan']),
+          ...readiness.missingProfile.map((f) => PROFILE_LABELS[f] ?? f),
+          ...readiness.missingDocuments.map((d) => `Upload ${d.name}`),
+          ...(paid
+            ? []
+            : offlinePending
+              ? ['Wait for your bank transfer to be verified']
+              : confirming
+                ? ['Wait for the payment to be confirmed']
+                : ['Pay the registration fee']),
+        ]
+      : [];
   return {
-    run: () => void run().catch(() => undefined),
-    enabled,
-    pending: m.submit.isPending || m.payOnline.isPending,
+    pay: () => void m.payOnline.mutateAsync({}).catch(() => undefined),
+    submit: () => void m.submit.mutateAsync().catch(() => undefined),
+    paying: m.payOnline.isPending,
+    submitting: m.submit.isPending,
     error: (m.submit.error ?? m.payOnline.error) as ApiError | null,
-    paidNow: m.payOnline.data === 'paid',
+    paidNow,
+    confirming,
     needsSubmit,
     paid,
     canPay,
+    submitEnabled,
+    blockers,
   };
 }
 
@@ -2381,10 +2394,9 @@ function ProfessionalPayment({
   const m = useRegistrationMutations();
   const plan = registration?.plan;
   const pendingOffline = payments.data?.find((p) => p.status === 'PENDING_VERIFICATION');
-  const [upiChecked, setUpiChecked] = useState<'' | 'ok' | 'bad'>('');
   const [offlineForm, setOfflineForm] = useState({ method: 'NEFT', reference: '', bank: '', paidOn: '' });
   const [proofId, setProofId] = useState<string | null>(null);
-  const offline = choice.method === 'OTHER' && choice.other === 'OFFLINE';
+  const offline = choice.offline && !!plan?.offlinePaymentAllowed;
   const total = plan ? formatMoney(plan.totalPaise) : '—';
 
   // A single plan is chosen for the professional; with several, they pick one here.
@@ -2398,33 +2410,40 @@ function ProfessionalPayment({
   return (
     <div>
       {(plans.data?.length ?? 0) > 1 && (
-        <div className="mb-5 grid gap-3 sm:grid-cols-2">
-          {plans.data!.map((p) => {
-            const selected = plan?.code === p.code;
-            return (
-              <button
-                key={p.code}
-                type="button"
-                disabled={!editable || action.paid || m.selectPlan.isPending}
-                onClick={() => m.selectPlan.mutate(p.code)}
-                className={cn(
-                  'flex flex-col gap-1 rounded-2xl border p-3.5 text-left transition disabled:cursor-default',
-                  selected
-                    ? 'border-2 border-slate-900 bg-slate-50/70'
-                    : 'border-slate-200 bg-white hover:border-amber-400',
-                )}
-              >
-                <span className="flex items-center justify-between gap-2 text-xs font-extrabold text-slate-900">
-                  {p.name}
-                  {selected && <span className="text-[10px] font-bold text-emerald-700">Selected</span>}
-                </span>
-                <span className="text-lg font-black tabular text-slate-900">{formatMoney(p.totalPaise)}</span>
-                <span className="text-[11px] text-slate-500">
-                  {formatMoney(p.feePaise)} + {p.gstRateBp / 100}% GST · one-time
-                </span>
-              </button>
-            );
-          })}
+        <div className="mb-5">
+          <p className={cn(ui.label, 'mb-2.5')}>
+            Choose a registration plan <RequiredMark />
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {plans.data!.map((p) => {
+              const selected = plan?.code === p.code;
+              return (
+                <button
+                  key={p.code}
+                  type="button"
+                  disabled={!editable || action.paid || m.selectPlan.isPending}
+                  onClick={() => m.selectPlan.mutate(p.code)}
+                  className={cn(
+                    'flex flex-col gap-1 rounded-2xl border p-3.5 text-left transition disabled:cursor-default',
+                    selected
+                      ? 'border-2 border-slate-900 bg-slate-50/70'
+                      : 'border-slate-200 bg-white hover:border-amber-400',
+                  )}
+                >
+                  <span className="flex items-center justify-between gap-2 text-xs font-extrabold text-slate-900">
+                    {p.name}
+                    {selected && <span className="text-[10px] font-bold text-emerald-700">Selected</span>}
+                  </span>
+                  <span className="text-lg font-black tabular text-slate-900">
+                    {formatMoney(p.totalPaise)}
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    {formatMoney(p.feePaise)} + {p.gstRateBp / 100}% GST · one-time
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -2457,240 +2476,126 @@ function ProfessionalPayment({
         </Alert>
       ) : (
         <>
-          <fieldset className="mt-5">
-            <legend className={cn(ui.label, 'mb-2.5')}>Choose Payment Method *</legend>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {PAY_METHODS.map((pm) => {
-                const on = choice.method === pm.id;
-                return (
-                  <label
-                    key={pm.id}
-                    className={cn(
-                      'relative flex cursor-pointer flex-col items-start gap-1.5 rounded-2xl p-3.5 transition',
-                      on
-                        ? 'border-2 border-slate-900 bg-slate-50/70'
-                        : 'border border-slate-200 bg-white hover:border-amber-400',
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value={pm.id}
-                      checked={on}
-                      onChange={() => setChoice({ ...choice, method: pm.id })}
-                      className="sr-only"
-                    />
-                    <span
-                      className={cn(
-                        'inline-flex size-8 items-center justify-center rounded-xl text-xs font-extrabold',
-                        pm.tone,
-                      )}
-                      aria-hidden
-                    >
-                      {pm.icon}
-                    </span>
-                    <span className="text-xs font-extrabold text-slate-900">{pm.title}</span>
-                    <span className="text-[11px] text-slate-500">{pm.sub}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-
-          {choice.method === 'UPI' && (
-            <div className={cn(panel, 'space-y-3')}>
-              <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
-                <Field id="pay-upi-id" label="Enter UPI ID" className="sm:col-span-2">
-                  <Input
-                    id="pay-upi-id"
-                    placeholder="yourname@okaxis / mobile@upi"
-                    value={choice.vpa}
-                    className={ui.input}
-                    onChange={(e) => {
-                      setUpiChecked('');
-                      setChoice({ ...choice, vpa: e.target.value });
-                    }}
-                  />
-                </Field>
-                <button
-                  type="button"
-                  onClick={() => setUpiChecked(UPI_ID.test(choice.vpa.trim()) ? 'ok' : 'bad')}
-                  className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 transition hover:bg-slate-100"
-                >
-                  Verify UPI ID
-                </button>
-              </div>
-              {upiChecked === 'ok' && (
-                <p className="text-[11px] font-semibold text-emerald-700">UPI ID format looks right.</p>
-              )}
-              {upiChecked === 'bad' && (
-                <p className="text-[11px] font-semibold text-destructive">
-                  Enter a UPI ID like name@okaxis or 98XXXXXXXX@upi.
-                </p>
-              )}
-              <p className="text-[11px] text-slate-500">
-                Or scan QR on the next gateway step to pay <strong>{total}</strong> via any UPI app.
-              </p>
+          {!offline && (
+            <div className={cn(panel, 'text-xs text-slate-700')}>
+              Pay <strong>{total}</strong> in the secure payment window that opens next. Choose UPI (or scan a
+              QR code), a credit or debit card, net banking or a wallet there. We never see or store your card
+              or bank details.
             </div>
           )}
-          {choice.method === 'CARD' && (
-            <div className={panel}>
-              <p className="text-xs text-slate-700">
-                You enter your card number, expiry and CVV in the secure payment window that opens next. We
-                never see or store your card details.
-              </p>
-            </div>
+          {plan?.offlinePaymentAllowed && (
+            <button
+              type="button"
+              className="mt-3 text-xs font-bold text-slate-700 underline underline-offset-2 hover:text-slate-900"
+              onClick={() => setChoice({ offline: !offline })}
+            >
+              {offline ? 'Pay online instead' : 'Paid by bank transfer (IMPS / NEFT)? Report it instead'}
+            </button>
           )}
-          {choice.method === 'NETBANKING' && (
-            <div className={panel}>
-              <Field id="pay-bank-select" label="Select Bank">
+          {offline && (
+            <div className={cn(panel, 'grid gap-3 sm:grid-cols-2')}>
+              <Field id="off-method" label="Method">
                 <Select
-                  id="pay-bank-select"
-                  value={choice.bank}
+                  id="off-method"
+                  value={offlineForm.method}
                   className={ui.input}
-                  onChange={(e) => setChoice({ ...choice, bank: e.target.value })}
+                  onChange={(e) => setOfflineForm({ ...offlineForm, method: e.target.value })}
                 >
-                  {NETBANKING_BANKS.map(([code, name]) => (
-                    <option key={code} value={code}>
-                      {name}
+                  {OFFLINE_METHODS.filter((x) => x !== 'CASH').map((x) => (
+                    <option key={x} value={x}>
+                      {humanize(x)}
                     </option>
                   ))}
                 </Select>
               </Field>
-            </div>
-          )}
-          {choice.method === 'OTHER' && (
-            <div className={cn(panel, 'space-y-3')}>
-              <Field id="pay-other-select" label="Select Wallet / Other Mode">
-                <Select
-                  id="pay-other-select"
-                  value={choice.other}
+              <Field id="off-ref" label="UTR / cheque / transaction number">
+                <Input
+                  id="off-ref"
+                  value={offlineForm.reference}
                   className={ui.input}
-                  onChange={(e) => setChoice({ ...choice, other: e.target.value })}
-                >
-                  {OTHER_MODES.filter(([k]) => k !== 'OFFLINE' || plan?.offlinePaymentAllowed).map(
-                    ([k, name]) => (
-                      <option key={k} value={k}>
-                        {name}
-                      </option>
-                    ),
-                  )}
-                </Select>
+                  onChange={(e) => setOfflineForm({ ...offlineForm, reference: e.target.value })}
+                />
               </Field>
-              {offline ? (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field id="off-method" label="Method">
-                    <Select
-                      id="off-method"
-                      value={offlineForm.method}
-                      className={ui.input}
-                      onChange={(e) => setOfflineForm({ ...offlineForm, method: e.target.value })}
-                    >
-                      {OFFLINE_METHODS.filter((x) => x !== 'CASH').map((x) => (
-                        <option key={x} value={x}>
-                          {humanize(x)}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                  <Field id="off-ref" label="UTR / cheque / transaction number">
-                    <Input
-                      id="off-ref"
-                      value={offlineForm.reference}
-                      className={ui.input}
-                      onChange={(e) => setOfflineForm({ ...offlineForm, reference: e.target.value })}
-                    />
-                  </Field>
-                  <Field id="off-bank" label="Bank">
-                    <Input
-                      id="off-bank"
-                      value={offlineForm.bank}
-                      className={ui.input}
-                      onChange={(e) => setOfflineForm({ ...offlineForm, bank: e.target.value })}
-                    />
-                  </Field>
-                  <Field id="off-date" label="Paid on">
-                    <Input
-                      id="off-date"
-                      type="date"
-                      value={offlineForm.paidOn}
-                      className={ui.input}
-                      onChange={(e) => setOfflineForm({ ...offlineForm, paidOn: e.target.value })}
-                    />
-                  </Field>
-                  <div className="sm:col-span-2">
-                    <FileUpload
-                      compact
-                      accept={['application/pdf', 'image/jpeg', 'image/png']}
-                      maxSizeBytes={5 * 1024 * 1024}
-                      label="Upload payment proof"
-                      api={documentUploadApi({
-                        typeCode: 'PAYMENT_PROOF',
-                        owner: { type: 'PROFESSIONAL', id: pro.id },
-                      })}
-                      onUploaded={(id) => setProofId(id)}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className={cn(ui.navyButton, 'sm:col-span-2')}
-                    disabled={
-                      !proofId ||
-                      offlineForm.reference.length < 4 ||
-                      !offlineForm.paidOn ||
-                      m.offline.isPending
-                    }
-                    onClick={() =>
-                      proofId &&
-                      m.offline.mutate({
-                        method: offlineForm.method as (typeof OFFLINE_METHODS)[number],
-                        reference: offlineForm.reference,
-                        ...(offlineForm.bank ? { bank: offlineForm.bank } : {}),
-                        paidOn: offlineForm.paidOn,
-                        proofDocId: proofId,
-                      })
-                    }
-                  >
-                    Submit payment details
-                  </button>
-                </div>
-              ) : (
-                <p className="text-[11px] text-slate-500">
-                  You will be redirected to the secure payment gateway to authorize <strong>{total}</strong>.
-                </p>
-              )}
+              <Field id="off-bank" label="Bank">
+                <Input
+                  id="off-bank"
+                  value={offlineForm.bank}
+                  className={ui.input}
+                  onChange={(e) => setOfflineForm({ ...offlineForm, bank: e.target.value })}
+                />
+              </Field>
+              <Field id="off-date" label="Paid on">
+                <Input
+                  id="off-date"
+                  type="date"
+                  value={offlineForm.paidOn}
+                  className={ui.input}
+                  onChange={(e) => setOfflineForm({ ...offlineForm, paidOn: e.target.value })}
+                />
+              </Field>
+              <div className="sm:col-span-2">
+                <FileUpload
+                  compact
+                  accept={['application/pdf', 'image/jpeg', 'image/png']}
+                  maxSizeBytes={5 * 1024 * 1024}
+                  label="Upload payment proof"
+                  api={documentUploadApi({
+                    typeCode: 'PAYMENT_PROOF',
+                    owner: { type: 'PROFESSIONAL', id: pro.id },
+                  })}
+                  onUploaded={(id) => setProofId(id)}
+                />
+              </div>
+              <button
+                type="button"
+                className={cn(ui.navyButton, 'sm:col-span-2')}
+                disabled={
+                  !proofId || offlineForm.reference.length < 4 || !offlineForm.paidOn || m.offline.isPending
+                }
+                onClick={() =>
+                  proofId &&
+                  m.offline.mutate({
+                    method: offlineForm.method as (typeof OFFLINE_METHODS)[number],
+                    reference: offlineForm.reference,
+                    ...(offlineForm.bank ? { bank: offlineForm.bank } : {}),
+                    paidOn: offlineForm.paidOn,
+                    proofDocId: proofId,
+                  })
+                }
+              >
+                Submit payment details
+              </button>
             </div>
           )}
         </>
       )}
 
-      {(m.selectPlan.error ?? m.offline.error) && (
-        <Alert className="mt-4">{((m.selectPlan.error ?? m.offline.error) as ApiError).message}</Alert>
-      )}
-      {action.error && <Alert className="mt-4">{action.error.message}</Alert>}
+      <ApiErrorAlert error={m.selectPlan.error ?? m.offline.error} className="mt-4" />
+      <ApiErrorAlert error={action.error} labels={PROFILE_LABELS} className="mt-4" />
       {action.paidNow && (
-        <Alert tone="success" className="mt-4">
-          Payment received. Confirmation may take a few seconds.
+        <Alert tone={action.confirming ? 'info' : 'success'} className="mt-4">
+          {action.confirming
+            ? 'Payment received. Confirming it with the bank; this usually takes a few seconds.'
+            : action.needsSubmit
+              ? 'Payment successful. You can now submit your application using Submit Application in the summary panel.'
+              : 'Payment successful.'}
         </Alert>
       )}
 
-      {(action.needsSubmit || action.canPay) && (
+      {action.canPay && (
         <div className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-xs text-slate-600">
-            Selected Mode:{' '}
-            <strong className="text-slate-900">{action.paid ? 'Paid' : choiceLabel(choice)}</strong> ·
-            Payable: <strong className="text-slate-900">{action.paid ? formatMoney(0) : total}</strong>
+            Selected Mode: <strong className="text-slate-900">{choiceLabel(choice)}</strong> · Payable:{' '}
+            <strong className="text-slate-900">{total}</strong>
           </div>
           <button
             type="button"
             className={cn(ui.amberButton, 'w-full sm:w-auto')}
-            disabled={!action.enabled || action.pending}
-            onClick={action.run}
+            disabled={action.paying || action.confirming}
+            onClick={action.pay}
           >
-            {action.pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
-            {action.canPay
-              ? `Pay ${total}${action.needsSubmit ? ' & Submit Application' : ''}`
-              : 'Submit Application'}
+            {action.paying && <Loader2 className="size-4 animate-spin" aria-hidden />}
+            Pay {total}
           </button>
         </div>
       )}
@@ -2766,13 +2671,11 @@ function SectionTabs() {
 function OnboardingSummary({
   pro,
   registration,
-  readiness,
   choice,
   action,
 }: {
   pro: ProfessionalView;
   registration?: RegistrationView | null;
-  readiness?: ReadinessView | null;
   choice: PaymentChoice;
   action: ReturnType<typeof usePayAndSubmit>;
 }) {
@@ -2787,9 +2690,7 @@ function OnboardingSummary({
         : registration?.payment.status === 'WAIVED'
           ? 'Waived'
           : choiceLabel(choice);
-  const count = readiness
-    ? (readiness.planSelected ? 0 : 1) + readiness.missingProfile.length + readiness.missingDocuments.length
-    : 0;
+  const count = action.blockers.length;
   return (
     <aside className="space-y-5 lg:sticky lg:top-36 lg:col-span-4">
       <div className="rounded-[28px] border border-slate-200/90 bg-white p-6 shadow-[0_8px_30px_rgb(15,23,42,0.04)]">
@@ -2835,10 +2736,10 @@ function OnboardingSummary({
             <button
               type="button"
               className={cn(ui.amberButton, 'w-full px-5')}
-              disabled={!action.enabled || action.pending}
-              onClick={action.run}
+              disabled={!action.submitEnabled || action.submitting}
+              onClick={action.submit}
             >
-              {action.pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
+              {action.submitting && <Loader2 className="size-4 animate-spin" aria-hidden />}
               Submit Application
             </button>
           ) : (
@@ -2852,25 +2753,15 @@ function OnboardingSummary({
               )}
             </div>
           )}
-          {action.needsSubmit && readiness && !readiness.canSubmit && (
-            <details className="rounded-xl border border-slate-200 px-3 py-2 text-xs">
+          {count > 0 && (
+            <details open className="rounded-xl border border-slate-200 px-3 py-2 text-xs">
               <summary className="cursor-pointer font-semibold text-slate-700">
                 {count} {count === 1 ? 'item' : 'items'} left to complete
               </summary>
               <ul className="mt-2 space-y-1">
-                {!readiness.planSelected && (
-                  <li className="flex gap-2">
-                    <Circle className="mt-0.5 size-3.5" aria-hidden /> Choose a plan
-                  </li>
-                )}
-                {readiness.missingProfile.map((x) => (
+                {action.blockers.map((x) => (
                   <li key={x} className="flex gap-2">
                     <Circle className="mt-0.5 size-3.5" aria-hidden /> {x}
-                  </li>
-                ))}
-                {readiness.missingDocuments.map((d) => (
-                  <li key={d.code} className="flex gap-2">
-                    <Circle className="mt-0.5 size-3.5" aria-hidden /> Upload: {d.name}
                   </li>
                 ))}
               </ul>
@@ -2913,12 +2804,7 @@ function ProfessionalOnboarding() {
   const registration = useRegistration(!!pro.data);
   const readiness = useReadiness(!!pro.data);
   const { create } = useProfessionalMutations();
-  const [choice, setChoice] = useState<PaymentChoice>({
-    method: 'UPI',
-    vpa: '',
-    bank: 'SBIN',
-    other: 'paytm',
-  });
+  const [choice, setChoice] = useState<PaymentChoice>({ offline: false });
   if (pro.isLoading)
     return (
       <div className={cn(PAGE, 'py-10')}>
@@ -3051,13 +2937,7 @@ function ProfessionalWorkspace({
                 />
               </Section>
             </div>
-            <OnboardingSummary
-              pro={p}
-              registration={registration}
-              readiness={readiness}
-              choice={choice}
-              action={action}
-            />
+            <OnboardingSummary pro={p} registration={registration} choice={choice} action={action} />
           </div>
         </div>
       </div>
@@ -3176,9 +3056,7 @@ function VendorCreateForm() {
           <Button type="submit" className="sm:col-span-2" loading={create.isPending}>
             Create vendor profile
           </Button>
-          {create.error && !(create.error as ApiError).details.length && (
-            <Alert className="sm:col-span-2">{(create.error as ApiError).message}</Alert>
-          )}
+          <ApiErrorAlert error={create.error} labels={PROFILE_LABELS} className="sm:col-span-2" />
         </form>
       </CardContent>
     </Card>
@@ -3306,14 +3184,7 @@ function VendorDetailsForm({ vendor, disabled }: { vendor: VendorView; disabled:
           Save details
         </Button>
       )}
-      {update.error && (
-        <Alert className="sm:col-span-2">
-          {(update.error as ApiError).message}
-          {(update.error as ApiError).details.length
-            ? ` (${(update.error as ApiError).details.map((d) => d.path).join(', ')})`
-            : ''}
-        </Alert>
-      )}
+      <ApiErrorAlert error={update.error} labels={PROFILE_LABELS} className="sm:col-span-2" />
       {update.isSuccess && (
         <Alert tone="success" className="sm:col-span-2">
           Details saved.

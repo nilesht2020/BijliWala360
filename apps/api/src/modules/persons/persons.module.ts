@@ -140,38 +140,69 @@ export class PersonsService {
     return this.crypto.hash(mobile, 'PERSON_MOBILE');
   }
 
+  private findActiveMatches(
+    idHash: string,
+    mobileHash: string | undefined,
+    session?: ClientSession,
+  ): Promise<PersonDoc[]> {
+    const or: Array<Record<string, unknown>> = [{ idHash }];
+    if (mobileHash) or.push({ mobileHash });
+    return this.persons.find({ isActive: true, $or: or }, undefined, { session }).lean<PersonDoc[]>().exec();
+  }
+
+  private assertNoConflictingRole(
+    existing: PersonDoc[],
+    role: PersonRole,
+    idHash: string,
+    mobileHash?: string,
+  ): void {
+    for (const p of existing) {
+      const sameRole = p.activeRole?.type === role.type && p.activeRole.refId.equals(role.refId);
+      if (sameRole) continue;
+      const matchedOn: Array<'ID' | 'MOBILE'> = [];
+      if (p.idHash === idHash) matchedOn.push('ID');
+      if (mobileHash && p.mobileHash === mobileHash) matchedOn.push('MOBILE');
+      throw Object.assign(
+        new DomainError(
+          'PERSON_ALREADY_ACTIVE',
+          'This person is already registered on BijliWala360 with another active profile.',
+          [
+            ...(matchedOn.includes('ID')
+              ? [
+                  {
+                    path: 'identity.idNumber',
+                    message: 'This ID number is already linked to an active profile.',
+                  },
+                ]
+              : []),
+            ...(matchedOn.includes('MOBILE')
+              ? [{ message: 'This account mobile number is already linked to an active profile.' }]
+              : []),
+          ],
+        ),
+        { conflict: { existing: p, matchedOn } },
+      );
+    }
+  }
+
+  /** Checks for an active identity conflict before the provider saves their ID to the profile. */
+  async assertAvailable(
+    input: Pick<ClaimInput, 'idHash' | 'mobile' | 'role'>,
+    session?: ClientSession,
+  ): Promise<void> {
+    const mobileHash = input.mobile ? this.hashMobile(input.mobile) : undefined;
+    const role = toRole(input.role);
+    const existing = await this.findActiveMatches(input.idHash, mobileHash, session);
+    this.assertNoConflictingRole(existing, role, input.idHash, mobileHash);
+  }
+
   /** Claims (or re-claims) an identity for a provider role inside the caller's transaction. */
   async claim(input: ClaimInput, session: ClientSession): Promise<PersonDoc> {
     const { idHash } = input;
     const mobileHash = input.mobile ? this.hashMobile(input.mobile) : undefined;
     const role = toRole(input.role);
-    const or: Array<Record<string, unknown>> = [{ idHash }];
-    if (mobileHash) or.push({ mobileHash });
-    const existing = await this.persons
-      .find({ isActive: true, $or: or }, undefined, { session })
-      .lean<PersonDoc[]>()
-      .exec();
-
-    for (const p of existing) {
-      const sameRole = p.activeRole?.type === role.type && p.activeRole.refId.equals(role.refId);
-      if (!sameRole) {
-        throw Object.assign(
-          new DomainError(
-            'PERSON_ALREADY_ACTIVE',
-            'This person is already registered on BijliWala360 with another active profile.',
-          ),
-          {
-            conflict: {
-              existing: p,
-              matchedOn: [
-                ...(p.idHash === idHash ? ['ID'] : []),
-                ...(mobileHash && p.mobileHash === mobileHash ? ['MOBILE'] : []),
-              ],
-            },
-          },
-        );
-      }
-    }
+    const existing = await this.findActiveMatches(idHash, mobileHash, session);
+    this.assertNoConflictingRole(existing, role, idHash, mobileHash);
     const mine = existing[0];
     if (mine) {
       await this.persons.updateOne(

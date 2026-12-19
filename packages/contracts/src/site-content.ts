@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { cmsHrefSchema, sanitizeRichText } from './cms';
+import { cmsHrefSchema, isSafeHref, sanitizeRichText } from './cms';
 
 /* ================================================================ site content (SRS §18.4, FR-CMS-04)
  *
@@ -9,12 +9,37 @@ import { cmsHrefSchema, sanitizeRichText } from './cms';
  * "Reset to default" deletes the saved copy.
  */
 
+/**
+ * Designed marketing pages whose text is edited as a generic tree (see `pageTextSchema`): the web app
+ * ships each page's starting text, and the admin form is built from it.
+ */
+export const DESIGNED_PAGE_KEYS = [
+  'home',
+  'about',
+  'how-it-works',
+  'contact',
+  'services',
+  'electrical-services',
+  'technical-manpower',
+  'industries',
+  'locations',
+  'advertise',
+  'request-a-quote',
+  'service-enquiry',
+] as const;
+export type DesignedPageKey = (typeof DESIGNED_PAGE_KEYS)[number];
+
+export function isDesignedPageKey(key: string): key is DesignedPageKey {
+  return (DESIGNED_PAGE_KEYS as readonly string[]).includes(key);
+}
+
 export const SITE_CONTENT_KEYS = [
   'header-footer',
   'privacy-policy',
   'terms-and-conditions',
   'refund-policy',
   'blog',
+  ...DESIGNED_PAGE_KEYS,
 ] as const;
 export type SiteContentKey = (typeof SITE_CONTENT_KEYS)[number];
 
@@ -211,6 +236,95 @@ export const blogContentSchema = z
   });
 export type BlogContent = z.infer<typeof blogContentSchema>;
 
+/* ---------------------------------------------------------------- designed pages (generic text) */
+
+/** A value in a designed page's text: words, a number, a yes/no switch, a list or a group. */
+export type PageTextValue = string | number | boolean | PageTextValue[] | { [field: string]: PageTextValue };
+export type PageTextContent = { [field: string]: PageTextValue };
+
+/** Bounds on a saved page: deep enough for sections of cards, small enough to stay cheap to serve. */
+export const PAGE_TEXT_LIMITS = {
+  depth: 6,
+  listItems: 60,
+  fields: 80,
+  textLength: 4000,
+  totalLength: 150_000,
+} as const;
+const FIELD_NAME = /^[a-zA-Z][a-zA-Z0-9]{0,40}$/;
+/** Fields holding a link: checked with the CMS link rule (site paths, anchors, http(s), mailto, tel). */
+const isLinkField = (name: string) => name === 'href' || /Href$/.test(name);
+
+function checkPageText(
+  value: unknown,
+  path: (string | number)[],
+  field: string,
+  ctx: z.RefinementCtx,
+  state: { total: number },
+): void {
+  const issue = (message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path, message });
+  if (path.length > PAGE_TEXT_LIMITS.depth) return issue('Nested too deeply');
+  if (typeof value === 'string') {
+    state.total += value.length;
+    if (value.length > PAGE_TEXT_LIMITS.textLength)
+      return issue(`Too long (at most ${PAGE_TEXT_LIMITS.textLength} characters)`);
+    if (isLinkField(field) && value.trim() !== '' && !isSafeHref(value.trim()))
+      return issue('Use a site path such as /contact, or a full https:// address');
+    return;
+  }
+  if (typeof value === 'boolean') return;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) issue('Must be a number');
+    return;
+  }
+  if (Array.isArray(value)) {
+    if (value.length > PAGE_TEXT_LIMITS.listItems)
+      return issue(`Too many entries (at most ${PAGE_TEXT_LIMITS.listItems})`);
+    value.forEach((v, i) => checkPageText(v, [...path, i], field, ctx, state));
+    return;
+  }
+  if (value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    const entries = Object.entries(value);
+    if (entries.length > PAGE_TEXT_LIMITS.fields) return issue('Too many fields');
+    for (const [k, v] of entries) {
+      if (!FIELD_NAME.test(k)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [...path, k], message: 'Unknown field' });
+        continue;
+      }
+      checkPageText(v, [...path, k], k, ctx, state);
+    }
+    return;
+  }
+  issue('Not allowed here');
+}
+
+/** Trims every text value; the shape is kept as sent. */
+function trimPageText(value: PageTextValue): PageTextValue {
+  if (typeof value === 'string') return value.trim();
+  if (Array.isArray(value)) return value.map(trimPageText);
+  if (value !== null && typeof value === 'object')
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, trimPageText(v)]));
+  return value;
+}
+
+/**
+ * The saved text of a designed page. The web app owns each page's shape (its starting text) and
+ * merges saved text over it, so this checks only what is safe to store and serve: plain values,
+ * bounded sizes and safe links. Text is always rendered as text, never as HTML.
+ */
+export const pageTextSchema: z.ZodType<PageTextContent, z.ZodTypeDef, unknown> = z
+  .unknown()
+  .superRefine((value, ctx) => {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Expected the page text' });
+      return;
+    }
+    const state = { total: 0 };
+    checkPageText(value, [], '', ctx, state);
+    if (state.total > PAGE_TEXT_LIMITS.totalLength)
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'The page text is too long' });
+  })
+  .transform((value) => trimPageText(value as PageTextContent) as PageTextContent);
+
 /* ---------------------------------------------------------------- registry and views */
 
 export const SITE_CONTENT_SCHEMAS = {
@@ -219,9 +333,13 @@ export const SITE_CONTENT_SCHEMAS = {
   'terms-and-conditions': legalPageContentSchema,
   'refund-policy': refundPolicyContentSchema,
   blog: blogContentSchema,
+  ...(Object.fromEntries(DESIGNED_PAGE_KEYS.map((k) => [k, pageTextSchema])) as Record<
+    DesignedPageKey,
+    typeof pageTextSchema
+  >),
 } as const satisfies Record<SiteContentKey, z.ZodTypeAny>;
 
-export interface SiteContentMap {
+export interface SiteContentMap extends Record<DesignedPageKey, PageTextContent> {
   'header-footer': HeaderFooterContent;
   'privacy-policy': LegalPageContent;
   'terms-and-conditions': LegalPageContent;
@@ -236,6 +354,18 @@ export const SITE_CONTENT_META: Record<SiteContentKey, { label: string; path?: s
   'terms-and-conditions': { label: 'Terms and conditions', path: '/terms-and-conditions' },
   'refund-policy': { label: 'Refund & cancellation policy', path: '/refund-policy' },
   blog: { label: 'Blog', path: '/blog' },
+  home: { label: 'Home page', path: '/' },
+  about: { label: 'About', path: '/about' },
+  'how-it-works': { label: 'How it works', path: '/how-it-works' },
+  contact: { label: 'Contact', path: '/contact' },
+  services: { label: 'Services', path: '/services' },
+  'electrical-services': { label: 'Electrical services', path: '/electrical-services' },
+  'technical-manpower': { label: 'Technical manpower', path: '/technical-manpower' },
+  industries: { label: 'Industries', path: '/industries' },
+  locations: { label: 'Locations', path: '/locations' },
+  advertise: { label: 'Advertise with us', path: '/advertise' },
+  'request-a-quote': { label: 'Request a quote', path: '/request-a-quote' },
+  'service-enquiry': { label: 'Service enquiry', path: '/service-enquiry' },
 };
 
 /** Saved content for one key; `data` is null while the key still shows its starting text. */

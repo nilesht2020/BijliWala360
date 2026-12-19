@@ -135,8 +135,8 @@ export interface RegistrationPaymentHooks {
 
 /**
  * Provider registration workflow (SRS §4.6): plan selection -> submission (profile + documents
- * complete) -> payment -> verification decision. Provider lifecycle changes are applied through
- * conditional transitions inside transactions.
+ * complete) -> verification review. Payment is tracked separately and is required before approval.
+ * Provider lifecycle changes are applied through conditional transitions inside transactions.
  */
 @Injectable()
 export class RegistrationsService {
@@ -293,8 +293,8 @@ export class RegistrationsService {
   /* ------------------------------------------------------------------ submission */
 
   /**
-   * Submits for verification. Professionals claim their person identity here (BR-PRV-01). If the
-   * fee is not yet paid the provider waits in PENDING_PAYMENT and enters the queue on payment.
+   * Submits for verification regardless of payment state. Professionals claim their person identity
+   * here (BR-PRV-01); the fee must be settled before an administrator can approve the application.
    */
   async submit(user: AuthUser, ctx: AuditContext): Promise<RegistrationView> {
     const p = await this.providers.mine(user);
@@ -319,7 +319,6 @@ export class RegistrationsService {
         ready.missingDocuments.map((d) => ({ field: d.code, message: d.name })),
       );
     }
-    const paid = RegistrationsService.feeSettled(reg);
     const account = await this.users.getById(user.id);
     const employeePrefix = await this.config.get('employee.prefix');
     try {
@@ -347,7 +346,7 @@ export class RegistrationsService {
         await this.providers.transition(
           { type: p.type, id: p.doc._id },
           ['DRAFT', 'CHANGES_REQUESTED', 'PENDING_PAYMENT'],
-          paid ? 'PENDING_VERIFICATION' : 'PENDING_PAYMENT',
+          'PENDING_VERIFICATION',
           session,
         );
         const doc = await this.registrations
@@ -355,7 +354,7 @@ export class RegistrationsService {
             { _id: reg._id },
             {
               $set: {
-                'verification.status': paid ? 'PENDING' : 'NOT_SUBMITTED',
+                'verification.status': 'PENDING',
                 'verification.submittedAt': new Date(),
               },
               $unset: { 'verification.changesRequested': 1 },
@@ -378,14 +377,14 @@ export class RegistrationsService {
             session,
           );
         }
-        if (paid) await this.notifyVerifiers(submitted, session);
+        await this.notifyVerifiers(submitted, session);
         await this.audit.record(
           {
             actor: actorFromUser(user),
             action: 'registration.submit',
             entityType: 'ProviderRegistration',
             entityId: reg._id.toHexString(),
-            after: { paid },
+            after: { submitted: true, paymentStatus: reg.payment.status },
             context: ctx,
           },
           session,

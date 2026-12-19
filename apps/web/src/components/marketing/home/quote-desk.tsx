@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useHomeText } from './home-text';
 import { fieldClass, useHomeQuote, type TradeOption } from './quote-state';
 
 const label = 'mb-1 block text-xs font-semibold text-slate-700';
@@ -41,6 +42,7 @@ export function quoteHandoffUrl(values: {
 
 export function QuoteDesk({ trades }: { trades: TradeOption[] }) {
   const { draft, update } = useHomeQuote();
+  const q = useHomeText().quoteDesk;
   const navigate = useNavigate();
   const [mobileError, setMobileError] = useState(false);
   const trade = trades.some((t) => t.slug === draft.trade) ? draft.trade : (trades[0]?.slug ?? '');
@@ -53,29 +55,20 @@ export function QuoteDesk({ trades }: { trades: TradeOption[] }) {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12">
           <div className="lg:col-span-5">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-700">
-              Direct Work-Order &amp; Quote Desk
-            </span>
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-700">{q.eyebrow}</span>
             <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-              Request Manpower or Site Callback
+              {q.title}
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600">
-              Share your site details, skill requirement, and preferred schedule. Our operations team prepares
-              structured quotes with clear shift terms and GST invoicing.
-            </p>
+            <p className="mt-3 text-sm leading-relaxed text-slate-600">{q.intro}</p>
             {draft.summary && (
               <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs font-semibold text-amber-950">
                 {draft.summary}
               </p>
             )}
             <div className="mt-6 space-y-3 rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-700">
-              <div className="font-bold text-slate-900">What happens after you submit?</div>
-              {[
-                'Requirement is mapped to verified professionals and crews in your city/PIN radius.',
-                'Commercial quote & work-order terms are shared with transparent billing milestones.',
-                'Once approved, shift check-ins, attendance logs, and GST invoices stay organized in one place.',
-              ].map((step, i) => (
-                <div key={step} className="flex items-start gap-2.5">
+              <div className="font-bold text-slate-900">{q.nextTitle}</div>
+              {q.nextSteps.map((step, i) => (
+                <div key={i} className="flex items-start gap-2.5">
                   <span className="font-bold text-teal-800">{i + 1}.</span>
                   <span>{step}</span>
                 </div>
@@ -99,14 +92,14 @@ export function QuoteDesk({ trades }: { trades: TradeOption[] }) {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="quote-name" className={label}>
-                    Full Name *
+                    {q.nameLabel}
                   </label>
                   <input
                     id="quote-name"
                     required
                     minLength={2}
                     autoComplete="name"
-                    placeholder="Your name"
+                    placeholder={q.namePlaceholder}
                     className={fieldClass}
                     value={draft.name}
                     onChange={(e) => update({ name: e.target.value })}
@@ -114,12 +107,12 @@ export function QuoteDesk({ trades }: { trades: TradeOption[] }) {
                 </div>
                 <div>
                   <label htmlFor="quote-company" className={label}>
-                    Company / Organization
+                    {q.companyLabel}
                   </label>
                   <input
                     id="quote-company"
                     autoComplete="organization"
-                    placeholder="Company or site name"
+                    placeholder={q.companyPlaceholder}
                     className={fieldClass}
                     value={draft.company}
                     onChange={(e) => update({ company: e.target.value })}
@@ -130,14 +123,14 @@ export function QuoteDesk({ trades }: { trades: TradeOption[] }) {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="quote-mobile" className={label}>
-                    Phone / WhatsApp *
+                    {q.mobileLabel}
                   </label>
                   <input
                     id="quote-mobile"
                     type="tel"
                     required
                     autoComplete="tel"
-                    placeholder="+91 98XXX XXXXX"
+                    placeholder={q.mobilePlaceholder}
                     aria-invalid={mobileError}
                     aria-describedby={mobileError ? 'quote-mobile-error' : undefined}
                     className={fieldClass}
@@ -155,7 +148,7 @@ export function QuoteDesk({ trades }: { trades: TradeOption[] }) {
                 </div>
                 <div>
                   <label htmlFor="quote-email" className={label}>
-                    Work Email *
+                    {q.emailLabel}
                   </label>
                   <input
                     id="quote-email"
@@ -173,7 +166,7 @@ export function QuoteDesk({ trades }: { trades: TradeOption[] }) {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                   <label htmlFor="quote-trade" className={label}>
-                    Primary Trade
+                    {q.tradeLabel}
                   </label>
                   <select
                     id="quote-trade"
@@ -190,7 +183,7 @@ export function QuoteDesk({ trades }: { trades: TradeOption[] }) {
                 </div>
                 <div>
                   <label htmlFor="quote-city" className={label}>
-                    City &amp; PIN Code *
+                    {q.cityLabel}
                   </label>
                   <input
                     id="quote-city"
@@ -202,7 +195,7 @@ export function QuoteDesk({ trades }: { trades: TradeOption[] }) {
                 </div>
                 <div>
                   <label htmlFor="quote-headcount" className={label}>
-                    Estimated Headcount
+                    {q.headcountLabel}
                   </label>
                   <input
                     id="quote-headcount"
@@ -218,12 +211,12 @@ export function QuoteDesk({ trades }: { trades: TradeOption[] }) {
 
               <div>
                 <label htmlFor="quote-notes" className={label}>
-                  Scope, Shift Timings &amp; Duration
+                  {q.notesLabel}
                 </label>
                 <textarea
                   id="quote-notes"
                   rows={3}
-                  placeholder="Describe site location, number of shifts, start date, or AMC requirements..."
+                  placeholder={q.notesPlaceholder}
                   className={fieldClass}
                   value={draft.notes}
                   onChange={(e) => update({ notes: e.target.value })}
@@ -234,12 +227,9 @@ export function QuoteDesk({ trades }: { trades: TradeOption[] }) {
                 type="submit"
                 className="w-full rounded-xl bg-amber-500 px-6 py-3.5 text-sm font-extrabold text-slate-950 shadow-sm transition hover:bg-amber-400"
               >
-                Submit Quotation Request
+                {q.button}
               </button>
-              <p className="text-center text-[11px] text-slate-500">
-                Next, confirm the start date and shift on the full request form. Nothing is sent until you
-                submit it.
-              </p>
+              <p className="text-center text-[11px] text-slate-500">{q.footnote}</p>
             </form>
           </div>
         </div>

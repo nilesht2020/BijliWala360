@@ -3,7 +3,13 @@ import {
   cmsMediaIdsOf,
   cmsPageCreateSchema,
   cmsPagePath,
+  DESIGNED_PAGE_KEYS,
   isSafeHref,
+  PAGE_TEXT_LIMITS,
+  pageTextSchema,
+  SITE_CONTENT_KEYS,
+  SITE_CONTENT_META,
+  SITE_CONTENT_SCHEMAS,
   richTextToPlain,
   sanitizeRichText,
   slugifyName,
@@ -108,5 +114,68 @@ describe('CMS helpers', () => {
       ],
     }).blocks;
     expect(cmsMediaIdsOf(blocks).sort()).toEqual([a, b]);
+  });
+});
+
+describe('designed page text (FR-CMS-04)', () => {
+  const page = {
+    seo: { title: 'About us', description: 'Who we are' },
+    hero: { title: '  About **BijliWala360**  ', show: true, count: 3 },
+    pillars: [{ title: 'Verification first', text: 'Checked', href: '/request-a-quote' }],
+    chips: ['Electricians', 'Plumbers'],
+  };
+
+  it('registers every designed page as editable site content with a public path', () => {
+    for (const key of DESIGNED_PAGE_KEYS) {
+      expect(SITE_CONTENT_KEYS).toContain(key);
+      expect(SITE_CONTENT_SCHEMAS[key]).toBe(pageTextSchema);
+      expect(SITE_CONTENT_META[key].path).toMatch(/^\//);
+    }
+  });
+
+  it('accepts text, numbers, switches, lists and groups, and trims text', () => {
+    const parsed = pageTextSchema.parse(page);
+    expect(parsed.hero).toEqual({ title: 'About **BijliWala360**', show: true, count: 3 });
+    expect(parsed.chips).toEqual(['Electricians', 'Plumbers']);
+  });
+
+  it('checks every link field with the safe-link rule', () => {
+    for (const href of ['javascript:alert(1)', '//evil.example', 'data:text/html,x']) {
+      const r = pageTextSchema.safeParse({ cta: { label: 'Go', href } });
+      expect(r.success).toBe(false);
+    }
+    expect(
+      pageTextSchema.safeParse({ cta: { href: 'https://example.com' }, ctaHref: '/contact' }).success,
+    ).toBe(true);
+    expect(pageTextSchema.safeParse({ heroHref: 'javascript:x' }).success).toBe(false);
+  });
+
+  it('refuses anything that is not plain text, numbers, switches, lists or groups', () => {
+    for (const bad of [
+      null,
+      [],
+      'text',
+      { a: null },
+      { a: new Date() },
+      { 'bad key': 'x' },
+      { __proto__x: 'x' },
+    ]) {
+      expect(pageTextSchema.safeParse(bad).success).toBe(false);
+    }
+  });
+
+  it('bounds text length, list size, depth and the whole page', () => {
+    const tooLong = 'x'.repeat(PAGE_TEXT_LIMITS.textLength + 1);
+    expect(pageTextSchema.safeParse({ a: tooLong }).success).toBe(false);
+    expect(pageTextSchema.safeParse({ a: Array(PAGE_TEXT_LIMITS.listItems + 1).fill('x') }).success).toBe(
+      false,
+    );
+    expect(
+      pageTextSchema.safeParse({ a: { b: { c: { d: { e: { f: { g: { h: 'x' } } } } } } } }).success,
+    ).toBe(false);
+    const many = Object.fromEntries(
+      Array.from({ length: 40 }, (_, i) => [`f${i}`, 'x'.repeat(PAGE_TEXT_LIMITS.textLength)]),
+    );
+    expect(pageTextSchema.safeParse(many).success).toBe(false);
   });
 });

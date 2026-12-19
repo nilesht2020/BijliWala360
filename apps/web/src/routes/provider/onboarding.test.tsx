@@ -121,6 +121,30 @@ describe('provider onboarding', () => {
         ),
       );
 
+    it('marks required onboarding fields and leaves optional choices unmarked', async () => {
+      me = user('PROFESSIONAL');
+      useProfessional('DRAFT', []);
+      renderAt('/provider/onboarding');
+
+      const fieldLabel = (name: string) =>
+        screen.getByLabelText(new RegExp(`^${name}`)).parentElement?.querySelector('label')?.textContent ??
+        '';
+      await screen.findByLabelText(/Full Name/, {}, slow);
+      for (const name of [
+        'Full Name',
+        'ID number',
+        'Languages Known',
+        'Qualification',
+        'Skill',
+        'Current employment status',
+        'Name',
+      ])
+        expect(fieldLabel(name)).toContain('*');
+      expect(fieldLabel('Preferred Language')).not.toContain('*');
+      expect(screen.getByText('Engagement Mode').textContent).not.toContain('*');
+      expect(screen.getByText('Bank Account Type').textContent).not.toContain('*');
+    });
+
     it('shows the approved professional their profile photo', async () => {
       me = user('PROFESSIONAL');
       useProfessional('APPROVED', [
@@ -180,16 +204,18 @@ describe('provider onboarding', () => {
       ).toEqual(['Profile', 'Professional', 'Work Preferences', 'Documents', 'Consents', 'Payment']);
       expect(screen.getByText('Step 2 of 6')).toBeInTheDocument();
       expect(screen.getAllByText('Completed').length).toBeGreaterThan(0);
-      // As in the design: one in the payment card, one in the summary sidebar.
+      // Submit lives only in the summary panel; the payment card has just the Pay button.
       const submits = screen.getAllByRole('button', { name: 'Submit Application' });
-      expect(submits).toHaveLength(2);
+      expect(submits).toHaveLength(1);
       submits.forEach((b) => expect(b).toBeDisabled());
       // The public site frame (header and footer) wraps the page, as in the approved design.
       expect(screen.getByRole('contentinfo')).toBeInTheDocument();
       expect(screen.getByRole('radio', { name: 'Individual' })).toBeChecked();
       expect(screen.getByRole('radio', { name: 'Savings' })).toBeChecked();
-      expect(screen.getByRole('radio', { name: /UPI \/ QR/ })).toBeChecked();
-      expect(screen.getByLabelText('Enter UPI ID')).toBeInTheDocument();
+      // The payment method is chosen in the gateway's window, not on this page.
+      expect(screen.queryByText('Choose Payment Method')).toBeNull();
+      expect(screen.queryByRole('radio', { name: /UPI \/ QR/ })).toBeNull();
+      expect(screen.queryByLabelText('Enter UPI ID')).toBeNull();
       // Consents are recorded once every card is ticked; there is no separate button.
       expect(screen.queryByRole('button', { name: 'I agree' })).toBeNull();
       await userEvent.click(await screen.findByRole('checkbox', { name: /terms and conditions/ }));
@@ -290,7 +316,7 @@ describe('provider onboarding', () => {
         }),
       );
       renderAt('/provider/onboarding');
-      const status = await screen.findByLabelText('Current employment status', {}, slow);
+      const status = await screen.findByLabelText(/Current employment status/, {}, slow);
       expect(
         within(status)
           .getAllByRole('option')
@@ -302,9 +328,9 @@ describe('provider onboarding', () => {
       expect(from).toHaveAttribute('min', today);
 
       fireEvent.change(from, { target: { value: '2020-01-01' } });
-      await userEvent.type(screen.getByLabelText('Name'), 'Ravi Kumar');
-      await userEvent.type(screen.getByLabelText('Relation'), 'Brother');
-      await userEvent.type(screen.getByLabelText('Mobile number'), '9876543210');
+      await userEvent.type(screen.getByLabelText(/^Name/), 'Ravi Kumar');
+      await userEvent.type(screen.getByLabelText(/Relation/), 'Brother');
+      await userEvent.type(screen.getByLabelText(/Mobile number/), '9876543210');
       await userEvent.click(screen.getByRole('button', { name: 'Save work availability' }));
       expect(await screen.findByText('Available from: choose today or a later date')).toBeInTheDocument();
       expect(patched).toBe(false);
@@ -313,6 +339,80 @@ describe('provider onboarding', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Save work availability' }));
       await waitFor(() => expect(patched).toBe(true));
       expect(screen.queryByText('Available from: choose today or a later date')).toBeNull();
+    });
+
+    const testPlan = {
+      planId: 'pl1',
+      code: 'PRO_TEST',
+      name: 'Test plan',
+      feePaise: 100,
+      gstRateBp: 0,
+      taxPaise: 0,
+      totalPaise: 100,
+      maxWorkers: null,
+      mandatoryDocTypeCodes: ['PHOTO'],
+      offlinePaymentAllowed: false,
+      gstinRequired: false,
+      refundPolicy: { onRejection: 'FULL' },
+    };
+    const useRegistrationState = (paymentStatus: 'UNPAID' | 'PAID', missingPhoto: boolean) =>
+      server.use(
+        mswHttp.get(`${base}/registrations/me`, () =>
+          ok({
+            id: 'r1',
+            providerType: 'PROFESSIONAL',
+            providerId: 'p1',
+            providerName: 'Asha Kumar',
+            providerStatus: 'DRAFT',
+            plan: testPlan,
+            payment: {
+              status: paymentStatus,
+              totalPaise: 100,
+              paidPaise: paymentStatus === 'PAID' ? 100 : 0,
+              refundedPaise: 0,
+            },
+            verification: { status: 'NOT_SUBMITTED', checklist: [], decisions: [] },
+            createdAt: '2026-11-01T00:00:00.000Z',
+          }),
+        ),
+        mswHttp.get(`${base}/registrations/me/readiness`, () =>
+          ok({
+            planSelected: true,
+            missingProfile: [],
+            missingDocuments: missingPhoto ? [{ code: 'PHOTO', name: 'Profile photo' }] : [],
+            requiredDocuments: [{ code: 'PHOTO', name: 'Profile photo' }],
+            paymentRequired: true,
+            canSubmit: !missingPhoto,
+          }),
+        ),
+      );
+
+    it('lets the fee be paid first and keeps Submit disabled, saying what is missing', async () => {
+      me = user('PROFESSIONAL');
+      useProfessional('DRAFT', []);
+      useRegistrationState('UNPAID', true);
+      renderAt('/provider/onboarding');
+      const pay = await screen.findByRole('button', { name: /^Pay ₹1(\.00)?$/ }, slow);
+      expect(pay).toBeEnabled();
+      screen.getAllByRole('button', { name: 'Submit Application' }).forEach((b) => expect(b).toBeDisabled());
+      // Only the summary panel has a Submit button; it lists what is left, open by default.
+      expect(screen.getAllByRole('button', { name: 'Submit Application' })).toHaveLength(1);
+      expect(screen.getByText(/items left to complete/)).toBeVisible();
+      expect(screen.getAllByText(/Upload Profile photo/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Pay the registration fee/).length).toBeGreaterThan(0);
+    });
+
+    it('enables Submit Application once the fee is paid and everything is complete', async () => {
+      me = user('PROFESSIONAL');
+      useProfessional('DRAFT', []);
+      useRegistrationState('PAID', false);
+      renderAt('/provider/onboarding');
+      await screen.findByText(/Registration fee paid/, undefined, slow);
+      expect(screen.queryByRole('button', { name: /^Pay ₹/ })).toBeNull();
+      const submits = screen.getAllByRole('button', { name: 'Submit Application' });
+      expect(submits.length).toBeGreaterThan(0);
+      submits.forEach((b) => expect(b).toBeEnabled());
+      expect(screen.queryByText(/left to complete/)).toBeNull();
     });
 
     it('shows the Employee ID once submitted', async () => {

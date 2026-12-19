@@ -256,14 +256,8 @@ export const routes: RouteObject[] = [
   {
     element: <PublicLayout />,
     children: [
-      {
-        index: true,
-        element: withSuspense(
-          <CmsOverride>
-            <HomePage />
-          </CmsOverride>,
-        ),
-      },
+      // Designed pages: their text is edited in Website › Site content, never by a CMS page here.
+      { index: true, element: withSuspense(<HomePage />) },
       { path: 'login', element: withSuspense(<LoginPage />) },
       { path: 'login/:portal', element: withSuspense(<LoginPage />) },
       ...Object.entries(RENAMED_LOGIN_PORTALS).map(([old, to]) => ({
@@ -275,7 +269,6 @@ export const routes: RouteObject[] = [
       { path: 'reset-password', element: withSuspense(<ResetPasswordPage />) },
       { path: 'become-a-provider', element: <BecomeProviderPage /> },
       { path: 'request-a-quote', element: withSuspense(<RequestQuotePage />) },
-      // Coded design; takes precedence over the CMS page at /about.
       { path: 'about', element: withSuspense(<AboutPage />) },
       { path: 'how-it-works', element: withSuspense(<HowItWorksPage />) },
       { path: 'contact', element: withSuspense(<ContactPage />) },

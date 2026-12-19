@@ -312,6 +312,42 @@ describe('editable designed pages and header/footer (FR-CMS-04)', () => {
     },
   );
 
+  it('lays saved About text over its starting text and shows it as plain text', async () => {
+    savedContent.about = {
+      seo: { title: 'About our crews', description: 'Who we are' },
+      hero: { title: 'About **Our Crews** <b>now</b>' },
+      howWeWork: { pillars: [{ title: 'Safety first', text: 'Checked daily', icon: 'not-an-icon' }] },
+    };
+    renderAt('/about');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'About Our Crews <b>now</b>' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Our Crews')).toHaveClass('text-amber-600');
+    // A saved list replaces the starting list; fields never saved keep their starting text.
+    expect(screen.getByRole('heading', { name: 'Safety first' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Verification first' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Hire Skilled Manpower/ })).toHaveAttribute(
+      'href',
+      '/request-a-quote',
+    );
+    await waitFor(() => expect(document.title).toBe('About our crews'));
+  });
+
+  it('shows saved Home page text in its sections', async () => {
+    savedContent.home = {
+      hero: { title: 'Crews on demand, anywhere' },
+      faq: { title: 'Common questions', faqs: [{ q: 'How fast can a crew start?', a: 'Often next day.' }] },
+    };
+    renderAt('/');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Crews on demand, anywhere' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Common questions' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'How fast can a crew start?' })).toBeInTheDocument();
+    // Sections not saved keep their starting text.
+    expect(screen.getByRole('heading', { name: 'Recent From the Blog' })).toBeInTheDocument();
+  });
+
   it('shows the blog with a featured guide, filters, search and a linkable article reader', async () => {
     const router = renderAt('/blog');
     expect(
@@ -551,6 +587,29 @@ describe('admin website (FR-CMS-01..03)', () => {
     expect(await screen.findByText('Published. The page is live.')).toBeInTheDocument();
   });
 
+  it('says when a CMS page is hidden by a designed page and links to its site content', async () => {
+    me = admin(['cms.manage', 'cms.publish']);
+    tokenStore.set('at');
+    renderAt('/admin/website');
+    expect(
+      (await screen.findAllByText('Not shown: designed page', {}, { timeout: 5000 })).length,
+    ).toBeGreaterThan(0);
+    renderAt(`/admin/website/pages/${summary.id}`);
+    expect(
+      await screen.findByText(
+        /see the designed About page, so changes published here do not appear/,
+        {},
+        {
+          timeout: 5000,
+        },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Edit the About page in Site content' })).toHaveAttribute(
+      'href',
+      '/admin/website/content/about',
+    );
+  });
+
   it('validates a menu link in the browser before saving', async () => {
     me = admin(['cms.manage']);
     tokenStore.set('at');
@@ -590,6 +649,45 @@ describe('admin website (FR-CMS-01..03)', () => {
       footer: { badges: ['36 States & UTs', '130+ Cities'] },
     });
     expect(await screen.findByText(/Saved\. The site shows the new text/)).toBeInTheDocument();
+  });
+
+  it('edits a designed page from a form built from its starting text', async () => {
+    me = admin(['cms.manage', 'cms.publish']);
+    tokenStore.set('at');
+    renderAt('/admin/website/content/about');
+    const titles = await screen.findAllByLabelText('Title', {}, { timeout: 5000 });
+    // Search engines, then the hero.
+    expect(titles[1]).toHaveValue('About **BijliWala360**');
+    await userEvent.clear(titles[1]!);
+    await userEvent.type(titles[1]!, 'About our crews');
+    await userEvent.click(screen.getByRole('button', { name: 'Add pillar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove trade 5' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(seen.map((s) => s.path)).toContain('/content/about'));
+    const save = seen.find((s) => s.path === '/content/about');
+    expect(save?.headers['if-match']).toBe('0');
+    const body = save?.body as {
+      hero: { title: string };
+      coverage: { trades: string[] };
+      howWeWork: { pillars: Array<{ title: string; icon: string }> };
+    };
+    expect(body.hero.title).toBe('About our crews');
+    expect(body.coverage.trades).toHaveLength(4);
+    expect(body.howWeWork.pillars).toHaveLength(5);
+    // A new entry starts blank, on the first icon choice.
+    expect(body.howWeWork.pillars[4]).toEqual({ title: '', text: '', icon: 'shield' });
+  });
+
+  it('refuses an unsafe link on a designed page before saving', async () => {
+    me = admin(['cms.manage', 'cms.publish']);
+    tokenStore.set('at');
+    renderAt('/admin/website/content/about');
+    const links = await screen.findAllByLabelText('Link', {}, { timeout: 5000 });
+    await userEvent.clear(links[0]!);
+    await userEvent.type(links[0]!, 'javascript:alert(1)');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText(/hero › primaryCta › href: Use a site path/)).toBeInTheDocument();
+    expect(seen.filter((s) => s.path.startsWith('/content/'))).toHaveLength(0);
   });
 
   it('checks legal content in the browser before saving', async () => {

@@ -1,30 +1,31 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { usePageMeta } from '@/components/cms/blocks';
+import { useNavigate } from 'react-router-dom';
+import { SiteLink } from '@/components/cms/site-link';
 import { quoteHandoffUrl, toE164India } from '@/components/marketing/home/quote-desk';
 import { FALLBACK_TRADES, type TradeOption } from '@/components/marketing/home/quote-state';
+import { CONTACT_DEFAULT } from '@/content/site/pages/contact';
 import { useSite } from '@/features/cms/api';
+import { DesignedPageSkeleton, usePageText } from '@/features/cms/page-text';
 import { api } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-client';
 
-const TITLE = 'Contact us';
-const DESCRIPTION = 'Call, email or message BijliWala360.';
-
 type InquiryType = 'QUOTE' | 'TECHNICIAN' | 'ADVERTISING' | 'GENERAL';
+type ContactText = typeof CONTACT_DEFAULT;
 
-const INQUIRY_TYPES: { value: InquiryType; label: string; badge: string }[] = [
-  { value: 'QUOTE', label: 'Need skilled people on site (Request a quote)', badge: 'Manpower Quotation' },
-  { value: 'TECHNICIAN', label: 'Technician registration & verification', badge: 'Technician Support' },
-  { value: 'ADVERTISING', label: 'Advertising & promotions', badge: 'Advertising' },
-  { value: 'GENERAL', label: 'General question / support', badge: 'General Support' },
+/** Enquiry types in form order, and where each one's text lives. */
+const INQUIRY_TYPES: { value: InquiryType; key: keyof ContactText['inquiryTypes'] }[] = [
+  { value: 'QUOTE', key: 'quote' },
+  { value: 'TECHNICIAN', key: 'technician' },
+  { value: 'ADVERTISING', key: 'advertising' },
+  { value: 'GENERAL', key: 'general' },
 ];
 
-/** Where each non-quote enquiry type can be handled directly on the site. */
-const SHORTCUTS: Partial<Record<InquiryType, { label: string; href: string }>> = {
-  TECHNICIAN: { label: 'Register as a technician', href: '/login/technician' },
-  ADVERTISING: { label: 'Advertise with us', href: '/advertise' },
-};
+/** Label, badge and (for types the site handles directly) a shortcut link of an enquiry type. */
+function typeText(c: ContactText, type: InquiryType) {
+  const t = c.inquiryTypes[INQUIRY_TYPES.find((x) => x.value === type)!.key];
+  return { label: t.label, badge: t.badge, shortcut: 'shortcut' in t ? t.shortcut : undefined };
+}
 
 const INDIAN_MOBILE = /^\+91[6-9]\d{9}$/;
 
@@ -95,9 +96,17 @@ interface Sent {
   shortcut?: { label: string; href: string };
 }
 
-/** Contact page (approved BijliWala360 design). Contact details come from Admin → Website → Site settings. */
+/**
+ * Contact page (approved BijliWala360 design). Contact details come from Admin → Website → Site
+ * settings; the page's words from Website → Site content → Contact.
+ */
 export default function ContactPage() {
-  usePageMeta(TITLE, DESCRIPTION);
+  const c = usePageText('contact', CONTACT_DEFAULT);
+  if (!c) return <DesignedPageSkeleton />;
+  return <ContactView c={c} />;
+}
+
+function ContactView({ c }: { c: ContactText }) {
   const navigate = useNavigate();
   const site = useSite();
   const contact = site.data?.contact;
@@ -127,7 +136,8 @@ export default function ContactPage() {
   const [mobileError, setMobileError] = useState('');
   const [sent, setSent] = useState<Sent | null>(null);
 
-  const badge = INQUIRY_TYPES.find((t) => t.value === type)!.badge;
+  const { badge } = typeText(c, type);
+  const f = c.form;
   const isQuote = type === 'QUOTE';
 
   function presetQuote() {
@@ -163,7 +173,7 @@ export default function ContactPage() {
       return;
     }
 
-    const shortcut = SHORTCUTS[type];
+    const shortcut = typeText(c, type).shortcut;
     if (contact?.email) {
       const subject = `${badge} — ${name.trim()}`;
       const body = [
@@ -195,25 +205,25 @@ export default function ContactPage() {
     ? [
         contact.phone && {
           icon: 'phone' as const,
-          label: 'Phone',
+          label: c.contactLabels.phone,
           value: contact.phone,
           href: `tel:${contact.phone.replace(/\s+/g, '')}`,
         },
         contact.whatsapp && {
           icon: 'chat' as const,
-          label: 'WhatsApp',
+          label: c.contactLabels.whatsapp,
           value: contact.whatsapp,
           href: `https://wa.me/${contact.whatsapp.replace(/\D/g, '')}`,
         },
         contact.email && {
           icon: 'mail' as const,
-          label: 'Email',
+          label: c.contactLabels.email,
           value: contact.email,
           href: `mailto:${contact.email}`,
         },
-        contact.address && { icon: 'pin' as const, label: 'Address', value: contact.address },
-        contact.hours && { icon: 'clock' as const, label: 'Hours', value: contact.hours },
-      ].filter((c): c is Exclude<typeof c, '' | undefined> => Boolean(c))
+        contact.address && { icon: 'pin' as const, label: c.contactLabels.address, value: contact.address },
+        contact.hours && { icon: 'clock' as const, label: c.contactLabels.hours, value: contact.hours },
+      ].filter((x): x is Exclude<typeof x, '' | undefined> => Boolean(x))
     : [];
 
   return (
@@ -221,43 +231,42 @@ export default function ContactPage() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl">
           <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/80 bg-amber-50 px-3.5 py-1 text-xs font-semibold text-amber-900">
-            Get in Touch
+            {c.hero.badge}
           </div>
           <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-            Contact us
+            {c.hero.title}
           </h1>
-          <p className="mt-2 text-base text-slate-600 sm:text-lg">
-            We are here to help businesses, technicians and advertisers.
-          </p>
+          <p className="mt-2 text-base text-slate-600 sm:text-lg">{c.hero.lead}</p>
         </div>
 
         <div className="mt-10 grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-5">
             <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
               <span className="inline-flex rounded-full border border-teal-200/80 bg-teal-50 px-3 py-0.5 text-[11px] font-bold text-teal-900">
-                On-Site Manpower
+                {c.quoteCard.badge}
               </span>
               <h2 className="mt-3 text-xl font-extrabold tracking-tight text-slate-900">
-                Need skilled people on site?
+                {c.quoteCard.title}
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                Tell us the trade, headcount and dates. Our team sends a quotation, usually within one working
-                day.
-              </p>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">{c.quoteCard.text}</p>
               <button
                 type="button"
                 onClick={presetQuote}
                 className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 shadow-sm transition hover:bg-amber-400"
               >
-                <span>Request a quote</span>
+                <span>{c.quoteCard.button}</span>
                 <span aria-hidden="true">→</span>
               </button>
             </div>
 
             {cards.length > 0 && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {cards.map((c, i) => (
-                  <ContactCard key={c.label} {...c} wide={i === cards.length - 1 && cards.length % 2 === 1} />
+                {cards.map((card, i) => (
+                  <ContactCard
+                    key={card.icon}
+                    {...card}
+                    wide={i === cards.length - 1 && cards.length % 2 === 1}
+                  />
                 ))}
               </div>
             )}
@@ -270,10 +279,8 @@ export default function ContactPage() {
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
               <div>
-                <h2 className="text-xl font-extrabold text-slate-900">Send a message</h2>
-                <p className="text-xs text-slate-500">
-                  Fill out the details below and our team will respond promptly.
-                </p>
+                <h2 className="text-xl font-extrabold text-slate-900">{f.title}</h2>
+                <p className="text-xs text-slate-500">{f.intro}</p>
               </div>
               <span className="rounded-full border border-amber-200/80 bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-900">
                 {badge}
@@ -283,7 +290,7 @@ export default function ContactPage() {
             <form aria-label="Contact form" onSubmit={onSubmit} className="mt-6 space-y-4">
               <div>
                 <label htmlFor="contact-type" className={labelClass}>
-                  Inquiry Type *
+                  {f.typeLabel}
                 </label>
                 <select
                   id="contact-type"
@@ -297,7 +304,7 @@ export default function ContactPage() {
                 >
                   {INQUIRY_TYPES.map((t) => (
                     <option key={t.value} value={t.value}>
-                      {t.label}
+                      {c.inquiryTypes[t.key].label}
                     </option>
                   ))}
                 </select>
@@ -306,14 +313,14 @@ export default function ContactPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="contact-name" className={labelClass}>
-                    Full Name *
+                    {f.nameLabel}
                   </label>
                   <input
                     id="contact-name"
                     required
                     maxLength={120}
                     autoComplete="name"
-                    placeholder="Enter your name"
+                    placeholder={f.namePlaceholder}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     className={inputClass}
@@ -321,7 +328,7 @@ export default function ContactPage() {
                 </div>
                 <div>
                   <label htmlFor="contact-mobile" className={labelClass}>
-                    Mobile Number *
+                    {f.mobileLabel}
                   </label>
                   <div className="flex overflow-hidden rounded-xl border border-slate-300 bg-white transition focus-within:border-slate-900 focus-within:ring-1 focus-within:ring-slate-900">
                     <span className="inline-flex select-none items-center border-r border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-700">
@@ -349,7 +356,7 @@ export default function ContactPage() {
                 </div>
                 <div>
                   <label htmlFor="contact-email" className={labelClass}>
-                    Email Address *
+                    {f.emailLabel}
                   </label>
                   <input
                     id="contact-email"
@@ -365,13 +372,13 @@ export default function ContactPage() {
                 </div>
                 <div>
                   <label htmlFor="contact-city" className={labelClass}>
-                    City / Site Location *
+                    {f.cityLabel}
                   </label>
                   <input
                     id="contact-city"
                     required
                     maxLength={120}
-                    placeholder="e.g. Mumbai, Pune, Chennai"
+                    placeholder={f.cityPlaceholder}
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     className={inputClass}
@@ -382,11 +389,11 @@ export default function ContactPage() {
               {isQuote && (
                 <fieldset className="space-y-3 rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4">
                   <legend className="sr-only">Site quotation details</legend>
-                  <p className="text-xs font-bold text-slate-900">Site Quotation Details (Optional)</p>
+                  <p className="text-xs font-bold text-slate-900">{f.quoteDetailsTitle}</p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div>
                       <label htmlFor="contact-trade" className={smallLabelClass}>
-                        Trade
+                        {f.tradeLabel}
                       </label>
                       <select
                         id="contact-trade"
@@ -405,7 +412,7 @@ export default function ContactPage() {
                     </div>
                     <div>
                       <label htmlFor="contact-headcount" className={smallLabelClass}>
-                        Headcount
+                        {f.headcountLabel}
                       </label>
                       <input
                         id="contact-headcount"
@@ -420,12 +427,12 @@ export default function ContactPage() {
                     </div>
                     <div>
                       <label htmlFor="contact-dates" className={smallLabelClass}>
-                        Start Date / Dates
+                        {f.datesLabel}
                       </label>
                       <input
                         id="contact-dates"
                         maxLength={80}
-                        placeholder="e.g. 15 Dec - 30 Dec"
+                        placeholder={f.datesPlaceholder}
                         value={dates}
                         onChange={(e) => setDates(e.target.value)}
                         className={smallInputClass}
@@ -437,14 +444,14 @@ export default function ContactPage() {
 
               <div>
                 <label htmlFor="contact-message" className={labelClass}>
-                  Message / Requirement *
+                  {f.messageLabel}
                 </label>
                 <textarea
                   id="contact-message"
                   rows={4}
                   required
                   maxLength={2000}
-                  placeholder="Share your trade requirements, headcount, dates, or how we can help..."
+                  placeholder={f.messagePlaceholder}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   className={inputClass}
@@ -452,16 +459,12 @@ export default function ContactPage() {
               </div>
 
               <div className="flex flex-col justify-between gap-3 pt-1 sm:flex-row sm:items-center">
-                <span className="text-xs text-slate-500">
-                  {isQuote
-                    ? 'Next, confirm your site details. Quotations are typically sent within one working day.'
-                    : 'Our team usually replies within one working day.'}
-                </span>
+                <span className="text-xs text-slate-500">{isQuote ? f.quoteNote : f.messageNote}</span>
                 <button
                   type="submit"
                   className="rounded-xl bg-slate-900 px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-slate-800"
                 >
-                  {isQuote ? 'Continue to quotation' : 'Send message'}
+                  {isQuote ? f.quoteButton : f.messageButton}
                 </button>
               </div>
             </form>
@@ -474,12 +477,12 @@ export default function ContactPage() {
                 <div className="font-bold">{sent.title}</div>
                 <p className="mt-1 text-xs text-emerald-900">{sent.text}</p>
                 {sent.shortcut && (
-                  <Link
-                    to={sent.shortcut.href}
+                  <SiteLink
+                    href={sent.shortcut.href}
                     className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-emerald-900 underline"
                   >
                     {sent.shortcut.label} →
-                  </Link>
+                  </SiteLink>
                 )}
               </div>
             )}

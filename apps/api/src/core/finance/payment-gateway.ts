@@ -17,6 +17,7 @@ export interface GatewayPayment {
   orderId: string;
   amountPaise: number;
   status: string;
+  method?: string;
   createdAt: Date;
   notes?: Record<string, string>;
 }
@@ -40,6 +41,10 @@ export abstract class PaymentGateway {
     amountPaise: number,
     notes: Record<string, string>,
   ): Promise<RefundResult>;
+  /** One payment as the gateway sees it now; null when the gateway does not know it. */
+  abstract fetchPayment(paymentId: string): Promise<GatewayPayment | null>;
+  /** Every payment attempt the gateway holds for an order (to avoid charging twice). */
+  abstract listOrderPayments(orderId: string): Promise<GatewayPayment[]>;
   /** Payments created in [from, to) (paginated by the implementation). */
   abstract listPayments(from: Date, to: Date): Promise<GatewayPayment[]>;
   protected abstract readonly keySecret: string;
@@ -122,6 +127,52 @@ export class RazorpayGateway extends PaymentGateway {
     return { refundId: refund.id, status: refund.status === 'processed' ? 'processed' : 'pending' };
   }
 
+  async fetchPayment(paymentId: string): Promise<GatewayPayment | null> {
+    if (!/^pay_[A-Za-z0-9]+$/.test(paymentId)) return null;
+    const p = await this.request<{
+      id: string;
+      order_id: string;
+      amount: number;
+      status: string;
+      method?: string;
+      created_at: number;
+      notes?: Record<string, string>;
+    }>('GET', `/payments/${paymentId}`);
+    return {
+      id: p.id,
+      orderId: p.order_id,
+      amountPaise: p.amount,
+      status: p.status,
+      ...(p.method ? { method: p.method } : {}),
+      createdAt: new Date(p.created_at * 1000),
+      ...(p.notes ? { notes: p.notes } : {}),
+    };
+  }
+
+  async listOrderPayments(orderId: string): Promise<GatewayPayment[]> {
+    if (!/^order_[A-Za-z0-9]+$/.test(orderId)) return [];
+    const page = await this.request<{
+      items: Array<{
+        id: string;
+        order_id: string;
+        amount: number;
+        status: string;
+        method?: string;
+        created_at: number;
+        notes?: Record<string, string>;
+      }>;
+    }>('GET', `/orders/${orderId}/payments`);
+    return page.items.map((p) => ({
+      id: p.id,
+      orderId: p.order_id,
+      amountPaise: p.amount,
+      status: p.status,
+      ...(p.method ? { method: p.method } : {}),
+      createdAt: new Date(p.created_at * 1000),
+      ...(p.notes ? { notes: p.notes } : {}),
+    }));
+  }
+
   async listPayments(from: Date, to: Date): Promise<GatewayPayment[]> {
     const out: GatewayPayment[] = [];
     const fromSec = Math.floor(from.getTime() / 1000);
@@ -167,6 +218,14 @@ export class FakePaymentGateway extends PaymentGateway {
   readonly orders = new Map<string, FakeOrder>();
   /** Payments the fake gateway has reported (for reconciliation). Tests may add or alter entries. */
   readonly payments = new Map<string, GatewayPayment>();
+
+  async fetchPayment(paymentId: string): Promise<GatewayPayment | null> {
+    return this.payments.get(paymentId) ?? null;
+  }
+
+  async listOrderPayments(orderId: string): Promise<GatewayPayment[]> {
+    return [...this.payments.values()].filter((p) => p.orderId === orderId);
+  }
 
   async listPayments(from: Date, to: Date): Promise<GatewayPayment[]> {
     return [...this.payments.values()].filter((p) => p.createdAt >= from && p.createdAt < to);
@@ -245,6 +304,14 @@ export class PaymentGatewayFactory {
     const { RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET } = config.env;
     if (RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET && RAZORPAY_WEBHOOK_SECRET) {
       return new RazorpayGateway(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET);
+    }
+    const missing = Object.entries({ RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET })
+      .filter(([, v]) => !v)
+      .map(([k]) => k);
+    if (missing.length < 3) {
+      new Logger('PaymentGateway').warn(
+        `Razorpay is only partly configured (missing ${missing.join(', ')}): using the payment simulator, no real payments.`,
+      );
     }
     return new FakePaymentGateway(); // production config validation forbids this path
   }

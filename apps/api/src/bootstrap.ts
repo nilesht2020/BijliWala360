@@ -19,7 +19,21 @@ export function configureApp(app: NestExpressApplication, options: { swagger?: b
   app.useLogger(app.get(Logger));
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use(helmet());
+  app.use(
+    helmet({
+      // When server.js serves the web app from this process (Hostinger), these headers also cover
+      // the pages, so Razorpay Checkout must be allowed here as in infra/nginx/web.conf: its
+      // script, its payment iframes, its telemetry, and popups some banks open for 3-D Secure.
+      contentSecurityPolicy: {
+        directives: {
+          scriptSrc: ["'self'", 'https://checkout.razorpay.com'],
+          frameSrc: ["'self'", 'https://api.razorpay.com', 'https://checkout.razorpay.com'],
+          connectSrc: ["'self'", 'https://api.razorpay.com', 'https://lumberjack.razorpay.com'],
+        },
+      },
+      crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+    }),
+  );
   app.use(cookieParser());
   app.useBodyParser('json', { limit: '1mb' });
   app.useBodyParser('urlencoded', { extended: false, limit: '100kb' });

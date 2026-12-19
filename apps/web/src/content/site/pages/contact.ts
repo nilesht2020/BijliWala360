@@ -1,0 +1,52 @@
+/** Starting text of the Contact page, shown until an admin saves it in Website › Site content. */
+export const CONTACT_DEFAULT = {
+  seo: { title: 'Contact us', description: 'Call, email or message BijliWala360.' },
+  hero: {
+    badge: 'Get in Touch',
+    title: 'Contact us',
+    lead: 'We are here to help businesses, technicians and advertisers.',
+  },
+  quoteCard: {
+    badge: 'On-Site Manpower',
+    title: 'Need skilled people on site?',
+    text: 'Tell us the trade, headcount and dates. Our team sends a quotation, usually within one working day.',
+    button: 'Request a quote',
+  },
+  contactLabels: { phone: 'Phone', whatsapp: 'WhatsApp', email: 'Email', address: 'Address', hours: 'Hours' },
+  inquiryTypes: {
+    quote: { label: 'Need skilled people on site (Request a quote)', badge: 'Manpower Quotation' },
+    technician: {
+      label: 'Technician registration & verification',
+      badge: 'Technician Support',
+      shortcut: { label: 'Register as a technician', href: '/login/technician' },
+    },
+    advertising: {
+      label: 'Advertising & promotions',
+      badge: 'Advertising',
+      shortcut: { label: 'Advertise with us', href: '/advertise' },
+    },
+    general: { label: 'General question / support', badge: 'General Support' },
+  },
+  form: {
+    title: 'Send a message',
+    intro: 'Fill out the details below and our team will respond promptly.',
+    typeLabel: 'Inquiry Type *',
+    nameLabel: 'Full Name *',
+    namePlaceholder: 'Enter your name',
+    mobileLabel: 'Mobile Number *',
+    emailLabel: 'Email Address *',
+    cityLabel: 'City / Site Location *',
+    cityPlaceholder: 'e.g. Mumbai, Pune, Chennai',
+    quoteDetailsTitle: 'Site Quotation Details (Optional)',
+    tradeLabel: 'Trade',
+    headcountLabel: 'Headcount',
+    datesLabel: 'Start Date / Dates',
+    datesPlaceholder: 'e.g. 15 Dec - 30 Dec',
+    messageLabel: 'Message / Requirement *',
+    messagePlaceholder: 'Share your trade requirements, headcount, dates, or how we can help...',
+    quoteNote: 'Next, confirm your site details. Quotations are typically sent within one working day.',
+    messageNote: 'Our team usually replies within one working day.',
+    quoteButton: 'Continue to quotation',
+    messageButton: 'Send message',
+  },
+};

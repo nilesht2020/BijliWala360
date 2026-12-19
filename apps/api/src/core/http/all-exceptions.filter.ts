@@ -25,6 +25,8 @@ const STATUS_TO_CODE: Record<number, ErrorCode> = {
 interface MongoLikeError {
   code?: number;
   name?: string;
+  /** Fields of the unique index that was violated (never the values, which may be personal data). */
+  keyPattern?: Record<string, unknown>;
 }
 
 /** Converts every thrown value into the standard error envelope (ARCHITECTURE §6.10). */
@@ -85,11 +87,21 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // Duplicate key from a unique index the service did not translate: treat as a state conflict.
     const mongo = exception as MongoLikeError;
     if (mongo?.code === 11000) {
+      // "panHash" is stored hashed; name the field the user typed ("pan").
+      const fields = Object.keys(mongo.keyPattern ?? {})
+        .filter((f) => !f.startsWith('_'))
+        .map((f) => f.replace(/Hash$/, ''));
       return {
         status: HttpStatus.CONFLICT,
         body: {
           success: false,
-          error: { code: 'STATE_CONFLICT', message: 'A conflicting record already exists.' },
+          error: {
+            code: 'STATE_CONFLICT',
+            message: 'A conflicting record already exists.',
+            ...(fields.length
+              ? { details: fields.map((path) => ({ path, message: 'is already used by another record' })) }
+              : {}),
+          },
         },
       };
     }

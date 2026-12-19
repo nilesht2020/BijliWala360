@@ -1,6 +1,9 @@
 import { CheckCircle2, FileUp, Loader2, ShieldAlert } from 'lucide-react';
 import { useRef, useState } from 'react';
+import type { ApiErrorDetail } from '@bijliwala/contracts';
+import { apiErrorText } from '@/components/forms/api-error-alert';
 import { Button } from '@/components/ui/button';
+import { ApiError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 
 /**
@@ -27,8 +30,30 @@ type Phase = 'idle' | 'uploading' | 'scanning' | 'error';
 
 async function defaultPut(intent: UploadIntent, file: File): Promise<void> {
   const res = await fetch(intent.uploadUrl, { method: 'PUT', headers: intent.headers, body: file });
-  if (!res.ok) throw new Error(`Upload failed (${res.status})`);
+  if (res.ok) return;
+  // Our own storage endpoint answers with the standard error envelope; object storage may not.
+  const body = (await res.json().catch(() => null)) as {
+    error?: { code?: string; message?: string; details?: ApiErrorDetail[] };
+    requestId?: string;
+  } | null;
+  if (body?.error?.message)
+    throw new ApiError(
+      res.status,
+      body.error.code ?? 'HTTP_ERROR',
+      body.error.message,
+      body.error.details ?? [],
+      body.requestId,
+    );
+  throw new Error(`Upload failed (HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}).`);
 }
+
+const MIME_NAMES: Record<string, string> = {
+  'application/pdf': 'PDF',
+  'image/jpeg': 'JPG',
+  'image/png': 'PNG',
+  'image/webp': 'WEBP',
+};
+const mimeName = (m: string) => MIME_NAMES[m] ?? m.split('/').pop()?.toUpperCase() ?? m;
 
 export function FileUpload({
   accept,
@@ -62,25 +87,35 @@ export function FileUpload({
     // Client-side checks are for UX only; the server re-validates (type by magic bytes, size, AV scan).
     if (accept.length > 0 && !accept.includes(file.type)) {
       setPhase('error');
-      setError('This file type is not allowed.');
+      setError(
+        `"${file.name}" is a ${file.type ? mimeName(file.type) : 'unknown type of'} file, which is not allowed here. ` +
+          `Allowed: ${[...new Set(accept.map(mimeName))].join(', ')}.`,
+      );
       return;
     }
     if (file.size > maxSizeBytes) {
       setPhase('error');
-      setError(`File is too large. Maximum size is ${(maxSizeBytes / (1024 * 1024)).toFixed(1)} MB.`);
+      setError(
+        `"${file.name}" is ${(file.size / (1024 * 1024)).toFixed(1)} MB. ` +
+          `Maximum size is ${(maxSizeBytes / (1024 * 1024)).toFixed(1)} MB.`,
+      );
       return;
     }
+    let step = 'Preparing the upload';
     try {
       setPhase('uploading');
       const intent = await api.requestIntent(file);
+      step = 'Sending the file';
       await (api.putFile ?? defaultPut)(intent, file);
+      step = 'Checking the file';
       setPhase('scanning');
       await api.complete(intent.documentId);
       onUploaded(intent.documentId, file);
       setPhase('idle');
     } catch (e) {
       setPhase('error');
-      setError(e instanceof Error ? e.message : 'Upload failed. Please try again.');
+      const ref = e instanceof ApiError && e.requestId ? ` (Reference: ${e.requestId})` : '';
+      setError(`${step} failed: ${apiErrorText(e)}${ref}`);
     }
   };
 

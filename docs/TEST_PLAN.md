@@ -137,9 +137,9 @@ Cases:
 - **REC-03:** manual matching and exception resolution are audited, and the run counts update.
 
 ### 3.7 Registration and Providers
-- **REG-01:** the full professional flow: OTP → profile → documents → plan → online payment → submit → approve → matchable.
+- **REG-01:** the professional can submit after profile/documents/plan without paying; the unpaid registration appears in the admin verification queue, approval is blocked until payment, and payment then allows approval and matching.
 - **REG-02:** the vendor flow, plus adding workers up to the cap. The (cap+1)th worker gets `WORKER_CAP_REACHED`. After an upgrade, adding succeeds. Concurrent adds at the cap never exceed it.
-- **REG-03:** the same ID hash used by an active professional and a new worker → `PERSON_ALREADY_ACTIVE` and a conflict queue entry.
+- **REG-03:** saving an ID already claimed by an active profile returns `PERSON_ALREADY_ACTIVE` with an ID field detail and does not persist it; rechecking at submission still blocks a second active professional and records the conflict queue entry.
 - **REG-04:** rejection follows the refund policy for FULL, PARTIAL and NONE.
 - **REG-05:** an admin waiver needs `registration.waive` and is audited, and the provider can then be verified without a payment.
 - **REG-06:** the provider type cannot change after payment (`PROVIDER_TYPE_LOCKED`).

@@ -237,7 +237,7 @@ Every sign-in step returns `AuthStepResponse`: `AUTHENTICATED {accessToken, expi
 | Method | Path | Permission |
 |---|---|---|
 | POST | `/professionals/me` | `profile.self`. Creates a draft (provider type `PROFESSIONAL`). |
-| GET/PATCH | `/professionals/me` | `profile.self` |
+| GET/PATCH | `/professionals/me` | `profile.self`. PATCH checks a submitted government ID and account mobile against active person claims; an ID collision returns `PERSON_ALREADY_ACTIVE` with an `identity.idNumber` field detail. |
 | PUT | `/professionals/me/skills` · `/professionals/me/availability` · `/professionals/me/bank` | `profile.self` |
 | POST | `/professionals/me/submit` | `profile.self` → `PENDING_PAYMENT` or `PENDING_VERIFICATION` (`PROFILE_INCOMPLETE`, `DOCUMENTS_MISSING`) |
 | GET | `/admin/professionals?status&skillId&near=lng,lat&radiusKm&q` | `provider.read` |

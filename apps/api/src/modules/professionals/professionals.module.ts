@@ -395,6 +395,7 @@ export class ProfessionalsService implements OnModuleInit {
     user: AuthUser,
     input: ProfessionalUpdateInput,
     ctx: AuditContext,
+    accountMobile?: string,
   ): Promise<ProfessionalDoc> {
     const p = await this.getMine(user);
     this.assertEditable(p);
@@ -428,9 +429,15 @@ export class ProfessionalsService implements OnModuleInit {
           'Your ID is already linked to your verified identity. Contact support to change it.',
         );
       const raw = normaliseIdNumber(input.identity.idNumber);
+      const idHash = this.persons.hashId(input.identity.idType, raw);
+      await this.persons.assertAvailable({
+        idHash,
+        mobile: accountMobile,
+        role: { type: 'PROFESSIONAL', refId: p._id.toHexString() },
+      });
       set.identity = {
         idType: input.identity.idType,
-        idHash: this.persons.hashId(input.identity.idType, raw),
+        idHash,
         idLast4: raw.slice(-4),
         // Full Aadhaar numbers are never stored (FR-DOC-05); other IDs are kept encrypted.
         ...(input.identity.idType === 'AADHAAR' ? {} : { idNumberEnc: this.crypto.encrypt(raw) }),
@@ -788,7 +795,8 @@ export class MyProfessionalController {
     @CurrentUser() user: AuthUser,
     @ReqContext() ctx: AuditContext,
   ): Promise<ProfessionalView> {
-    return this.pros.toView(await this.pros.updateMine(user, dto, ctx));
+    const accountMobile = dto.identity ? (await this.users.getById(user.id)).mobile : undefined;
+    return this.pros.toView(await this.pros.updateMine(user, dto, ctx, accountMobile));
   }
 
   @Put('skills')

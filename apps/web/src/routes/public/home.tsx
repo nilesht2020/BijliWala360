@@ -2,10 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { Advertisement } from '@/components/ads/advertisement';
-import { usePageMeta } from '@/components/cms/blocks';
 import { AdvertiserBanner } from '@/components/marketing/home/advertiser-banner';
 import { BudgetPlanner } from '@/components/marketing/home/budget-planner';
 import { HomeHero } from '@/components/marketing/home/hero';
+import { HomeTextProvider } from '@/components/marketing/home/home-text';
 import { QuoteDesk } from '@/components/marketing/home/quote-desk';
 import {
   FALLBACK_TRADES,
@@ -25,16 +25,17 @@ import {
 } from '@/components/marketing/home/static-sections';
 import type { CategoryCardData } from '@/components/marketing/service-category-card';
 import { FALLBACK_CATEGORIES } from '@/content/home';
+import { HOME_DEFAULT } from '@/content/site/pages/home';
+import { DesignedPageSkeleton, usePageText } from '@/features/cms/page-text';
 import { api } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-client';
 
-const TITLE = 'BijliWala360 — On-Demand Technical Manpower & On-Site Field Services';
-const DESCRIPTION =
-  'Hire document-verified electricians, HVAC specialists, carpenters and security staff across 36 States & UTs, with GPS attendance, digital work orders and GST-ready billing.';
-
-/** Public home page (approved BijliWala360 design). A published CMS page at "/" replaces it (CmsOverride). */
+/**
+ * Public home page (approved BijliWala360 design). Its words come from Admin › Website › Site
+ * content › Home page.
+ */
 export default function HomePage() {
-  usePageMeta(TITLE, DESCRIPTION);
+  const text = usePageText('home', HOME_DEFAULT);
   const [search] = useSearchParams();
   const { hash } = useLocation();
   const categories = useQuery({
@@ -66,26 +67,29 @@ export default function HomePage() {
     return () => window.clearTimeout(id);
   }, [hash]);
 
+  if (!text) return <DesignedPageSkeleton />;
   return (
-    <HomeQuoteProvider defaultTrade={defaultTrade}>
-      <div className="bg-white font-sans text-slate-900 antialiased">
-        <HomeHero trades={trades} />
-        <TopSponsoredBanner />
-        <StatsStrip />
-        <ServicesCarousel categories={list} loading={categories.isLoading} search={search.get('q') ?? ''} />
-        <BudgetPlanner />
-        <WhyChooseUs />
-        <HowItWorks />
-        <PartnerEcosystem />
-        <Testimonials />
-        <BlogPreview />
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <Advertisement placementId="AD_HOME_BOTTOM" frame={(ad) => <div className="py-8">{ad}</div>} />
+    <HomeTextProvider value={text}>
+      <HomeQuoteProvider defaultTrade={defaultTrade}>
+        <div className="bg-white font-sans text-slate-900 antialiased">
+          <HomeHero trades={trades} />
+          <TopSponsoredBanner />
+          <StatsStrip />
+          <ServicesCarousel categories={list} loading={categories.isLoading} search={search.get('q') ?? ''} />
+          <BudgetPlanner />
+          <WhyChooseUs />
+          <HowItWorks />
+          <PartnerEcosystem />
+          <Testimonials />
+          <BlogPreview />
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <Advertisement placementId="AD_HOME_BOTTOM" frame={(ad) => <div className="py-8">{ad}</div>} />
+          </div>
+          <AdvertiserBanner />
+          <QuoteDesk trades={trades} />
+          <HomeFaq />
         </div>
-        <AdvertiserBanner />
-        <QuoteDesk trades={trades} />
-        <HomeFaq />
-      </div>
-    </HomeQuoteProvider>
+      </HomeQuoteProvider>
+    </HomeTextProvider>
   );
 }

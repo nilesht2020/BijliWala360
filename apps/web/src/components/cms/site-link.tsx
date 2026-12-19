@@ -7,15 +7,17 @@ export function SiteLink({
   className,
   children,
   onClick,
+  'aria-label': ariaLabel,
 }: {
   href: string;
   className?: string;
   children: ReactNode;
   onClick?: () => void;
+  'aria-label'?: string;
 }) {
   if (href.startsWith('/') && !href.startsWith('//'))
     return (
-      <Link to={href} className={className} onClick={onClick}>
+      <Link to={href} className={className} onClick={onClick} aria-label={ariaLabel}>
         {children}
       </Link>
     );
@@ -25,6 +27,7 @@ export function SiteLink({
       href={href}
       className={className}
       onClick={onClick}
+      aria-label={ariaLabel}
       {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
     >
       {children}
