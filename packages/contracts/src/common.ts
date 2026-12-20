@@ -49,7 +49,11 @@ export type Shift = z.infer<typeof shiftSchema>;
 /** E.164 Indian mobile by default; other E.164 numbers are accepted for future expansion. */
 export const mobileSchema = z
   .string()
-  .regex(/^\+[1-9]\d{7,14}$/, 'Must be an E.164 mobile number, e.g. +919812345678');
+  .regex(/^\+[1-9]\d{7,14}$/, 'Must be an E.164 mobile number, e.g. +919812345678')
+  // Indian mobiles are +91 and exactly 10 digits starting 6-9; a missing digit must not slip through.
+  .refine((v) => !v.startsWith('+91') || /^\+91[6-9]\d{9}$/.test(v), {
+    message: 'Enter a 10-digit Indian mobile number, e.g. +919812345678',
+  });
 
 export const geoPointSchema = z.object({
   type: z.literal('Point'),

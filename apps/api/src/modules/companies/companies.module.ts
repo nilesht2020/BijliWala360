@@ -791,6 +791,9 @@ export class CompaniesService implements OnModuleInit {
             'This person is already in your team. Remove them first to change their role.',
             [{ field: 'mobile' }],
           );
+        // Someone removed earlier and added again: use the name given now, not the old one.
+        if (grants.length === 0 && input.name && input.name !== target.name)
+          await this.users.setName(target._id, input.name, session);
       } else {
         target = await this.users.createInvited(
           { name: input.name, mobile: input.mobile, userType: 'COMPANY' },

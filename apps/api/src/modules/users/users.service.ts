@@ -135,6 +135,11 @@ export class UsersService {
     }
   }
 
+  /** Renames an account, e.g. a removed company member added back under their proper name. */
+  async setName(userId: Types.ObjectId, name: string, session?: ClientSession): Promise<void> {
+    await this.users.updateOne({ _id: userId }, { $set: { name } }, { session }).exec();
+  }
+
   /**
    * Account created on someone's behalf (company team invite, lead conversion). The mobile is not
    * yet verified: the person proves it with the normal OTP sign-in, which finds this account.
