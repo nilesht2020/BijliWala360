@@ -313,6 +313,96 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
       expect(detail.body.data.skills.map((s: { code: string }) => s.code)).toEqual(['ELECTRICIAN']);
     });
 
+    it('saves a service page and keeps the old address working after a rename', async () => {
+      const cat = (
+        await t
+          .http()
+          .post('/api/v1/admin/categories')
+          .set(bearer(superToken))
+          .send({ name: 'Solar Installation' })
+          .expect(201)
+      ).body.data;
+      expect(cat.slug).toBe('solar-installation');
+      const page = {
+        hero: {
+          tag: '  Solar · Rooftop  ',
+          headline: 'Rooftop **solar** crews',
+          intro: 'Panels <b>fitted</b>',
+        },
+        overview: { deliverables: ['Site survey', 'Panel mounting'], scope: 'Rooftop', billing: 'Per kW' },
+        faq: { faqs: [{ q: 'Net metering?', a: 'Yes.' }] },
+      };
+      await t
+        .http()
+        .patch(`/api/v1/admin/categories/${cat.id}`)
+        .set(bearer(superToken))
+        .send({ page, seo: { title: 'Solar installers', description: 'Rooftop solar crews' } })
+        .expect(200);
+      const detail = await t.http().get('/api/v1/public/categories/solar-installation').expect(200);
+      expect(detail.body.data.category.page.hero).toEqual({
+        tag: 'Solar · Rooftop',
+        headline: 'Rooftop **solar** crews',
+        intro: 'Panels <b>fitted</b>',
+      });
+      expect(detail.body.data.category.seo).toEqual({
+        title: 'Solar installers',
+        description: 'Rooftop solar crews',
+      });
+
+      // Unsafe links and malformed page text are refused.
+      for (const bad of [
+        { cta: { href: 'javascript:alert(1)' } },
+        ['not', 'a', 'page'],
+        { 'bad key': 'x' },
+      ]) {
+        const res = await t
+          .http()
+          .patch(`/api/v1/admin/categories/${cat.id}`)
+          .set(bearer(superToken))
+          .send({ page: bad })
+          .expect(400);
+        expect(res.body.error.code).toBe('VALIDATION_FAILED');
+      }
+
+      // Rename with a new URL name: the old address answers with the renamed category.
+      await t
+        .http()
+        .patch(`/api/v1/admin/categories/${cat.id}`)
+        .set(bearer(superToken))
+        .send({ name: 'Solar Power', slug: 'solar-power' })
+        .expect(200);
+      const old = await t.http().get('/api/v1/public/categories/solar-installation').expect(200);
+      expect(old.body.data.category).toMatchObject({ slug: 'solar-power', name: 'Solar Power' });
+      expect(old.body.data.category.page.overview.billing).toBe('Per kW');
+
+      // Another category cannot take the old address while it redirects.
+      const other = (
+        await t
+          .http()
+          .post('/api/v1/admin/categories')
+          .set(bearer(superToken))
+          .send({ name: 'Wind' })
+          .expect(201)
+      ).body.data;
+      const clash = await t
+        .http()
+        .patch(`/api/v1/admin/categories/${other.id}`)
+        .set(bearer(superToken))
+        .send({ slug: 'solar-installation' })
+        .expect(409);
+      expect(clash.body.error.code).toBe('STATE_CONFLICT');
+
+      // Renaming back drops the old name from the redirects.
+      await t
+        .http()
+        .patch(`/api/v1/admin/categories/${cat.id}`)
+        .set(bearer(superToken))
+        .send({ slug: 'solar-installation' })
+        .expect(200);
+      const back = await t.http().get('/api/v1/public/categories/solar-power').expect(200);
+      expect(back.body.data.category.slug).toBe('solar-installation');
+    });
+
     it('edits skills, deletes unused ones and refuses skills still in use', async () => {
       const cat = (
         await t

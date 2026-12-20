@@ -3,16 +3,14 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { ArrowRight, Plus, UserMinus } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ID_TYPES, workerCreateSchema, type WorkerCreateInput, type WorkerView } from '@bijliwala/contracts';
 import { useAuth } from '@/app/auth';
-import { Advertisement } from '@/components/ads/advertisement';
 import { DataTable } from '@/components/data-table/data-table';
 import { applyServerErrors, FormField } from '@/components/forms/form-field';
 import { PhoneInput } from '@/components/forms/inputs';
 import { ConfirmDialog } from '@/components/layout/confirm-dialog';
 import { EmptyState, PageHeader, StatusBadge } from '@/components/layout/page-parts';
-import { ServiceCategoryCard } from '@/components/marketing/service-category-card';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -35,7 +33,6 @@ import {
   Skeleton,
 } from '@/components/ui/primitives';
 import {
-  useCategoryDetail,
   useMyProfessional,
   useMyVendor,
   useRegistration,
@@ -89,7 +86,13 @@ export function ProviderHomePage() {
               variant={profile?.status === 'APPROVED' ? 'outline' : 'default'}
               className="self-start"
             >
-              <Link to="/provider/onboarding">
+              <Link
+                to={
+                  profile && profile.status !== 'DRAFT' && !isVendor
+                    ? '/provider/profile'
+                    : '/provider/onboarding'
+                }
+              >
                 {profile
                   ? profile.status === 'APPROVED'
                     ? 'View profile'
@@ -397,98 +400,5 @@ function AddWorkerDialog({ onClose }: { onClose: () => void }) {
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/* =============================================================== public category page */
-
-export function CategoryPage() {
-  const { slug = '' } = useParams();
-  const detail = useCategoryDetail(slug);
-  if (detail.isLoading)
-    return (
-      <div className="container py-10">
-        <Skeleton className="h-64" />
-      </div>
-    );
-  if (!detail.data)
-    return (
-      <div className="container py-10">
-        <EmptyState
-          title="Service not found"
-          action={
-            <Button asChild>
-              <Link to="/">Back to services</Link>
-            </Button>
-          }
-        />
-      </div>
-    );
-  const { category, children, skills, breadcrumbs } = detail.data;
-  return (
-    <section className="container py-10 sm:py-14">
-      <nav className="mb-4 text-sm text-muted-foreground" aria-label="Breadcrumb">
-        <Link to="/" className="hover:text-foreground">
-          Services
-        </Link>
-        {breadcrumbs.map((b) => (
-          <span key={b.id}>
-            {' '}
-            /{' '}
-            <Link to={`/services/${b.slug}`} className="hover:text-foreground">
-              {b.name}
-            </Link>
-          </span>
-        ))}
-      </nav>
-      <div className="grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-center">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{category.name}</h1>
-          {category.description && (
-            <p className="mt-3 text-lg text-muted-foreground">{category.description}</p>
-          )}
-          <div className="mt-6 flex flex-wrap gap-2">
-            {skills.map((s) => (
-              <Badge key={s.id} tone="primary" className="px-3 py-1 text-sm">
-                {s.name}
-              </Badge>
-            ))}
-          </div>
-          <Button asChild size="lg" className="mt-8">
-            <Link to="/login">Request {category.name.toLowerCase()} staff</Link>
-          </Button>
-        </div>
-        <div className="aspect-[4/3] overflow-hidden rounded-3xl bg-gradient-to-br from-accent to-secondary">
-          {category.imageUrl && <img src={category.imageUrl} alt="" className="h-full w-full object-cover" />}
-        </div>
-      </div>
-      <Advertisement
-        placementId="AD_CATEGORY_TOP"
-        pageCategory={category.slug}
-        frame={(ad) => <div className="mt-10">{ad}</div>}
-      />
-      <div className="mt-12 grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="min-w-0">
-          {children.length > 0 && (
-            <>
-              <h2 className="mb-4 text-xl font-semibold">Specialisations</h2>
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {children.map((c) => (
-                  <ServiceCategoryCard key={c.id} category={c} />
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-        {/* Hidden below lg: the slot never comes into view there, so it never loads. */}
-        <div className="hidden lg:block">
-          <Advertisement
-            placementId="AD_CATEGORY_SIDEBAR"
-            pageCategory={category.slug}
-            className="lg:sticky lg:top-24"
-          />
-        </div>
-      </div>
-    </section>
   );
 }

@@ -1,3 +1,4 @@
+import type { PageTextContent } from '@bijliwala/contracts';
 import { ArrowRight, Wrench } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -7,6 +8,8 @@ export interface CategoryCardData {
   name: string;
   description?: string;
   imageUrl?: string;
+  /** The service page's text from Admin › Catalogue (tag, deliverables, scope, billing). */
+  page?: PageTextContent;
 }
 
 /** Built-in thumbnails (public/images/services) for the starter catalogue's category slugs. */

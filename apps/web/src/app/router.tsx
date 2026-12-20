@@ -71,6 +71,9 @@ const RegistrationReviewPage = lazy(() =>
 const CatalogAdminPage = lazy(() =>
   import('@/routes/admin/onboarding').then((m) => ({ default: m.CatalogAdminPage })),
 );
+const ProviderProfilePage = lazy(() =>
+  import('@/routes/provider/profile').then((m) => ({ default: m.ProviderProfilePage })),
+);
 const FinancePage = lazy(() => import('@/routes/admin/onboarding').then((m) => ({ default: m.FinancePage })));
 const OnboardingPage = lazy(() =>
   import('@/routes/provider/onboarding').then((m) => ({ default: m.OnboardingPage })),
@@ -79,7 +82,9 @@ const ProviderHomePage = lazy(() =>
   import('@/routes/provider/pages').then((m) => ({ default: m.ProviderHomePage })),
 );
 const WorkersPage = lazy(() => import('@/routes/provider/pages').then((m) => ({ default: m.WorkersPage })));
-const CategoryPage = lazy(() => import('@/routes/provider/pages').then((m) => ({ default: m.CategoryPage })));
+const CategoryPage = lazy(() =>
+  import('@/routes/public/service-category').then((m) => ({ default: m.CategoryPage })),
+);
 const RequestQuotePage = lazy(() => import('@/routes/public/request-quote'));
 const AboutPage = lazy(() => import('@/routes/public/about'));
 const HowItWorksPage = lazy(() => import('@/routes/public/how-it-works'));
@@ -484,6 +489,7 @@ export const routes: RouteObject[] = [
     element: <ProviderRegistrationFrame />,
     children: [{ index: true, element: withSuspense(<OnboardingPage />) }],
   },
+
   {
     path: 'provider',
     element: <ProviderPortal />,
@@ -491,13 +497,16 @@ export const routes: RouteObject[] = [
       ...placeholders(PROVIDER_NAV, [
         '/provider',
         '/provider/onboarding',
+        '/provider/profile',
         '/provider/workers',
         '/provider/invitations',
         '/provider/assignments',
         '/provider/leave',
         '/provider/earnings',
+        '/provider/complaints',
       ]),
       { index: true, element: withSuspense(<ProviderHomePage />) },
+      { path: 'profile', element: withSuspense(<ProviderProfilePage />) },
       { path: 'workers', element: withSuspense(<WorkersPage />) },
       { path: 'invitations', element: withSuspense(<InvitationsPage />) },
       { path: 'invitations/:id', element: withSuspense(<InvitationPage />) },

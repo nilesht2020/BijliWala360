@@ -799,9 +799,48 @@ export class CmsService implements OnApplicationBootstrap {
     } catch (err) {
       if (!(err instanceof NotFoundError)) throw err;
     }
+    // No CMS page replaces this service page: use the title and description from the Catalogue.
+    if (!value && slug.startsWith('services/'))
+      value = await this.serviceSnapshot(slug.slice('services/'.length));
     if (this.snapshots.size > 2000) this.snapshots.clear();
     this.snapshots.set(slug, { at: Date.now(), value });
     return value;
+  }
+
+  /**
+   * Head tags for a service category page (/services/:slug) from its Catalogue entry: the search
+   * title and description if set, else its page headline and intro, else its name and description.
+   */
+  private async serviceSnapshot(categorySlug: string): Promise<SeoSnapshot | null> {
+    if (categorySlug.includes('/')) return null;
+    const c = await this.pages.db
+      .collection('service_categories')
+      .findOne(
+        { isActive: true, $or: [{ slug: categorySlug }, { previousSlugs: categorySlug }] },
+        { projection: { name: 1, slug: 1, description: 1, seo: 1, page: 1 } },
+      );
+    if (!c) return null;
+    const hero = (c.page as { hero?: { headline?: unknown; intro?: unknown } } | undefined)?.hero;
+    const text = (v: unknown) =>
+      typeof v === 'string' && v.trim() ? v.replace(/\*\*/g, '').trim() : undefined;
+    const [siteSeo, baseUrl] = await Promise.all([
+      this.config.get('site.seo'),
+      this.config.get('site.publicBaseUrl'),
+    ]);
+    const seo = (c.seo ?? {}) as { title?: string; description?: string };
+    return {
+      head: renderHeadTags({
+        title: (text(seo.title) ?? text(hero?.headline) ?? String(c.name)) + siteSeo.titleSuffix,
+        description: (
+          text(seo.description) ??
+          text(hero?.intro) ??
+          text(c.description) ??
+          siteSeo.description
+        ).slice(0, 160),
+        canonicalUrl: `${baseUrl}/services/${String(c.slug)}`,
+      }),
+      body: '',
+    };
   }
 
   /** Head tags from a designed page's saved SEO text; null while it shows its starting text. */

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Advertisement } from '@/components/ads/advertisement';
+import { servicePageOf } from '@/content/service-page';
 import { SiteLink } from '@/components/cms/site-link';
 import { useActiveCity } from '@/components/marketing/city-picker';
 import { categoryImage, type CategoryCardData } from '@/components/marketing/service-category-card';
@@ -21,11 +22,22 @@ const tagClass: Record<string, string> = {
   slate: 'bg-slate-100 text-slate-800',
 };
 
-/** A category's card text: its own entry, else the shared one with the category's description. */
+/**
+ * A category's card text. Text entered for the service in Admin › Catalogue wins field by field;
+ * then the Services page's own entry for it; then the shared entry with the category's description.
+ */
 function detailFor(t: ServicesText, c: CategoryCardData) {
   const own = t.categoryDetails.find((d) => d.slug === c.slug);
   const d = own ?? { ...t.otherCategories, summary: '' };
-  return { ...d, summary: d.summary || c.description || '', scope: d.scope || c.description || '—' };
+  const page = servicePageOf(c.page);
+  return {
+    ...d,
+    tag: page.hero.tag || d.tag,
+    summary: page.hero.intro || d.summary || c.description || '',
+    deliverables: page.overview.deliverables.length ? page.overview.deliverables : d.deliverables,
+    scope: page.overview.scope || d.scope || c.description || '—',
+    billing: page.overview.billing || d.billing,
+  };
 }
 
 function scrollToId(id: string) {

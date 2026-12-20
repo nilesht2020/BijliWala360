@@ -42,6 +42,17 @@ const server = setupServer(
     ),
   ),
   mswHttp.get(`${base}/public/categories`, () => HttpResponse.json({ success: true, data: [] })),
+  // The admin portal shows waiting counts in its menu.
+  // The provider portal's band counts open offers and live work.
+  mswHttp.get(`${base}/invitations`, () =>
+    HttpResponse.json({ success: true, data: [], meta: { page: 1, pageSize: 50, total: 0 } }),
+  ),
+  mswHttp.get(`${base}/assignments`, () =>
+    HttpResponse.json({ success: true, data: [], meta: { page: 1, pageSize: 1, total: 0 } }),
+  ),
+  mswHttp.get(`${base}/admin/dashboard/work-queue`, () =>
+    HttpResponse.json({ success: true, data: { items: [], generatedAt: new Date().toISOString() } }),
+  ),
   mswHttp.get(`${base}/notifications/unread-count`, () =>
     HttpResponse.json({ success: true, data: { count: 3 } }),
   ),

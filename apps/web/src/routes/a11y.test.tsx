@@ -9,6 +9,7 @@ import type { MyPrivacyView, SessionUser } from '@bijliwala/contracts';
 import { AuthProvider } from '@/app/auth';
 import { routes } from '@/app/router';
 import { tokenStore } from '@/lib/api-client';
+import { providerPortalHandlers } from '@/test/provider-mocks';
 
 /**
  * Phase 11 accessibility audit (WCAG 2.1 AA via axe-core) on representative screens of each
@@ -55,6 +56,7 @@ const server = setupServer(
   mswHttp.get(`${base}/admin/privacy-requests`, () =>
     HttpResponse.json({ success: true, data: [], meta: { page: 1, pageSize: 20, total: 0, totalPages: 0 } }),
   ),
+  ...providerPortalHandlers,
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));

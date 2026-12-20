@@ -10,6 +10,7 @@ import { AuthProvider } from '@/app/auth';
 import { routes } from '@/app/router';
 import { documentUploadApi } from '@/features/providers/api';
 import { tokenStore } from '@/lib/api-client';
+import { providerPortalHandlers } from '@/test/provider-mocks';
 
 const base = '/api/v1';
 /** The onboarding page is lazy-loaded; its first render can exceed the 1 s default wait. */
@@ -415,6 +416,26 @@ describe('provider onboarding', () => {
       expect(screen.queryByText(/left to complete/)).toBeNull();
     });
 
+    it('opens the dashboard as soon as the application is submitted', async () => {
+      me = user('PROFESSIONAL');
+      server.use(...providerPortalHandlers);
+      useProfessional('DRAFT', []);
+      useRegistrationState('PAID', false);
+      let status = 'DRAFT';
+      server.use(
+        mswHttp.get(`${base}/professionals/me`, () => ok(professional(status))),
+        mswHttp.post(`${base}/registrations/me/submit`, () => {
+          status = 'PENDING_VERIFICATION';
+          return ok({ id: 'r1' });
+        }),
+      );
+      renderAt('/provider/onboarding');
+      await screen.findByText(/Registration fee paid/, undefined, slow);
+      await userEvent.click(screen.getByRole('button', { name: 'Submit Application' }));
+      expect(await screen.findByText('Hello, Asha', undefined, slow)).toBeInTheDocument();
+      expect(screen.getByText('Home', { selector: 'p' })).toBeInTheDocument();
+    });
+
     it('shows the Employee ID once submitted', async () => {
       me = user('PROFESSIONAL');
       useProfessional('PENDING_VERIFICATION', []);
@@ -433,8 +454,9 @@ describe('provider onboarding', () => {
 
   it('hides the Workers menu from professionals', async () => {
     me = user('PROFESSIONAL');
+    server.use(...providerPortalHandlers);
     renderAt('/provider');
-    expect(await screen.findAllByRole('link', { name: /Registration/ })).not.toHaveLength(0);
+    expect(await screen.findAllByRole('link', { name: 'Profile' }, slow)).not.toHaveLength(0);
     expect(screen.queryByRole('link', { name: /Workers/ })).not.toBeInTheDocument();
   });
 });

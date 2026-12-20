@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { LogOut, X } from 'lucide-react';
 import { APP_NAME, type CmsMenuItem } from '@bijliwala/contracts';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -10,7 +10,48 @@ import { CityProvider, useActiveCity } from '@/components/marketing/city-picker'
 import { APP_STORE_URL, PLAY_STORE_URL } from '@/content/home';
 import { HEADER_FOOTER_DEFAULT } from '@/content/site/header-footer';
 import { useSite } from '@/features/cms/api';
+import { useRegistrationGate } from '@/features/providers/registration-gate';
 import { cn } from '@/lib/utils';
+
+/** Signs out from any public page, e.g. a provider still on Registration who cannot open the portal yet. */
+function SignOutButton() {
+  const { signOut } = useAuth();
+  // Signed-in pages (Registration) then send the visitor to the login page by themselves.
+  return (
+    <button
+      type="button"
+      onClick={() => void signOut().catch(() => undefined)}
+      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+    >
+      <LogOut className="h-4 w-4" aria-hidden />
+      <span className="sr-only sm:not-sr-only">Sign out</span>
+    </button>
+  );
+}
+
+/** Signed-in users open their portal here; disabled while a provider's registration is unfinished. */
+function DashboardButton() {
+  const { incomplete } = useRegistrationGate();
+  if (incomplete)
+    return (
+      <button
+        type="button"
+        disabled
+        title="Finish your registration to open the dashboard"
+        className="inline-flex cursor-not-allowed items-center rounded-xl bg-slate-200 px-3.5 py-2 text-sm font-bold text-slate-500"
+      >
+        Dashboard
+      </button>
+    );
+  return (
+    <Link
+      to="/app"
+      className="inline-flex items-center rounded-xl bg-amber-500 px-3.5 py-2 text-sm font-bold text-slate-950 transition hover:bg-amber-400"
+    >
+      Dashboard
+    </Link>
+  );
+}
 
 /** Header links used until the CMS menu loads (or when the CMS cannot be reached). */
 const PUBLIC_LINKS: CmsMenuItem[] = [
@@ -418,12 +459,10 @@ function PublicHeader() {
 
         <div className="flex items-center gap-2.5">
           {status === 'authenticated' ? (
-            <Link
-              to="/app"
-              className="inline-flex items-center rounded-xl bg-amber-500 px-3.5 py-2 text-sm font-bold text-slate-950 transition hover:bg-amber-400"
-            >
-              Dashboard
-            </Link>
+            <>
+              <DashboardButton />
+              <SignOutButton />
+            </>
           ) : (
             <PortalMenu />
           )}

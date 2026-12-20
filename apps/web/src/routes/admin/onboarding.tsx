@@ -54,6 +54,7 @@ import {
 } from '@/features/admin/onboarding-api';
 import { openDocument } from '@/features/providers/api';
 import type { ApiError } from '@/lib/api-client';
+import { CategoryEditor } from '@/routes/admin/category-editor';
 import { formatDate, formatDateTime, formatMoney, humanize } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -605,11 +606,13 @@ export function RegistrationReviewPage() {
 function CategoryNode({
   c,
   onAddChild,
+  onEdit,
   onToggle,
   onDelete,
 }: {
   c: CategoryView;
   onAddChild: (parent: CategoryView) => void;
+  onEdit: (c: CategoryView) => void;
   onToggle: (c: CategoryView) => void;
   onDelete: (c: CategoryView) => void;
 }) {
@@ -630,6 +633,14 @@ function CategoryNode({
               <Plus />
             </Button>
           )}
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={`Edit ${c.name} and its page`}
+            onClick={() => onEdit(c)}
+          >
+            <Pencil />
+          </Button>
           <Button size="sm" variant="ghost" onClick={() => onToggle(c)}>
             {c.isActive ? 'Hide' : 'Show'}
           </Button>
@@ -651,6 +662,7 @@ function CategoryNode({
               key={ch.id}
               c={ch}
               onAddChild={onAddChild}
+              onEdit={onEdit}
               onToggle={onToggle}
               onDelete={onDelete}
             />
@@ -670,6 +682,7 @@ export function CatalogAdminPage() {
   const [imageUrl, setImageUrl] = useState('');
   const [skill, setSkill] = useState({ code: '', name: '', categoryId: '', docs: '' });
   const [deleting, setDeleting] = useState<CategoryView | null>(null);
+  const [editingCategory, setEditingCategory] = useState<CategoryView | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const confirmDelete = async () => {
     if (!deleting) return;
@@ -733,8 +746,15 @@ export function CatalogAdminPage() {
     <>
       <PageHeader
         title="Service catalogue"
-        description="Categories shown on the website and skills providers can offer."
+        description="Categories shown on the website and skills providers can offer. Edit a category to change its public page."
       />
+      {editingCategory && (
+        <CategoryEditor
+          key={editingCategory.id}
+          category={editingCategory}
+          onClose={() => setEditingCategory(null)}
+        />
+      )}
       {err && <Alert className="mb-4">{err.message}</Alert>}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
@@ -754,6 +774,7 @@ export function CatalogAdminPage() {
                     key={c.id}
                     c={c}
                     onAddChild={(parent) => setAdding({ parent })}
+                    onEdit={setEditingCategory}
                     onToggle={(cat) =>
                       m.updateCategory.mutate({ id: cat.id, input: { isActive: !cat.isActive } })
                     }

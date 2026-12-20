@@ -1,4 +1,4 @@
-import type { UserType } from '@bijliwala/contracts';
+import type { UserType, WorkQueueKey } from '@bijliwala/contracts';
 import {
   Banknote,
   BarChart3,
@@ -45,7 +45,11 @@ import {
 } from 'lucide-react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/app/auth';
+import { AdminShell, type NavBadge } from '@/components/layout/admin-shell';
+import { useRegistrationGate } from '@/features/providers/registration-gate';
+import { ProviderBand, useProviderCounts } from '@/components/layout/provider-band';
 import { AppShell, ProviderMobileLayout, PublicLayout, type NavItem } from '@/components/layout/shells';
+import { useWorkQueue } from '@/features/admin/dashboard-api';
 import { EmptyState, PageHeader } from '@/components/layout/page-parts';
 import { Skeleton } from '@/components/ui/primitives';
 
@@ -71,13 +75,19 @@ export const ADMIN_NAV: NavItem[] = [
     icon: MessageSquareWarning,
     permission: 'complaint.manage',
   },
-  { to: '/admin/invoices', label: 'Invoices', icon: Receipt, permission: 'invoice.read' },
+  { to: '/admin/invoices', label: 'Invoices', icon: Receipt, permission: 'invoice.read', divider: true },
   { to: '/admin/business-payments', label: 'Client payments', icon: CreditCard, permission: 'payment.read' },
   { to: '/admin/receivables', label: 'Receivables', icon: Landmark, permission: 'invoice.read' },
   { to: '/admin/reconciliation', label: 'Reconciliation', icon: Scale, permission: 'reconciliation.manage' },
   { to: '/admin/payroll', label: 'Payroll', icon: Banknote, permission: 'payroll.read' },
   { to: '/admin/finance', label: 'Registration fees', icon: Wallet, permission: 'payment.read' },
-  { to: '/admin/catalogue', label: 'Catalogue', icon: LayoutGrid, permission: 'category.manage' },
+  {
+    to: '/admin/catalogue',
+    label: 'Catalogue',
+    icon: LayoutGrid,
+    permission: 'category.manage',
+    divider: true,
+  },
   { to: '/admin/website', label: 'Website', icon: Globe, permission: 'cms.manage' },
   { to: '/admin/geography', label: 'Locations', icon: MapPinned, permission: 'geo.manage' },
   { to: '/admin/reports', label: 'Reports', icon: BarChart3, permission: 'report.read' },
@@ -196,7 +206,6 @@ export const ADVERTISER_NAV: NavItem[] = [
 
 export const PROVIDER_NAV: NavItem[] = [
   { to: '/provider', label: 'Home', icon: Home, end: true },
-  { to: '/provider/onboarding', label: 'Registration', icon: UserRound },
   { to: '/provider/workers', label: 'Workers', icon: Users, permission: 'worker.manage' },
   { to: '/provider/invitations', label: 'Offers', icon: Bell, permission: 'invitation.respond' },
   { to: '/provider/assignments', label: 'Work', icon: CalendarCheck, permission: 'assignment.read' },
@@ -211,6 +220,14 @@ export const PROVIDER_NAV: NavItem[] = [
     label: 'Leave',
     icon: Plane,
     permissions: ['attendance.mark', 'attendance.proxy'],
+  },
+  { to: '/provider/profile', label: 'Profile', icon: UserRound },
+  {
+    to: '/provider/complaints',
+    label: 'Complaints',
+    icon: MessageSquareWarning,
+    permission: 'complaint.create',
+    sideMenuOnly: true,
   },
 ];
 
@@ -260,9 +277,36 @@ export function AppHomeRedirect() {
   return <Navigate to={user ? homePathFor(user.userType) : '/login'} replace />;
 }
 
+/** Waiting counts beside Verification and Enquiries, from the dashboard work queue. */
+function AdminLayout() {
+  const queue = useWorkQueue();
+  const count = (keys: WorkQueueKey[]) =>
+    (queue.data?.items ?? []).filter((i) => keys.includes(i.key)).reduce((n, i) => n + i.count, 0);
+  const badges: Record<string, NavBadge> = {
+    '/admin/verification': {
+      count: count([
+        'REGISTRATIONS_TO_VERIFY',
+        'DOCUMENTS_TO_REVIEW',
+        'WORKERS_TO_VERIFY',
+        'IDENTITY_CONFLICTS',
+      ]),
+      urgent: true,
+    },
+    '/admin/enquiries': { count: count(['NEW_ENQUIRIES']) },
+  };
+  return (
+    <AdminShell
+      nav={ADMIN_NAV}
+      title="Administration"
+      notificationsPath="/admin/notifications"
+      badges={badges}
+    />
+  );
+}
+
 export const AdminPortal = () => (
   <RequireAuth allow={['ADMIN']} loginPath="/admin/login">
-    <AppShell nav={ADMIN_NAV} title="Administration" notificationsPath="/admin/notifications" />
+    <AdminLayout />
   </RequireAuth>
 );
 
@@ -278,9 +322,42 @@ export const AdvertiserPortal = () => (
   </RequireAuth>
 );
 
+function ProviderLayout() {
+  const { openOffers, canSeeOffers, badges } = useProviderCounts();
+  return (
+    <ProviderMobileLayout
+      nav={PROVIDER_NAV}
+      notificationsPath="/provider/notifications"
+      band={<ProviderBand openOffers={openOffers} canSeeOffers={canSeeOffers} />}
+      badges={badges}
+    />
+  );
+}
+
+/** Pages a provider can open before finishing registration (their data rights and messages). */
+const OPEN_BEFORE_REGISTRATION = ['/provider/privacy', '/provider/notifications'];
+
+/** Until registration is submitted, the portal is closed and the user is sent to finish it. */
+function RegistrationGate({ children }: { children: JSX.Element }) {
+  const { loading, incomplete } = useRegistrationGate();
+  const { pathname } = useLocation();
+  if (loading)
+    return (
+      <div className="mx-auto max-w-3xl space-y-3 p-8" aria-busy>
+        <Skeleton className="h-8 w-1/3" />
+        <Skeleton className="h-40 w-full" />
+      </div>
+    );
+  if (incomplete && !OPEN_BEFORE_REGISTRATION.some((p) => pathname.startsWith(p)))
+    return <Navigate to="/provider/onboarding" replace />;
+  return children;
+}
+
 export const ProviderPortal = () => (
   <RequireAuth allow={['PROFESSIONAL', 'VENDOR', 'VENDOR_WORKER']}>
-    <ProviderMobileLayout nav={PROVIDER_NAV} notificationsPath="/provider/notifications" />
+    <RegistrationGate>
+      <ProviderLayout />
+    </RegistrationGate>
   </RequireAuth>
 );
 

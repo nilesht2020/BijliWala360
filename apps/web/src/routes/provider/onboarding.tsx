@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { type z } from 'zod';
 import {
   addressSchema,
@@ -87,6 +87,7 @@ import {
   useSkills,
   useVendorMutations,
 } from '@/features/providers/api';
+import { INCOMPLETE_REGISTRATION } from '@/features/providers/registration-gate';
 import type { ApiError } from '@/lib/api-client';
 import { formatMobile, formatMoney, humanize } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -2321,6 +2322,7 @@ function usePayAndSubmit({
 }) {
   const m = useRegistrationMutations();
   const invalidate = useInvalidateProvider();
+  const navigate = useNavigate();
   const plan = registration?.plan;
   const paid =
     plan?.totalPaise === 0 ||
@@ -2360,7 +2362,12 @@ function usePayAndSubmit({
       : [];
   return {
     pay: () => void m.payOnline.mutateAsync({}).catch(() => undefined),
-    submit: () => void m.submit.mutateAsync().catch(() => undefined),
+    // A submitted registration opens the dashboard (the refetched profile lets the portal in).
+    submit: () =>
+      void m.submit
+        .mutateAsync()
+        .then(() => navigate('/provider'))
+        .catch(() => undefined),
     paying: m.payOnline.isPending,
     submitting: m.submit.isPending,
     error: (m.submit.error ?? m.payOnline.error) as ApiError | null,
@@ -2767,12 +2774,23 @@ function OnboardingSummary({
               </ul>
             </details>
           )}
-          <Link
-            to="/provider"
-            className="block w-full rounded-xl border border-slate-200 bg-slate-50/70 px-5 py-2.5 text-center text-xs font-bold text-slate-700 transition hover:bg-slate-100"
-          >
-            Back to Dashboard
-          </Link>
+          {INCOMPLETE_REGISTRATION.includes(pro.status) ? (
+            <button
+              type="button"
+              disabled
+              title="Submit your application to open the dashboard"
+              className="block w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-5 py-2.5 text-center text-xs font-bold text-slate-400"
+            >
+              Back to Dashboard
+            </button>
+          ) : (
+            <Link
+              to="/provider"
+              className="block w-full rounded-xl border border-slate-200 bg-slate-50/70 px-5 py-2.5 text-center text-xs font-bold text-slate-700 transition hover:bg-slate-100"
+            >
+              Back to Dashboard
+            </Link>
+          )}
         </div>
       </div>
 
@@ -2852,6 +2870,11 @@ function ProfessionalWorkspace({
 }) {
   const editable = EDITABLE.includes(p.status);
   const canEdit = editable || p.status === 'APPROVED';
+  // "Edit" links on the profile view open a card here by its hash, e.g. #sec-documents.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
+  }, [hash]);
   const action = usePayAndSubmit({ pro: p, registration, readiness, choice });
   const plan = registration?.plan;
   return (
