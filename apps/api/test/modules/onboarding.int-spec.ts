@@ -979,6 +979,47 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
       });
       expect(me.body.data.declarations).toHaveLength(5);
 
+      // Under review, trade and work availability can still change; personal details cannot.
+      await t
+        .http()
+        .patch('/api/v1/professionals/me')
+        .set(bearer(pro.accessToken))
+        .send({
+          engagementMode: 'CONTRACTOR',
+          workPreferences: { ...me.body.data.workPreferences, availableForWork: false },
+        })
+        .expect(200);
+      await t
+        .http()
+        .put('/api/v1/professionals/me/skills')
+        .set(bearer(pro.accessToken))
+        .send({
+          skills: me.body.data.skills.map((s: { skillId: string; proficiency: string; years: number }) => ({
+            skillId: s.skillId,
+            proficiency: s.proficiency,
+            years: s.years + 1,
+          })),
+        })
+        .expect(200);
+      const locked = await t
+        .http()
+        .patch('/api/v1/professionals/me')
+        .set(bearer(pro.accessToken))
+        .send({ fullName: 'Someone Else' })
+        .expect(409);
+      expect(locked.body.error.message).toContain('being reviewed');
+      const edited = await t.http().get('/api/v1/professionals/me').set(bearer(pro.accessToken)).expect(200);
+      expect(edited.body.data).toMatchObject({
+        engagementMode: 'CONTRACTOR',
+        workPreferences: { availableForWork: false },
+      });
+      await t
+        .http()
+        .patch('/api/v1/professionals/me')
+        .set(bearer(pro.accessToken))
+        .send({ workPreferences: { ...me.body.data.workPreferences, availableForWork: true } })
+        .expect(200);
+
       // HR asks for corrections; resubmitting keeps the same Employee ID.
       const regId = submitted.body.data.id as string;
       await t

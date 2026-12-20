@@ -159,6 +159,44 @@ describe('provider onboarding', () => {
       expect(screen.getByRole('button', { name: /Change photo/ })).toBeInTheDocument();
     });
 
+    it('saves an approved profile without retyping the ID already on file', async () => {
+      me = user('PROFESSIONAL');
+      useProfessional('APPROVED', []);
+      let body: Record<string, unknown> | null = null;
+      const saved = {
+        ...professional('APPROVED'),
+        dob: '1990-05-01',
+        gender: 'MALE',
+        identity: { idType: 'PAN', idLast4: '892B' },
+        address: {
+          line1: '12 MG Road',
+          city: 'Pune',
+          state: 'Maharashtra',
+          pincode: '411001',
+          country: 'IN',
+        },
+        serviceLocation: { lat: 18.52, lng: 73.85 },
+        radiusKm: 15,
+        languages: ['Hindi'],
+        experienceYears: 0,
+      };
+      server.use(
+        mswHttp.get(`${base}/professionals/me`, () => ok(saved)),
+        mswHttp.patch(`${base}/professionals/me`, async ({ request }) => {
+          body = (await request.json()) as Record<string, unknown>;
+          return ok({ ...saved, ...body });
+        }),
+      );
+      renderAt('/provider/onboarding');
+      const years = await screen.findByLabelText(/^Years of Experience/, {}, slow);
+      expect(screen.getByLabelText(/^ID number/)).toBeDisabled();
+      fireEvent.change(years, { target: { value: '7' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save Profile' }));
+      await waitFor(() => expect(body).not.toBeNull());
+      expect(body).toMatchObject({ experienceYears: 7 });
+      expect(body).not.toHaveProperty('identity');
+    });
+
     it('offers to add a photo when an approved professional has none', async () => {
       me = user('PROFESSIONAL');
       useProfessional('APPROVED', []);

@@ -152,6 +152,7 @@ const server = setupServer(
         { code: 'AADHAAR', name: 'Aadhaar card' },
         { code: 'PAN', name: 'PAN card' },
         { code: 'ITI', name: 'Trade certificate' },
+        { code: 'PHOTO', name: 'Profile photo' },
       ],
       paymentRequired: true,
       canSubmit: false,
@@ -166,6 +167,7 @@ const server = setupServer(
       doc('d0', 'AADHAAR', 'REJECTED'),
       doc('d1', 'AADHAAR', 'VERIFIED', { numberLast4: '1234' }),
       doc('d2', 'PAN', 'UPLOADED'),
+      doc('d3', 'PHOTO', 'VERIFIED'),
     ]),
   ),
 );
@@ -235,9 +237,13 @@ describe('technician profile view', () => {
     expect(
       within(within(documents).getByText('Trade certificate').closest('li')!).getByText('Missing'),
     ).toBeInTheDocument();
+    // The profile photo is a required document too: uploaded, it must not show as Missing.
+    expect(
+      within(within(documents).getByText('Profile photo').closest('li')!).getByText('Verified'),
+    ).toBeInTheDocument();
     expect(within(documents).getByText(/XXXX 4892/)).toBeInTheDocument();
 
-    expect(await screen.findByText('1/3')).toBeInTheDocument();
+    expect(await screen.findByText('2/4')).toBeInTheDocument();
     expect(screen.getByText('Total Paid')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Edit Profile Information' })).toHaveAttribute(
       'href',

@@ -253,6 +253,20 @@ export function declarationGap(
 
 /** Fields may be edited in these states; under review the profile is frozen. */
 const EDITABLE: ProviderStatus[] = ['DRAFT', 'PENDING_PAYMENT', 'CHANGES_REQUESTED', 'APPROVED'];
+/**
+ * Professional information and work & availability stay editable while the profile is under review
+ * or suspended: they describe the work a technician wants, not the identity being verified.
+ */
+const WORK_EDITABLE: ProviderStatus[] = [...EDITABLE, 'PENDING_VERIFICATION', 'SUSPENDED'];
+const WORK_FIELDS = new Set([
+  'categoryIds',
+  'qualifications',
+  'experience',
+  'engagementMode',
+  'experienceYears',
+  'workPreferences',
+  'emergencyContact',
+]);
 
 export function eligibilityOf(p: Pick<ProfessionalDoc, 'status' | 'skills'>): ProfessionalDoc['eligibility'] {
   const verifiedSkillIds = p.skills.filter((s) => s.verification === 'VERIFIED').map((s) => s.skillId);
@@ -380,8 +394,8 @@ export class ProfessionalsService implements OnModuleInit {
     }
   }
 
-  private assertEditable(p: ProfessionalDoc): void {
-    if (!EDITABLE.includes(p.status)) {
+  private assertEditable(p: ProfessionalDoc, allowed: ProviderStatus[] = EDITABLE): void {
+    if (!allowed.includes(p.status)) {
       throw new DomainError(
         'STATE_CONFLICT',
         p.status === 'PENDING_VERIFICATION'
@@ -398,7 +412,9 @@ export class ProfessionalsService implements OnModuleInit {
     accountMobile?: string,
   ): Promise<ProfessionalDoc> {
     const p = await this.getMine(user);
-    this.assertEditable(p);
+    const workOnly = Object.entries(input).every(([k, v]) => v === undefined || WORK_FIELDS.has(k));
+    const allowed = workOnly ? WORK_EDITABLE : EDITABLE;
+    this.assertEditable(p, allowed);
     if (input.categoryIds) await this.catalog.assertCategoriesExist(input.categoryIds);
     const set: Record<string, unknown> = {};
     if (input.fullName) set.fullName = input.fullName;
@@ -445,7 +461,7 @@ export class ProfessionalsService implements OnModuleInit {
     }
     const updated = await this.pros
       .findOneAndUpdate(
-        { _id: p._id, status: { $in: EDITABLE } },
+        { _id: p._id, status: { $in: allowed } },
         { $set: set, $inc: { version: 1 } },
         { new: true },
       )
@@ -470,7 +486,7 @@ export class ProfessionalsService implements OnModuleInit {
     skills: Array<{ skillId: string; proficiency: Proficiency; years: number }>,
   ): Promise<ProfessionalDoc> {
     const p = await this.getMine(user);
-    this.assertEditable(p);
+    this.assertEditable(p, WORK_EDITABLE);
     const known = await this.catalog.activeSkillsByIds(skills.map((s) => s.skillId));
     if (known.length !== new Set(skills.map((s) => s.skillId)).size) {
       throw new DomainError('VALIDATION_FAILED', 'One or more skills are not available.', [
@@ -490,7 +506,7 @@ export class ProfessionalsService implements OnModuleInit {
     });
     const updated = await this.pros
       .findOneAndUpdate(
-        { _id: p._id, status: { $in: EDITABLE } },
+        { _id: p._id, status: { $in: WORK_EDITABLE } },
         {
           $set: { skills: next, eligibility: eligibilityOf({ status: p.status, skills: next }) },
           $inc: { version: 1 },

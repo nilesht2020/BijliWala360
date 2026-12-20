@@ -109,7 +109,7 @@ export function ProviderBand({ openOffers, canSeeOffers }: { openOffers: number;
     .join(' · ');
 
   return (
-    <section className="border-b border-slate-200/80 bg-white print:hidden">
+    <section className="wrap-long border-b border-slate-200/80 bg-white print:hidden">
       <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-5 sm:px-6 sm:py-6 md:flex-row md:items-center md:justify-between lg:px-8">
         <div className="flex min-w-0 items-center gap-4">
           <div className="relative shrink-0">

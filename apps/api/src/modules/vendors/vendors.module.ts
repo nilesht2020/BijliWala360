@@ -1011,7 +1011,7 @@ export class WorkersService implements OnModuleInit {
     const [docs, total] = await Promise.all([
       this.workers
         .find(filter)
-        .sort({ createdAt: 1 })
+        .sort({ createdAt: -1 })
         .skip((page - 1) * pageSize)
         .limit(pageSize)
         .lean<WorkerDoc[]>()
