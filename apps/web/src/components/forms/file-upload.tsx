@@ -151,7 +151,7 @@ export function FileUpload({
             {busy && <Loader2 className="size-3 animate-spin" aria-hidden />}
             {fileName && phase === 'idle' ? 'Replace file' : label}
           </button>
-          <span aria-live="polite" className="min-w-0 truncate">
+          <span aria-live="polite" className="min-w-0 max-w-full truncate" title={fileName ?? undefined}>
             {phase === 'uploading' && `Uploading ${fileName}…`}
             {phase === 'scanning' && 'Checking the file for safety…'}
             {phase === 'error' && <span className="font-medium text-destructive">{error}</span>}
@@ -178,7 +178,7 @@ export function FileUpload({
       ) : (
         <FileUp className="size-6 text-muted-foreground" aria-hidden />
       )}
-      <p className="text-sm" aria-live="polite">
+      <p className="max-w-full break-all text-sm" aria-live="polite">
         {phase === 'uploading' && `Uploading ${fileName}…`}
         {phase === 'scanning' && 'Checking the file for safety…'}
         {phase === 'error' && <span className="font-medium text-destructive">{error}</span>}

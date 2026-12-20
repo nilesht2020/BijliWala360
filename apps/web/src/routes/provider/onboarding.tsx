@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { type z } from 'zod';
+import { z } from 'zod';
 import {
   addressSchema,
   BANK_ACCOUNT_TYPES,
@@ -194,7 +194,7 @@ const STATUS_COPY: Partial<
   },
   PENDING_VERIFICATION: {
     tone: 'info',
-    text: 'Our verification team is reviewing your profile and documents. We will notify you of the outcome.',
+    text: 'Our verification team is reviewing your profile and documents. We will notify you of the outcome. You can still update your professional information and work availability.',
   },
   CHANGES_REQUESTED: {
     tone: 'warning',
@@ -306,8 +306,8 @@ function ProfilePhotoCard({ pro }: { pro: ProfessionalView }) {
           )}
         </button>
         <div className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center sm:items-start sm:text-left">
-          <p className="flex items-center gap-2 text-lg font-semibold">
-            {pro.fullName}
+          <p className="flex max-w-full flex-wrap items-center justify-center gap-2 text-lg font-semibold sm:justify-start">
+            <span className="min-w-0">{pro.fullName}</span>
             <Badge tone="success">
               <CheckCircle2 className="mr-1 size-3" aria-hidden /> Verified
             </Badge>
@@ -370,13 +370,14 @@ function DocumentRow({
         </p>
         {type.description && <p className="text-xs text-muted-foreground">{type.description}</p>}
         {current && (
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+          <p className="mt-1 flex min-w-0 flex-wrap items-center gap-2 text-xs">
             <button
               type="button"
-              className="inline-flex items-center gap-1 text-primary hover:underline"
+              title={current.fileName}
+              className="inline-flex min-w-0 max-w-full items-center gap-1 text-primary hover:underline"
               onClick={() => openDocument(current.id, current.fileName)}
             >
-              <FileText className="size-3" /> {current.fileName}
+              <FileText className="size-3 shrink-0" /> <span className="truncate">{current.fileName}</span>
             </button>
             <StatusBadge status={current.status} />
           </p>
@@ -521,13 +522,17 @@ function PlanAndPayment({
               disabled={!editable || paid || m.selectPlan.isPending}
               onClick={() => m.selectPlan.mutate(p.code)}
               className={cn(
-                'flex flex-col gap-2 rounded-2xl border p-4 text-left transition-colors disabled:cursor-default',
+                'flex min-w-0 flex-col gap-2 rounded-2xl border p-4 text-left transition-colors disabled:cursor-default',
                 selected ? 'border-primary bg-accent' : 'hover:bg-muted',
               )}
             >
               <span className="flex items-center justify-between gap-2">
-                <span className="font-semibold">{p.name}</span>
-                {selected && <Badge tone="primary">Selected</Badge>}
+                <span className="min-w-0 font-semibold">{p.name}</span>
+                {selected && (
+                  <Badge tone="primary" className="shrink-0">
+                    Selected
+                  </Badge>
+                )}
               </span>
               <span className="text-2xl font-bold tabular">{formatMoney(p.totalPaise)}</span>
               <span className="text-xs text-muted-foreground">
@@ -920,12 +925,22 @@ const proFormSchema = professionalProfileSchema
   })
   .extend({ main: addressSchema, permanent: addressSchema.optional() });
 type ProForm = z.input<typeof proFormSchema>;
+/**
+ * Once an ID is on file the number is never sent back to the browser, so its box starts empty: an
+ * empty box then means "keep the saved ID", and only a newly typed number is checked and sent.
+ */
+const proFormKeepIdSchema = proFormSchema.extend({
+  identity: z.object({ idType: z.string(), idNumber: z.string() }).passthrough(),
+});
 
 function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; disabled: boolean }) {
   const { update } = useProfessionalMutations();
   const different = !!pro.currentAddress;
   const form = useForm<ProForm>({
-    resolver: zodResolver(proFormSchema),
+    resolver: (values, ctx, opts) => {
+      const keepId = !!pro.identity && !values.identity?.idNumber?.trim();
+      return zodResolver(keepId ? proFormKeepIdSchema : proFormSchema)(values, ctx, opts);
+    },
     defaultValues: {
       fullName: pro.fullName,
       dob: pro.dob ?? '',
@@ -949,7 +964,7 @@ function ProfessionalProfileForm({ pro, disabled }: { pro: ProfessionalView; dis
     const { main, permanent, ...rest } = values;
     const body = {
       ...rest,
-      ...(locked ? { identity: undefined } : {}),
+      ...(locked || !values.identity?.idNumber?.trim() ? { identity: undefined } : {}),
       ...(permanentDiffers && permanent ? { address: permanent, currentAddress: main } : { address: main }),
     };
     update.mutate(body as ProfessionalUpdateInput, {
@@ -1549,7 +1564,7 @@ function ProfessionalInfoForm({ pro, disabled }: { pro: ProfessionalView; disabl
                 <label
                   key={c.id}
                   className={cn(
-                    'flex cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2.5 transition hover:border-amber-400',
+                    'flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2.5 transition hover:border-amber-400',
                     on ? 'border-amber-400 bg-amber-50/70' : 'border-slate-200 bg-slate-50/70',
                   )}
                 >
@@ -1561,7 +1576,7 @@ function ProfessionalInfoForm({ pro, disabled }: { pro: ProfessionalView; disabl
                       setCategoryIds(on ? categoryIds.filter((x) => x !== c.id) : [...categoryIds, c.id])
                     }
                   />
-                  <span>{c.name}</span>
+                  <span className="min-w-0">{c.name}</span>
                 </label>
               );
             })}
@@ -1988,9 +2003,9 @@ function DocumentBox({
   const formats = kinds.length > 1 ? `${kinds.slice(0, -1).join(', ')} or ${kinds.at(-1)}` : kinds[0];
   const mb = Math.round(type.maxSizeBytes / (1024 * 1024));
   return (
-    <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 p-4">
+    <div className="min-w-0 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 p-4">
       <div className="mb-1 flex items-start justify-between gap-2">
-        <span className="text-xs font-bold text-slate-800">
+        <span className="min-w-0 text-xs font-bold text-slate-800">
           {type.name}
           {required && <RequiredMark />}
         </span>
@@ -2049,18 +2064,20 @@ function DocumentBox({
       )}
       <div className="mt-1.5 text-[11px] font-semibold text-teal-800">
         {current ? (
-          <span className="inline-flex flex-wrap items-center gap-1.5">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             <button
               type="button"
-              className="inline-flex items-center gap-1 hover:underline"
+              title={current.fileName}
+              className="inline-flex min-w-0 max-w-full items-center gap-1 hover:underline"
               onClick={() => openDocument(current.id, current.fileName)}
             >
-              <FileText className="size-3" aria-hidden /> {current.fileName}
+              <FileText className="size-3 shrink-0" aria-hidden />{' '}
+              <span className="truncate">{current.fileName}</span>
             </button>
             <StatusBadge status={current.status} />
           </span>
         ) : (
-          'Pending upload'
+          <span className="text-destructive">Pending upload</span>
         )}
       </div>
       {current?.status === 'REJECTED' && current.review?.comment && (
@@ -2431,15 +2448,17 @@ function ProfessionalPayment({
                   disabled={!editable || action.paid || m.selectPlan.isPending}
                   onClick={() => m.selectPlan.mutate(p.code)}
                   className={cn(
-                    'flex flex-col gap-1 rounded-2xl border p-3.5 text-left transition disabled:cursor-default',
+                    'flex min-w-0 flex-col gap-1 rounded-2xl border p-3.5 text-left transition disabled:cursor-default',
                     selected
                       ? 'border-2 border-slate-900 bg-slate-50/70'
                       : 'border-slate-200 bg-white hover:border-amber-400',
                   )}
                 >
                   <span className="flex items-center justify-between gap-2 text-xs font-extrabold text-slate-900">
-                    {p.name}
-                    {selected && <span className="text-[10px] font-bold text-emerald-700">Selected</span>}
+                    <span className="min-w-0">{p.name}</span>
+                    {selected && (
+                      <span className="shrink-0 text-[10px] font-bold text-emerald-700">Selected</span>
+                    )}
                   </span>
                   <span className="text-lg font-black tabular text-slate-900">
                     {formatMoney(p.totalPaise)}
@@ -2825,13 +2844,13 @@ function ProfessionalOnboarding() {
   const [choice, setChoice] = useState<PaymentChoice>({ offline: false });
   if (pro.isLoading)
     return (
-      <div className={cn(PAGE, 'py-10')}>
+      <div className={cn(PAGE, 'wrap-long py-10')}>
         <Skeleton className="h-64" />
       </div>
     );
   if (!pro.data) {
     return (
-      <div className={cn(PAGE, 'py-10')}>
+      <div className={cn(PAGE, 'wrap-long py-10')}>
         <EmptyState
           title="Start your professional profile"
           description="It takes about 10 minutes. Keep your ID, a photo and your certificates handy."
@@ -2870,6 +2889,8 @@ function ProfessionalWorkspace({
 }) {
   const editable = EDITABLE.includes(p.status);
   const canEdit = editable || p.status === 'APPROVED';
+  // Trade, skills and work preferences can change at any time, even while under review.
+  const canEditWork = canEdit || p.status === 'PENDING_VERIFICATION' || p.status === 'SUSPENDED';
   // "Edit" links on the profile view open a card here by its hash, e.g. #sec-documents.
   const { hash } = useLocation();
   useEffect(() => {
@@ -2904,7 +2925,7 @@ function ProfessionalWorkspace({
                 description="Qualifications, trade skills, past work history, license numbers & role type."
                 done={p.qualifications.length > 0 && p.skills.length > 0}
               >
-                <ProfessionalInfoForm key={`${p.id}-info-${p.status}`} pro={p} disabled={!canEdit} />
+                <ProfessionalInfoForm key={`${p.id}-info-${p.status}`} pro={p} disabled={!canEditWork} />
               </Section>
               <Section
                 id="sec-work-prefs"
@@ -2914,7 +2935,7 @@ function ProfessionalWorkspace({
                 description="Current employment status, shift preference, preferred locations, expected pay & emergency contact."
                 done={!!p.workPreferences && !!p.emergencyContact}
               >
-                <WorkAvailabilityForm key={`${p.id}-work-${p.status}`} pro={p} disabled={!canEdit} />
+                <WorkAvailabilityForm key={`${p.id}-work-${p.status}`} pro={p} disabled={!canEditWork} />
               </Section>
               <Section
                 id="sec-documents"
@@ -3313,7 +3334,7 @@ export function OnboardingPage() {
   usePageMeta('Registration', 'Complete your BijliWala360 service provider registration.');
   if (user?.userType === 'VENDOR')
     return (
-      <div className={cn(PAGE, 'py-10')}>
+      <div className={cn(PAGE, 'wrap-long py-10')}>
         <PageHeader
           title="Registration"
           description="Get verified to start receiving work through BijliWala360."
@@ -3322,7 +3343,7 @@ export function OnboardingPage() {
       </div>
     );
   return (
-    <div className="bg-white text-slate-900">
+    <div className="wrap-long bg-white text-slate-900">
       <RegistrationHeader
         {...(user?.name ? { name: user.name } : {})}
         {...(user?.mobile ? { mobile: user.mobile } : {})}

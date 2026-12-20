@@ -471,7 +471,8 @@ export class RegistrationsService {
     const [docs, total] = await Promise.all([
       this.registrations
         .find(filter)
-        .sort({ 'verification.submittedAt': 1, createdAt: -1 })
+        // Newest first: the most recently submitted registration is at the top.
+        .sort({ 'verification.submittedAt': -1, createdAt: -1 })
         .skip((q.page - 1) * q.pageSize)
         .limit(q.pageSize)
         .lean<RegistrationDoc[]>()

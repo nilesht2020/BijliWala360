@@ -97,3 +97,16 @@
     @apply mt-0;
   }
 }
+
+/*
+ * Long unbroken values people type (emails, file names, IDs, addresses) wrap inside their card
+ * instead of pushing it wider. Tables keep normal wrapping so their columns are not squeezed.
+ */
+@layer utilities {
+  .wrap-long {
+    overflow-wrap: break-word;
+  }
+  .wrap-long table {
+    overflow-wrap: normal;
+  }
+}

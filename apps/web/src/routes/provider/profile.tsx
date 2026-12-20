@@ -540,11 +540,14 @@ const DOC_TONE: Record<string, { label: string; tone: Tone }> = {
 
 const DOC_RANK: Record<string, number> = { VERIFIED: 0, UPLOADED: 1, SCANNING: 2, EXPIRED: 3 };
 
-/** One document per type (the photo excluded): verified first, then under review, then the newest. */
+/**
+ * One document per type: verified first, then under review, then the newest. The profile photo is
+ * kept: it is a required document, so leaving it out showed it as missing.
+ */
 function currentDocs(all: DocumentView[]): DocumentView[] {
   const byType = new Map<string, DocumentView>();
   for (const d of all) {
-    if (d.typeCode === 'PHOTO' || d.status === 'SUPERSEDED' || d.status === 'PENDING_UPLOAD') continue;
+    if (d.status === 'SUPERSEDED' || d.status === 'PENDING_UPLOAD') continue;
     const held = byType.get(d.typeCode);
     const rank = (x: DocumentView) => DOC_RANK[x.status] ?? 9;
     if (!held || rank(d) < rank(held) || (rank(d) === rank(held) && d.createdAt > held.createdAt))
@@ -584,7 +587,7 @@ function Documents({
         return (
           <li
             key={r.key}
-            className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 p-4"
+            className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-slate-200 p-4"
           >
             <div className="min-w-0">
               <div className="text-sm font-bold text-slate-900">{r.name}</div>
@@ -592,7 +595,8 @@ function Documents({
                 <button
                   type="button"
                   onClick={() => openDocument(r.doc!.id, r.name)}
-                  className="truncate text-left text-xs text-slate-500 hover:text-slate-800 hover:underline"
+                  title={r.doc.fileName}
+                  className="block max-w-full truncate text-left text-xs text-slate-500 hover:text-slate-800 hover:underline"
                 >
                   {r.doc.numberLast4 ? `Ending ${r.doc.numberLast4}` : r.doc.fileName}
                 </button>

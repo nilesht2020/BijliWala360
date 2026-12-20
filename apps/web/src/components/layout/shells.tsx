@@ -298,7 +298,7 @@ export function ProviderMobileLayout({
           {...(badges ? { badges } : {})}
           className="sticky top-20 hidden md:block"
         />
-        <main className="min-w-0">
+        <main className="wrap-long min-w-0">
           <Outlet />
         </main>
       </div>
