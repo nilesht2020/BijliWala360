@@ -433,7 +433,7 @@ describe('provider onboarding', () => {
       await screen.findByText(/Registration fee paid/, undefined, slow);
       await userEvent.click(screen.getByRole('button', { name: 'Submit Application' }));
       expect(await screen.findByText('Hello, Asha', undefined, slow)).toBeInTheDocument();
-      expect(screen.getByText('Home', { selector: 'p' })).toBeInTheDocument();
+      expect(await screen.findByText('Asha Kumar', { selector: 'p' })).toBeInTheDocument();
     });
 
     it('shows the Employee ID once submitted', async () => {

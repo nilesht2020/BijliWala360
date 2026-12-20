@@ -99,8 +99,9 @@ export function ProviderBand({ openOffers, canSeeOffers }: { openOffers: number;
     .map((id) => categories.data?.find((c) => c.id === id)?.name)
     .find(Boolean);
   const years = pro.data?.experienceYears;
+  // The band's title is the person's own name on every page, so the subtitle leaves it out.
+  const title = name || providerPageTitle(pathname);
   const subtitle = [
-    name,
     trade,
     years !== undefined ? `${years} ${years === 1 ? 'Year' : 'Years'} Experience` : undefined,
   ]
@@ -158,7 +159,7 @@ export function ProviderBand({ openOffers, canSeeOffers }: { openOffers: number;
             </div>
             {/* Not a heading: each page keeps its own h1 below. */}
             <p className="mt-1 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
-              {providerPageTitle(pathname)}
+              {title}
             </p>
             {subtitle && <p className="truncate text-xs text-slate-600 sm:text-sm">{subtitle}</p>}
           </div>
