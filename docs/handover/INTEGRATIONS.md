@@ -11,8 +11,10 @@ payments and refunds.
 
 **Flow.** The server creates an order for an amount it computes itself (never the browser's
 amount). The browser opens Razorpay Checkout; the checkout signature is verified and the payment
-moves to "pending confirmation". **Money is only settled when the webhook arrives**, so a missing
-webhook means nothing is credited. Duplicate or late webhooks change nothing (idempotent).
+moves to "pending confirmation". For registration fees the API then asks Razorpay directly and
+settles a captured payment at once; the webhook is the backup (and the main path for invoice and
+advertiser payments). Duplicate or late webhooks change nothing (idempotent). Full step-by-step
+flow: [PAYMENT_GATEWAY_FLOW.md](PAYMENT_GATEWAY_FLOW.md).
 
 **Set up (live).**
 1. Razorpay dashboard › Settings › API keys › generate live keys → `RAZORPAY_KEY_ID` (`rzp_live_…`) and `RAZORPAY_KEY_SECRET`.
