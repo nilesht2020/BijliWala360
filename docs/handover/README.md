@@ -17,6 +17,7 @@ Everything the client's team needs to run, change and support the platform after
 | Secure credentials handover | [CREDENTIALS_HANDOVER.md](CREDENTIALS_HANDOVER.md) |
 | Recurring third-party costs | [THIRD_PARTY_COSTS.md](THIRD_PARTY_COSTS.md) |
 | UAT scripts per role | [UAT_SCRIPTS.md](UAT_SCRIPTS.md) |
+| Website pages: update and add pages (manual tests) | [../website/manual-test-guide.md](../website/manual-test-guide.md) |
 | Role-based training | [TRAINING.md](TRAINING.md) |
 
 Design documents: [SRS](../SRS.md), [ARCHITECTURE](../ARCHITECTURE.md), [DATABASE](../DATABASE.md),
