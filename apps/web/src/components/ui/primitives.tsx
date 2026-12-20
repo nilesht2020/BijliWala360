@@ -60,8 +60,12 @@ export const CardTitle = ({ className, ...props }: HTMLAttributes<HTMLHeadingEle
 export const CardDescription = ({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) => (
   <p className={cn('text-sm text-muted-foreground', className)} {...props} />
 );
+/**
+ * Card body: no top padding by default (a CardHeader above it supplies the gap). The top padding is
+ * not set per breakpoint, so a `pt-*` passed in (a card without a header) applies at every width.
+ */
 export const CardContent = ({ className, ...props }: HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn('p-5 pt-0 sm:p-6 sm:pt-0', className)} {...props} />
+  <div className={cn('px-5 pb-5 pt-0 sm:px-6 sm:pb-6', className)} {...props} />
 );
 
 /* ---------- Badge ---------- */

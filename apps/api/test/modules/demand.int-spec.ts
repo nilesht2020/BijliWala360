@@ -351,6 +351,31 @@ describe('Phase 4: companies, enquiries, quotations and jobs', () => {
       .send({ name: 'Provider', mobile: pro.mobile, roleCode: 'COMPANY_USER' })
       .expect(409);
     expect(clash.body.error.code).toBe('COMPANY_USER_CONFLICT');
+
+    // An Indian number with a digit missing is refused instead of creating an unreachable account.
+    const short = await t
+      .http()
+      .post(api('/companies/me/users'))
+      .set(bearer(c.token))
+      .send({ name: 'Typo', mobile: mobile.slice(0, -1), roleCode: 'COMPANY_USER' })
+      .expect(400);
+    expect(JSON.stringify(short.body.error)).toContain('10-digit Indian mobile');
+
+    // Removed and added back: the same account (same number) takes the new name and site limits.
+    const ravi = team.body.data.find((m: { name: string }) => m.name === 'Ravi Site') as { userId: string };
+    await t
+      .http()
+      .delete(api(`/companies/me/users/${ravi.userId}`))
+      .set(bearer(c.token))
+      .expect(200);
+    const again = await t
+      .http()
+      .post(api('/companies/me/users'))
+      .set(bearer(c.token))
+      .send({ name: 'Ravi Kumar', mobile, roleCode: 'COMPANY_USER', siteIds: [c.siteId] })
+      .expect(201);
+    const back = again.body.data.find((m: { userId: string }) => m.userId === ravi.userId);
+    expect(back).toMatchObject({ name: 'Ravi Kumar' });
   });
 
   it('public leads: honeypot rejected, conversion required before quoting', async () => {

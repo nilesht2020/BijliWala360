@@ -818,7 +818,7 @@ export function CompanyEnquiryPage() {
         </Alert>
       )}
       <Card>
-        <CardContent className="grid gap-4 pt-6 sm:grid-cols-2">
+        <CardContent className="grid gap-x-10 gap-y-6 pt-6 sm:grid-cols-2">
           <Detail label="Schedule">{formatSchedule(e.schedule)}</Detail>
           <Detail label="Shift">{formatShift(e.schedule.shift)}</Detail>
           <Detail label="People">
