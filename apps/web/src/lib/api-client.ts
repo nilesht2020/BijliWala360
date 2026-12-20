@@ -90,6 +90,31 @@ export function toApiError(error: unknown): ApiError {
   return new ApiError(0, 'UNKNOWN_ERROR', error instanceof Error ? error.message : 'Something went wrong.');
 }
 
+/**
+ * Single-flight refresh shared by every client and by the sign-in bootstrap. The refresh token
+ * rotates on each use and the API ends the whole session when a replaced token is used again, so
+ * two refreshes racing on page load (bootstrap + a 401 retry) used to sign the user out.
+ */
+let refreshing: Promise<string | null> | null = null;
+export function refreshSession(client: AxiosInstance = http): Promise<string | null> {
+  refreshing ??= client
+    .post<ApiSuccess<{ accessToken: string }>>('/auth/refresh', undefined, {
+      skipAuthRefresh: true,
+    } as AxiosRequestConfig)
+    .then((res) => {
+      tokenStore.set(res.data.data.accessToken);
+      return res.data.data.accessToken;
+    })
+    .catch(() => {
+      tokenStore.set(null);
+      return null;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
 type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean; skipAuthRefresh?: boolean };
 
 export interface ApiClientOptions {
@@ -112,26 +137,7 @@ export function createApiClient(options: ApiClientOptions = {}): AxiosInstance {
     return config;
   });
 
-  // Single-flight refresh: concurrent 401s share one /auth/refresh call.
-  let refreshing: Promise<string | null> | null = null;
-  const refresh = (): Promise<string | null> => {
-    refreshing ??= instance
-      .post<ApiSuccess<{ accessToken: string }>>('/auth/refresh', undefined, {
-        skipAuthRefresh: true,
-      } as AxiosRequestConfig)
-      .then((res) => {
-        tokenStore.set(res.data.data.accessToken);
-        return res.data.data.accessToken;
-      })
-      .catch(() => {
-        tokenStore.set(null);
-        return null;
-      })
-      .finally(() => {
-        refreshing = null;
-      });
-    return refreshing;
-  };
+  const refresh = (): Promise<string | null> => refreshSession(instance);
 
   instance.interceptors.response.use(
     (res) => res,

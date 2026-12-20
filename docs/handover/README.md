@@ -11,6 +11,7 @@ Everything the client's team needs to run, change and support the platform after
 | Environment documentation | [ENVIRONMENT.md](ENVIRONMENT.md) |
 | Deployment scripts | `server.js` (single-process host), `infra/docker/*.Dockerfile`, `infra/nginx/web.conf`, `infra/compose/docker-compose.dev.yml`; procedure in [RUNBOOK](RUNBOOK.md). |
 | Payment and third-party integration guides | [INTEGRATIONS.md](INTEGRATIONS.md) |
+| Razorpay payment flow, step by step (registration fees) | [PAYMENT_GATEWAY_FLOW.md](PAYMENT_GATEWAY_FLOW.md) |
 | Test reports | [TEST_REPORT.md](TEST_REPORT.md), [SECURITY_REVIEW.md](SECURITY_REVIEW.md), load tests in `infra/k6/` |
 | Backup and restore runbook | [BACKUP_RESTORE.md](BACKUP_RESTORE.md) |
 | Secure credentials handover | [CREDENTIALS_HANDOVER.md](CREDENTIALS_HANDOVER.md) |
