@@ -19,9 +19,13 @@ export interface NavItem {
   permissions?: Permission[];
   /** Optional sidebar section heading; consecutive items with the same group are listed under it. */
   group?: string;
+  /** Draw a thin rule above this entry (admin sidebar), separating related blocks of the menu. */
+  divider?: boolean;
+  /** Leave the entry out of the phone tab bar (it stays in the side menu). */
+  sideMenuOnly?: boolean;
 }
 
-function useVisibleNav(items: NavItem[]): NavItem[] {
+export function useVisibleNav(items: NavItem[]): NavItem[] {
   const { can } = useAuth();
   return items.filter(
     (i) => (!i.permission || can(i.permission)) && (!i.permissions || i.permissions.some((p) => can(p))),
@@ -180,7 +184,7 @@ export function AppShell({
 }
 
 /** Header link to the portal's "Privacy and my data" page (a sibling of its notifications page). */
-function PrivacyLink({ notificationsPath }: { notificationsPath: string }) {
+export function PrivacyLink({ notificationsPath }: { notificationsPath: string }) {
   return (
     <Button asChild variant="ghost" size="icon" aria-label="Privacy and my data">
       <Link to={notificationsPath.replace(/notifications$/, 'privacy')}>
@@ -190,38 +194,94 @@ function PrivacyLink({ notificationsPath }: { notificationsPath: string }) {
   );
 }
 
+/** Labels the side menu spells out in full (the phone tab bar keeps the short ones). */
+const LONG_LABELS: Record<string, string> = {
+  '/provider/profile': 'View Profile',
+  '/provider/complaints': 'My complaints',
+};
+
+/**
+ * The provider portal's left-hand menu (approved BijliWala360 technician design): a white card with
+ * the current page in a dark pill. Shown on every provider page from tablet width up.
+ */
+export interface SideMenuBadge {
+  label: string;
+  /** amber for something to answer, green for something running. */
+  tone: 'amber' | 'green';
+}
+
+export function ProviderSideMenu({
+  nav,
+  badges = {},
+  className,
+}: {
+  nav: NavItem[];
+  badges?: Record<string, SideMenuBadge | undefined>;
+  className?: string;
+}) {
+  const items = useVisibleNav(nav);
+  return (
+    <nav
+      aria-label="Provider menu"
+      className={cn(
+        'rounded-[28px] border border-slate-200/90 bg-white p-4 shadow-[0_8px_30px_rgb(15,23,42,0.04)] print:hidden',
+        className,
+      )}
+    >
+      <ul className="space-y-1">
+        {items.map((item) => (
+          <li key={item.to}>
+            <NavLink
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                cn(
+                  'flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50',
+                  isActive && 'bg-slate-900 font-bold text-white hover:bg-slate-900',
+                )
+              }
+            >
+              <span className="flex-1">{LONG_LABELS[item.to] ?? item.label}</span>
+              {badges[item.to] && (
+                <span
+                  className={cn(
+                    'rounded-full px-2 py-0.5 text-[10px] font-bold',
+                    badges[item.to]!.tone === 'amber'
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-emerald-100 text-emerald-800',
+                  )}
+                >
+                  {badges[item.to]!.label}
+                </span>
+              )}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 /** Mobile-first provider layout with bottom navigation under 768px (ARCHITECTURE §8.2). */
 export function ProviderMobileLayout({
   nav,
   notificationsPath,
+  band,
+  badges,
 }: {
   nav: NavItem[];
   notificationsPath: string;
+  /** Full-width strip under the header: who is signed in and which page this is. */
+  band?: ReactNode;
+  badges?: Record<string, SideMenuBadge | undefined>;
 }) {
   const { signOut } = useAuth();
-  const items = useVisibleNav(nav);
+  const items = useVisibleNav(nav).filter((i) => !i.sideMenuOnly);
   return (
-    <div className="min-h-dvh bg-muted/40 pb-20 md:pb-0">
+    <div className="min-h-dvh bg-slate-50/70 pb-20 md:pb-0">
       <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Logo />
-          <nav className="hidden gap-1 md:flex">
-            {items.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  cn(
-                    'rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted',
-                    isActive && 'text-primary',
-                  )
-                }
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
           <div className="flex items-center gap-1">
             <PrivacyLink notificationsPath={notificationsPath} />
             <NotificationBell to={notificationsPath} />
@@ -231,9 +291,17 @@ export function ProviderMobileLayout({
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl p-4 sm:p-6">
-        <Outlet />
-      </main>
+      {band}
+      <div className="mx-auto grid w-full max-w-7xl items-start gap-6 px-4 py-4 sm:px-6 sm:py-6 md:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)] lg:px-8 lg:py-8">
+        <ProviderSideMenu
+          nav={nav}
+          {...(badges ? { badges } : {})}
+          className="sticky top-20 hidden md:block"
+        />
+        <main className="min-w-0">
+          <Outlet />
+        </main>
+      </div>
       <nav
         className="fixed inset-x-0 bottom-0 z-30 grid border-t bg-background md:hidden"
         style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}

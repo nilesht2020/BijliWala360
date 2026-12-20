@@ -707,4 +707,36 @@ describe('Geography masters and CMS', () => {
       expect(robots.text).toContain('Sitemap: https://www.bijliwala.in/sitemap.xml');
     });
   });
+
+  it('gives service pages their Catalogue title and description for search engines', async () => {
+    const cms = t.app.get(CmsService);
+    await t.connection.collection('service_categories').insertOne({
+      name: 'Lift Maintenance',
+      slug: 'lift-maintenance',
+      previousSlugs: ['elevators'],
+      level: 1,
+      parentId: null,
+      ancestors: [],
+      displayOrder: 0,
+      isActive: true,
+      description: 'Lift technicians',
+      page: { hero: { headline: 'Certified **lift** technicians', intro: 'AMC and breakdown cover' } },
+    });
+    const fromPage = await cms.seoSnapshot('/services/lift-maintenance');
+    expect(fromPage?.head).toContain('<title>Certified lift technicians');
+    expect(fromPage?.head).toContain('content="AMC and breakdown cover"');
+    expect(fromPage?.head).toContain('/services/lift-maintenance"');
+
+    await t.connection
+      .collection('service_categories')
+      .updateOne(
+        { slug: 'lift-maintenance' },
+        { $set: { seo: { title: 'Lift AMC', description: 'Lift crews' } } },
+      );
+    const fromSeo = await cms.seoSnapshot('/services/elevators');
+    expect(fromSeo?.head).toContain('<title>Lift AMC');
+    // A former address points search engines at the current one.
+    expect(fromSeo?.head).toContain('/services/lift-maintenance"');
+    expect(await cms.seoSnapshot('/services/no-such-service')).toBeNull();
+  });
 });

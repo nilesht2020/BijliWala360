@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { http as mswHttp, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -77,6 +77,16 @@ describe('admin dashboard work queue', () => {
     expect(screen.queryByRole('link', { name: /New enquiries/ })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Providers' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Clients and work' })).toBeInTheDocument();
+    // Approved design: a shortcut to the verification queue and a count beside Verification in the menu.
+    expect(screen.getByRole('link', { name: /Review 3 verifications/ })).toHaveAttribute(
+      'href',
+      '/admin/verification',
+    );
+    expect(screen.getByText('3 pending')).toBeInTheDocument();
+    expect(screen.getByText('Nothing waiting', { selector: 'span' })).toBeInTheDocument();
+    const menu = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(menu).getByRole('link', { name: /Verification/ })).toHaveTextContent('3');
+    expect(screen.getByText('Super Admin')).toBeInTheDocument();
   });
 
   it('says all clear when nothing is waiting', async () => {

@@ -24,6 +24,7 @@ import {
   type CategoryCreateInput,
   type CategoryUpdateInput,
   type CategoryView,
+  type PageTextContent,
   type PublicCategoryDetail,
   type SkillCreateInput,
   type SkillUpdateInput,
@@ -54,6 +55,13 @@ interface CategoryDoc {
   displayOrder: number;
   isActive: boolean;
   seo?: { title?: string; description?: string };
+  /**
+   * Public page text (contract `categoryCreateSchema.page`), validated before it is stored. Typed
+   * loosely here: the recursive page text type is too deep for Mongoose's schema typing.
+   */
+  page?: Record<string, unknown>;
+  /** Former URL names: their addresses redirect to the current one after a rename. */
+  previousSlugs?: string[];
 }
 
 interface SkillDoc {
@@ -79,10 +87,13 @@ const categorySchema = new Schema<CategoryDoc>(
     displayOrder: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true },
     seo: { type: new Schema({ title: String, description: String }, { _id: false }) },
+    page: { type: Schema.Types.Mixed },
+    previousSlugs: { type: [String], default: undefined },
   },
   { collection: 'service_categories', timestamps: true, versionKey: false },
 );
 categorySchema.index({ slug: 1 }, { unique: true });
+categorySchema.index({ previousSlugs: 1 });
 categorySchema.index({ parentId: 1, displayOrder: 1 });
 categorySchema.index({ ancestors: 1 });
 categorySchema.index({ isActive: 1, level: 1 });
@@ -128,6 +139,8 @@ function toCategoryView(c: CategoryDoc): CategoryView {
     ...(c.icon ? { icon: c.icon } : {}),
     displayOrder: c.displayOrder,
     isActive: c.isActive,
+    ...(c.seo && (c.seo.title || c.seo.description) ? { seo: c.seo } : {}),
+    ...(c.page ? { page: c.page as PageTextContent } : {}),
   };
 }
 
@@ -254,7 +267,15 @@ export class CatalogService implements OnApplicationBootstrap {
 
   async publicDetail(slug: string): Promise<PublicCategoryDetail> {
     const visible = await this.listCategories(false);
-    const category = visible.find((c) => c.slug === slug);
+    let category = visible.find((c) => c.slug === slug);
+    if (!category) {
+      // A former URL name (the category was renamed): answer with the current record to redirect to.
+      const renamed = await this.categories
+        .findOne({ previousSlugs: slug, isActive: true }, { _id: 1 })
+        .lean<{ _id: Types.ObjectId }>()
+        .exec();
+      category = renamed ? visible.find((c) => c.id === renamed._id.toHexString()) : undefined;
+    }
     if (!category) throw new NotFoundError('Category', slug);
     const byId = new Map(visible.map((c) => [c.id, c]));
     const breadcrumbs: PublicCategoryDetail['breadcrumbs'] = [];
@@ -335,9 +356,30 @@ export class CatalogService implements OnApplicationBootstrap {
     ctx: AuditContext,
   ): Promise<CategoryView> {
     const before = await this.getById(id);
+    const renamed = input.slug !== undefined && input.slug !== before.slug;
+    if (renamed) {
+      // The new URL name must not be another category's current or former address.
+      const taken = await this.categories
+        .exists({ _id: { $ne: before._id }, $or: [{ slug: input.slug }, { previousSlugs: input.slug }] })
+        .exec();
+      if (taken)
+        throw new DomainError('STATE_CONFLICT', `The URL name "${input.slug}" is already used.`, [
+          { field: 'slug' },
+        ]);
+    }
+    // Keep the old address working: it redirects to the new one (renaming back drops it again).
+    const previousSlugs = renamed
+      ? [...new Set([...(before.previousSlugs ?? []), before.slug])]
+          .filter((s) => s !== input.slug)
+          .slice(-20)
+      : undefined;
     try {
       const doc = await this.categories
-        .findByIdAndUpdate(before._id, { $set: input }, { new: true })
+        .findByIdAndUpdate(
+          before._id,
+          { $set: { ...input, ...(previousSlugs ? { previousSlugs } : {}) } },
+          { new: true },
+        )
         .lean<CategoryDoc>()
         .exec();
       await this.audit.record({

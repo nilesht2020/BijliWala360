@@ -8,6 +8,7 @@ import type { MyPrivacyView, Permission, PrivacyRequestView, SessionUser } from 
 import { AuthProvider } from '@/app/auth';
 import { routes } from '@/app/router';
 import { tokenStore } from '@/lib/api-client';
+import { providerPortalHandlers } from '@/test/provider-mocks';
 
 const base = '/api/v1';
 const ok = (data: unknown, status = 200) => HttpResponse.json({ success: true, data }, { status });
@@ -71,6 +72,7 @@ const server = setupServer(
     decisionBody = { url: new URL(request.url).pathname, body: await request.json() };
     return ok({ ...pending, status: 'REJECTED' });
   }),
+  ...providerPortalHandlers,
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));

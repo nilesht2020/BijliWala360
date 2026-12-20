@@ -2,7 +2,7 @@ import {
   AlertTriangle,
   Briefcase,
   Building2,
-  CheckCircle2,
+  ArrowRight,
   ClipboardList,
   FileCheck2,
   FilePen,
@@ -15,8 +15,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { WorkQueueItem, WorkQueueKey } from '@bijliwala/contracts';
-import { PageHeader } from '@/components/layout/page-parts';
-import { Alert, Card, CardContent, Skeleton } from '@/components/ui/primitives';
+import { Alert, Skeleton } from '@/components/ui/primitives';
 import type { AdminKpisView } from '@bijliwala/contracts';
 import { useCan } from '@/app/auth';
 import { useWorkQueue } from '@/features/admin/dashboard-api';
@@ -121,95 +120,191 @@ function waitingFor(iso: string): string {
   return days === 1 ? 'Oldest: 1 day' : `Oldest: ${days} days`;
 }
 
-function QueueTile({ item }: { item: WorkQueueItem }) {
+/** Small uppercase section heading with a note on the right, as in the approved design. */
+function SectionHead({
+  id,
+  title,
+  note,
+  urgent,
+}: {
+  id: string;
+  title: string;
+  note: string;
+  urgent?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between">
+      <h2 id={id} className="text-[11px] font-extrabold uppercase tracking-widest text-slate-500">
+        {title}
+      </h2>
+      <span
+        className={cn(
+          'text-xs tabular-nums',
+          urgent ? 'font-semibold text-amber-800' : 'font-medium text-slate-400',
+        )}
+      >
+        {note}
+      </span>
+    </div>
+  );
+}
+
+function QueueTile({ item, highlight }: { item: WorkQueueItem; highlight: boolean }) {
   const meta = QUEUES[item.key];
   const Icon = meta.icon;
   const waiting = item.count > 0;
   return (
     <Link
       to={meta.to}
-      className="group rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      title={meta.hint}
       aria-label={`${meta.label}: ${item.count}`}
+      className={cn(
+        'group flex items-start gap-4 rounded-2xl border p-5 shadow-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400',
+        !waiting && 'border-slate-200/80 bg-white/80 hover:border-slate-300',
+        waiting && !highlight && 'border-amber-200/90 bg-white hover:border-amber-400 hover:shadow',
+        waiting &&
+          highlight &&
+          'border-amber-300/90 bg-gradient-to-br from-white to-amber-50/35 hover:border-amber-400 hover:shadow',
+      )}
     >
-      <Card className={cn('h-full transition-colors group-hover:border-primary', !waiting && 'opacity-70')}>
-        <CardContent className="flex items-start gap-4 pt-5">
-          <span
-            className={cn(
-              'flex size-10 shrink-0 items-center justify-center rounded-xl',
-              waiting ? 'bg-accent text-primary' : 'bg-muted text-muted-foreground',
-            )}
-          >
-            <Icon className="size-5" aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-muted-foreground">{meta.label}</p>
-            <p className="text-3xl font-bold tabular">{item.count}</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {waiting && item.oldestAt ? (
-                <span title={formatDateTime(item.oldestAt)}>{waitingFor(item.oldestAt)}</span>
-              ) : waiting ? (
-                meta.hint
-              ) : (
-                'Nothing waiting'
+      <span
+        className={cn(
+          'flex size-11 shrink-0 items-center justify-center rounded-xl',
+          !waiting && 'bg-slate-100 text-slate-400',
+          waiting && !highlight && 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/80',
+          waiting && highlight && 'bg-amber-100/80 text-amber-800 ring-1 ring-amber-300/70',
+        )}
+      >
+        <Icon className="size-5" aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className={cn('text-xs', waiting ? 'font-semibold text-slate-600' : 'font-medium text-slate-500')}>
+          {meta.label}
+        </p>
+        {waiting ? (
+          <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
+            <span className="text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums">
+              {item.count}
+            </span>
+            <span
+              className={cn(
+                'rounded-full px-2.5 py-0.5 text-[11px] ring-1',
+                highlight
+                  ? 'bg-amber-100 font-bold text-amber-950 ring-amber-300/80'
+                  : 'bg-amber-50 font-semibold text-amber-900 ring-amber-200/70',
               )}
-            </p>
+              title={item.oldestAt ? formatDateTime(item.oldestAt) : undefined}
+            >
+              {item.oldestAt ? waitingFor(item.oldestAt) : 'Waiting'}
+            </span>
           </div>
-        </CardContent>
-      </Card>
+        ) : (
+          <>
+            <p className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900 tabular-nums">0</p>
+            <p className="mt-1.5 text-xs font-medium text-slate-400">Nothing waiting</p>
+          </>
+        )}
+      </div>
     </Link>
   );
 }
 
-const KPI_TILES: Array<{ key: keyof AdminKpisView; label: string; to: string; money?: boolean }> = [
-  { key: 'activeManpower', label: 'Active manpower', to: '/admin/reports?report=employees' },
-  { key: 'presentToday', label: 'Present today', to: '/admin/reports?report=deployment' },
-  { key: 'activeProjects', label: 'Active projects', to: '/admin/jobs' },
-  { key: 'openEnquiries', label: 'Open enquiries', to: '/admin/enquiries' },
-  { key: 'activeClients', label: 'Active clients', to: '/admin/companies' },
-  { key: 'approvedTechnicians', label: 'Approved technicians', to: '/admin/professionals' },
-  { key: 'approvedVendors', label: 'Approved vendors', to: '/admin/vendors' },
-  { key: 'outstandingPaise', label: 'Outstanding receivables', to: '/admin/receivables', money: true },
-  {
-    key: 'collectedThisMonthPaise',
-    label: 'Collected this month',
-    to: '/admin/reports?report=revenue-payouts',
-    money: true,
-  },
+interface KpiTile {
+  key: keyof AdminKpisView;
+  label: string;
+  to: string;
+  money?: boolean;
+  /** Amber "Action" tile when above zero, or the teal tile with a status dot. */
+  tone?: 'action' | 'good';
+}
+
+/** Row 1: operations; row 2: directory and money (approved design). */
+const KPI_ROWS: KpiTile[][] = [
+  [
+    { key: 'activeManpower', label: 'Active manpower', to: '/admin/reports?report=employees' },
+    { key: 'presentToday', label: 'Present today', to: '/admin/reports?report=deployment' },
+    { key: 'activeProjects', label: 'Active projects', to: '/admin/jobs' },
+    { key: 'openEnquiries', label: 'Open enquiries', to: '/admin/enquiries', tone: 'action' },
+    { key: 'activeClients', label: 'Active clients', to: '/admin/companies' },
+  ],
+  [
+    { key: 'approvedTechnicians', label: 'Approved technicians', to: '/admin/professionals', tone: 'good' },
+    { key: 'approvedVendors', label: 'Approved vendors', to: '/admin/vendors' },
+    { key: 'outstandingPaise', label: 'Outstanding receivables', to: '/admin/receivables', money: true },
+    {
+      key: 'collectedThisMonthPaise',
+      label: 'Collected this month',
+      to: '/admin/reports?report=revenue-payouts',
+      money: true,
+    },
+  ],
 ];
+
+function Kpi({ tile, value }: { tile: KpiTile; value: number }) {
+  const action = tile.tone === 'action' && value > 0;
+  const good = tile.tone === 'good';
+  return (
+    <Link
+      to={tile.to}
+      className={cn(
+        'rounded-2xl border p-4 shadow-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400',
+        action && 'border-amber-200/90 bg-gradient-to-br from-white to-amber-50/40 hover:border-amber-300',
+        good && 'border-teal-200/80 bg-gradient-to-br from-white to-teal-50/35 hover:border-teal-300',
+        !action && !good && 'border-slate-200/90 bg-white hover:border-slate-300',
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className={cn(
+            'text-xs',
+            action || good ? 'font-semibold text-slate-700' : 'font-medium text-slate-500',
+          )}
+        >
+          {tile.label}
+        </span>
+        {action && (
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+            Action
+          </span>
+        )}
+        {good && <span className="size-2 rounded-full bg-teal-600" aria-hidden />}
+      </div>
+      <p className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums">
+        {tile.money ? formatMoney(value) : value.toLocaleString('en-IN')}
+      </p>
+    </Link>
+  );
+}
 
 /** Headline figures from live records (AC-21), limited to the admin's locations when scoped. */
 function KpiTiles() {
   const kpis = useAdminKpis(true);
-  if (kpis.isLoading) return <Skeleton className="mb-8 h-24" />;
+  if (kpis.isLoading) return <Skeleton className="h-48 rounded-2xl" />;
   if (!kpis.data) return null;
   const data = kpis.data;
-  const tiles = KPI_TILES.filter((t) => typeof data[t.key] === 'number');
+  const rows = KPI_ROWS.map((row) => row.filter((t) => typeof data[t.key] === 'number')).filter(
+    (r) => r.length,
+  );
   return (
-    <section aria-labelledby="kpi-heading" className="mb-8">
-      <h2 id="kpi-heading" className="mb-3 text-sm font-semibold uppercase text-muted-foreground">
-        At a glance{data.locationLimited ? ' · your locations' : ''}
-      </h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-        {tiles.map((t) => {
-          const value = data[t.key] as number;
-          return (
-            <Link
-              key={t.key}
-              to={t.to}
-              className="rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Card className="h-full transition-colors hover:border-primary">
-                <CardContent className="pt-4">
-                  <p className="text-xs font-medium text-muted-foreground">{t.label}</p>
-                  <p className="text-2xl font-bold tabular">
-                    {t.money ? formatMoney(value) : value.toLocaleString('en-IN')}
-                  </p>
-                </CardContent>
-              </Card>
-            </Link>
-          );
-        })}
-      </div>
+    <section aria-labelledby="kpi-heading" className="space-y-3.5">
+      <SectionHead
+        id="kpi-heading"
+        title={`At a glance${data.locationLimited ? ' · your locations' : ''}`}
+        note="Live platform snapshot"
+      />
+      {rows.map((row, i) => (
+        <div
+          key={i}
+          className={cn(
+            'grid grid-cols-1 gap-3.5 sm:grid-cols-2',
+            row.length >= 5 ? 'md:grid-cols-3 xl:grid-cols-5' : 'lg:grid-cols-4',
+          )}
+        >
+          {row.map((t) => (
+            <Kpi key={t.key} tile={t} value={data[t.key] as number} />
+          ))}
+        </div>
+      ))}
     </section>
   );
 }
@@ -220,22 +315,56 @@ export function AdminDashboardPage() {
   const queue = useWorkQueue();
   const items = queue.data?.items ?? [];
   const total = items.reduce((sum, i) => sum + i.count, 0);
+  const providersWaiting = items
+    .filter((i) => QUEUES[i.key]?.group === 'Providers')
+    .reduce((sum, i) => sum + i.count, 0);
 
   return (
-    <>
-      <PageHeader
-        title="Dashboard"
-        description={
-          queue.data
-            ? `${total} item${total === 1 ? '' : 's'} waiting · updated ${formatDateTime(queue.data.generatedAt)}`
-            : 'What is waiting for you'
-        }
-      />
+    <div className="space-y-9">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Dashboard</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2.5 text-xs text-slate-600 sm:text-sm">
+            {queue.data ? (
+              <>
+                {total > 0 ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/90 bg-amber-50 px-3 py-1 font-bold text-amber-950 tabular-nums">
+                    <span className="size-2 rounded-full bg-amber-500" aria-hidden />
+                    {total} item{total === 1 ? '' : 's'} waiting
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 font-bold text-teal-900">
+                    <span className="size-2 rounded-full bg-teal-600" aria-hidden />
+                    All clear. Nothing is waiting for you.
+                  </span>
+                )}
+                <span className="text-slate-400" aria-hidden>
+                  ·
+                </span>
+                <span className="text-slate-500">updated {formatDateTime(queue.data.generatedAt)}</span>
+              </>
+            ) : (
+              <span className="text-slate-500">What is waiting for you</span>
+            )}
+          </div>
+        </div>
+        {providersWaiting > 0 && (
+          <Link
+            to="/admin/verification"
+            className="inline-flex items-center gap-1.5 self-start rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 sm:self-auto"
+          >
+            Review {providersWaiting} verification{providersWaiting === 1 ? '' : 's'}
+            <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        )}
+      </div>
+
       {canReports && <KpiTiles />}
+
       {queue.isLoading && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-28" />
+            <Skeleton key={i} className="h-28 rounded-2xl" />
           ))}
         </div>
       )}
@@ -245,34 +374,35 @@ export function AdminDashboardPage() {
           Your role has no work queues. Use the menu to open the sections you can access.
         </Alert>
       )}
-      {queue.data && items.length > 0 && total === 0 && (
-        <Alert tone="success" className="mb-6">
-          <span className="inline-flex items-center gap-2">
-            <CheckCircle2 className="size-4" aria-hidden /> All clear. Nothing is waiting for you.
-          </span>
-        </Alert>
-      )}
-      <div className="flex flex-col gap-8">
-        {GROUPS.map((group) => {
-          const groupItems = items.filter((i) => QUEUES[i.key]?.group === group);
-          if (groupItems.length === 0) return null;
-          return (
-            <section key={group} aria-labelledby={`queue-${group}`}>
-              <h2
-                id={`queue-${group}`}
-                className="mb-3 text-sm font-semibold uppercase text-muted-foreground"
-              >
-                {group}
-              </h2>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {groupItems.map((item) => (
-                  <QueueTile key={item.key} item={item} />
-                ))}
-              </div>
-            </section>
-          );
-        })}
-      </div>
-    </>
+
+      {GROUPS.map((group) => {
+        const groupItems = items.filter((i) => QUEUES[i.key]?.group === group);
+        if (groupItems.length === 0) return null;
+        const waiting = groupItems.reduce((sum, i) => sum + i.count, 0);
+        const top = Math.max(...groupItems.map((i) => i.count));
+        const id = `queue-${group.toLowerCase().replace(/\W+/g, '-')}`;
+        return (
+          <section key={group} aria-labelledby={id} className="space-y-3.5">
+            <SectionHead
+              id={id}
+              title={group}
+              note={waiting > 0 ? `${waiting} pending` : 'Nothing waiting'}
+              urgent={waiting > 0}
+            />
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {groupItems.map((item) => (
+                <QueueTile
+                  key={item.key}
+                  item={item}
+                  highlight={
+                    item.count > 0 && item.count === top && groupItems.filter((i) => i.count > 0).length > 1
+                  }
+                />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
   );
 }

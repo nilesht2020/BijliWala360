@@ -16,6 +16,7 @@ import type {
 import { AuthProvider } from '@/app/auth';
 import { routes } from '@/app/router';
 import { tokenStore } from '@/lib/api-client';
+import { providerPortalHandlers } from '@/test/provider-mocks';
 
 const base = '/api/v1';
 const ok = (data: unknown) => HttpResponse.json({ success: true, data });
@@ -89,6 +90,7 @@ const server = setupServer(
   mswHttp.post(`${base}/auth/refresh`, () => ok({ accessToken: 'at', expiresIn: 900 })),
   mswHttp.get(`${base}/auth/me`, () => ok(me)),
   mswHttp.get(`${base}/notifications/unread-count`, () => ok({ count: 0 })),
+  ...providerPortalHandlers,
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));

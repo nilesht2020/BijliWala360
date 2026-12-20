@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { localDateSchema, objectIdSchema, paiseSchema } from './common';
 import { DOCUMENT_STATUSES, PROVIDER_TYPES, type DocumentStatus, type ProviderType } from './enums';
+import { pageTextSchema, type PageTextContent } from './site-content';
 
 /* ================================================================ service categories & skills (§4.4) */
 
@@ -22,6 +23,12 @@ export const categoryCreateSchema = z
       .object({ title: z.string().max(70).optional(), description: z.string().max(160).optional() })
       .strict()
       .optional(),
+    /**
+     * Text of the service's public page (/services/:slug), edited in Admin › Catalogue: a bounded
+     * tree of plain text, lists and groups (the same rules as the designed pages' text). The web app
+     * lays it over blank starting text, so any field may be missing.
+     */
+    page: pageTextSchema.optional(),
   })
   .strict();
 export type CategoryCreateInput = z.infer<typeof categoryCreateSchema>;
@@ -44,6 +51,9 @@ export interface CategoryView {
   icon?: string;
   displayOrder: number;
   isActive: boolean;
+  seo?: { title?: string; description?: string };
+  /** Public page text (see `categoryCreateSchema.page`). */
+  page?: PageTextContent;
   children?: CategoryView[];
 }
 
@@ -75,6 +85,7 @@ export interface SkillView {
 }
 
 export interface PublicCategoryDetail {
+  /** Found by a former URL name: `category.slug` is the current one, so the page should redirect. */
   category: CategoryView;
   children: CategoryView[];
   skills: SkillView[];

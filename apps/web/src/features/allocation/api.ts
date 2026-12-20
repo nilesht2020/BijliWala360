@@ -376,11 +376,12 @@ export function useChangeRequestActions() {
 }
 
 /** Company and provider portals share `/assignments`; the server shapes the view per audience. */
-export function useMyAssignments(params: ListParams) {
+export function useMyAssignments(params: ListParams, enabled = true) {
   return useQuery({
     queryKey: ['assignments', 'mine', params],
     queryFn: () => api.page<AssignmentView>('/assignments', params),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
@@ -402,11 +403,12 @@ export function useRequestCancellation(id: string) {
 
 /* ================================================================ invitations (provider) */
 
-export function useMyInvitations(params: ListParams) {
+export function useMyInvitations(params: ListParams, enabled = true) {
   return useQuery({
     queryKey: ['invitations', 'mine', params],
     queryFn: () => api.page<InvitationView>('/invitations', params),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
