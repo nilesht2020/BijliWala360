@@ -11,6 +11,9 @@ import { DomainError } from '../../core/errors/domain-error';
 import type { UserDoc } from '../users/schemas';
 import { REFRESH_TOKEN_MODEL, type RefreshTokenDoc, type RevokeReason } from './schemas';
 
+/** How long after rotation a replaced refresh token may still be presented by a racing request. */
+export const REUSE_GRACE_MS = 15_000;
+
 export type StepAudience = 'signup' | 'mfa';
 
 export interface SignupStepClaims {
@@ -103,6 +106,14 @@ export class SessionService {
     if (!doc) throw new DomainError('UNAUTHENTICATED', 'Session has ended. Please sign in again.');
 
     if (doc.revokedAt) {
+      // Two refreshes racing (page reload, several tabs, a retried request): the token was replaced
+      // a moment ago and its family is still live, so this is not theft. Issue another token in the
+      // same family instead of ending the session.
+      if (doc.revokedReason === 'ROTATED' && (await this.isConcurrentReuse(doc)))
+        return {
+          userId: doc.userId,
+          refreshToken: await this.createRefreshToken(doc.userId, ctx, doc.familyId),
+        };
       if (doc.revokedReason === 'ROTATED') {
         await this.revokeFamily(doc.familyId, 'REUSE_DETECTED');
         throw new DomainError(
@@ -121,6 +132,12 @@ export class SessionService {
       { $set: { revokedAt: new Date(), revokedReason: 'ROTATED' } },
     );
     if (res.modifiedCount !== 1) {
+      const now = await this.tokens.findById(doc._id).lean<RefreshTokenDoc>().exec();
+      if (now?.revokedReason === 'ROTATED' && (await this.isConcurrentReuse(now)))
+        return {
+          userId: doc.userId,
+          refreshToken: await this.createRefreshToken(doc.userId, ctx, doc.familyId),
+        };
       await this.revokeFamily(doc.familyId, 'REUSE_DETECTED');
       throw new DomainError(
         'REFRESH_TOKEN_REUSED',
@@ -129,6 +146,18 @@ export class SessionService {
     }
     const refreshToken = await this.createRefreshToken(doc.userId, ctx, doc.familyId);
     return { userId: doc.userId, refreshToken };
+  }
+
+  /**
+   * A replaced token used again within REUSE_GRACE_MS, while its family still has a live token, is
+   * a race between the user's own requests rather than a stolen token being replayed.
+   */
+  private async isConcurrentReuse(doc: RefreshTokenDoc): Promise<boolean> {
+    if (!doc.revokedAt || Date.now() - new Date(doc.revokedAt).getTime() > REUSE_GRACE_MS) return false;
+    const live = await this.tokens
+      .exists({ familyId: doc.familyId, revokedAt: { $exists: false }, expiresAt: { $gt: new Date() } })
+      .exec();
+    return Boolean(live);
   }
 
   /** Revokes the family a raw token belongs to (logout). Unknown tokens are ignored. */

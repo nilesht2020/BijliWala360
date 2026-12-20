@@ -235,7 +235,11 @@ describe('Auth (FR-AUTH-01..09)', () => {
       const r2 = await agent.post('/api/v1/auth/refresh').expect(200);
       expect(refreshCookieFrom(r2)).not.toBe(oldCookie);
 
-      // Replaying a rotated token (theft) kills the whole family, including the newest token.
+      // Replaying a rotated token after the race window (theft) kills the whole family, including
+      // the newest token.
+      await t.connection
+        .collection('refresh_tokens')
+        .updateMany({ revokedReason: 'ROTATED' }, { $set: { revokedAt: new Date(Date.now() - 60_000) } });
       const replay = await t
         .http()
         .post('/api/v1/auth/refresh')
@@ -243,6 +247,41 @@ describe('Auth (FR-AUTH-01..09)', () => {
         .expect(401);
       expect(replay.body.error.code).toBe('REFRESH_TOKEN_REUSED');
       await agent.post('/api/v1/auth/refresh').expect(401);
+    });
+
+    it('keeps the session when two refreshes race with the same token (page reload, several tabs)', async () => {
+      const agent = t.agent();
+      await signUpViaOtp(t, agent);
+      const first = await agent.post('/api/v1/auth/refresh').expect(200);
+      const cookie = refreshCookieFrom(first) as string;
+      const [a, b] = await Promise.all([
+        t.http().post('/api/v1/auth/refresh').set('Cookie', cookie),
+        t.http().post('/api/v1/auth/refresh').set('Cookie', cookie),
+      ]);
+      expect([a.status, b.status]).toEqual([200, 200]);
+      // A moment later the same token again is still a race, not theft.
+      await t.http().post('/api/v1/auth/refresh').set('Cookie', cookie).expect(200);
+      // Both tabs' new tokens keep working.
+      await t
+        .http()
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', refreshCookieFrom(a) as string)
+        .expect(200);
+      await t
+        .http()
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', refreshCookieFrom(b) as string)
+        .expect(200);
+    });
+
+    it('does not revive a session that was signed out, even inside the race window', async () => {
+      const agent = t.agent();
+      await signUpViaOtp(t, agent);
+      const r1 = await agent.post('/api/v1/auth/refresh').expect(200);
+      const old = refreshCookieFrom(r1) as string;
+      await agent.post('/api/v1/auth/refresh').expect(200);
+      await agent.post('/api/v1/auth/logout').expect(200);
+      await t.http().post('/api/v1/auth/refresh').set('Cookie', old).expect(401);
     });
 
     it('logout ends the session and clears the cookie', async () => {

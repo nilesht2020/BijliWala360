@@ -3,7 +3,7 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { paiseToInput, inputToPaise } from '@/components/forms/inputs';
 import { statusTone } from '@/components/layout/page-parts';
-import { ApiError, createApiClient, tokenStore } from './api-client';
+import { ApiError, createApiClient, tokenStore, refreshSession } from './api-client';
 import { formatDate, formatMinuteOfDay, formatMobile, formatMoney, humanize } from './format';
 
 describe('format', () => {
@@ -119,6 +119,15 @@ describe('api client', () => {
     expect(results.map((r) => r.data.data)).toEqual(['secret', 'secret', 'secret']);
     expect(refreshCalls).toBe(1);
     expect(tokenStore.get()).toBe('fresh');
+  });
+
+  it('shares one refresh between the sign-in bootstrap and a 401 retry on page load', async () => {
+    tokenStore.set('stale');
+    const client = createApiClient({ baseURL: base });
+    const [boot, res] = await Promise.all([refreshSession(client), client.get('/protected')]);
+    expect(boot).toBe('fresh');
+    expect(res.data.data).toBe('secret');
+    expect(refreshCalls).toBe(1);
   });
 
   it('reports session expiry when refresh fails', async () => {

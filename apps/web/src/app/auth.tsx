@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Permission, SessionUser } from '@bijliwala/contracts';
-import { api, http, tokenStore } from '@/lib/api-client';
+import { api, http, refreshSession, tokenStore } from '@/lib/api-client';
 
 type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
 
@@ -37,10 +37,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const res = await http.post<{ data: { accessToken: string } }>('/auth/refresh', undefined, {
-          skipAuthRefresh: true,
-        } as object);
-        tokenStore.set(res.data.data.accessToken);
+        // Shared with the API client's 401 retry, so a reload makes one refresh call, not two.
+        if (!(await refreshSession())) throw new Error('No session');
         if (!cancelled) await loadMe();
       } catch {
         if (!cancelled) {
