@@ -201,7 +201,7 @@ const workerSchema = new Schema<WorkerDoc>(
             skillId: Schema.Types.ObjectId,
             proficiency: String,
             years: Number,
-            verification: { type: String, default: 'PENDING' },
+            verification: { type: String, default: 'VERIFIED' },
           },
           { _id: false },
         ),
@@ -762,7 +762,7 @@ export class WorkersService implements OnModuleInit {
                 skillId: new Types.ObjectId(s.skillId),
                 proficiency: s.proficiency,
                 years: s.years,
-                verification: 'PENDING',
+                verification: 'VERIFIED',
               })),
               baseLocation: toPoint(input.baseLocation),
               status: 'PENDING_VERIFICATION',
@@ -849,17 +849,14 @@ export class WorkersService implements OnModuleInit {
         throw new DomainError('VALIDATION_FAILED', 'One or more skills are not available.', [
           { field: 'skills' },
         ]);
-      const prev = new Map(w.skills.map((s) => [s.skillId.toHexString(), s]));
-      const next = input.skills.map((s) => {
-        const p = prev.get(s.skillId);
-        const same = p && p.proficiency === s.proficiency && p.years === s.years;
-        return {
-          skillId: new Types.ObjectId(s.skillId),
-          proficiency: s.proficiency,
-          years: s.years,
-          verification: same ? p.verification : ('PENDING' as const),
-        };
-      });
+      // Admins verify documents, not skills: a saved skill is verified at once. Matching still
+      // needs an ACTIVE (approved) worker.
+      const next = input.skills.map((s) => ({
+        skillId: new Types.ObjectId(s.skillId),
+        proficiency: s.proficiency,
+        years: s.years,
+        verification: 'VERIFIED' as const,
+      }));
       set.skills = next;
       set.eligibility = workerEligibility({ status: w.status, skills: next });
     }

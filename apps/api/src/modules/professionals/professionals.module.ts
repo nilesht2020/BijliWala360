@@ -174,7 +174,7 @@ const professionalSchema = new Schema<ProfessionalDoc>(
             skillId: Schema.Types.ObjectId,
             proficiency: String,
             years: Number,
-            verification: { type: String, default: 'PENDING' },
+            verification: { type: String, default: 'VERIFIED' },
           },
           { _id: false },
         ),
@@ -480,7 +480,11 @@ export class ProfessionalsService implements OnModuleInit {
     return updated;
   }
 
-  /** Skills changed after approval go back to PENDING verification (FR-PRO-06); unchanged ones keep theirs. */
+  /**
+   * Admins verify documents, not skills: a saved skill is verified at once, so editing skills never
+   * leaves the professional unmatchable (FR-PRO-06 re-verifies identity and certifications only).
+   * Matching still needs an APPROVED profile.
+   */
   async setSkills(
     user: AuthUser,
     skills: Array<{ skillId: string; proficiency: Proficiency; years: number }>,
@@ -493,17 +497,12 @@ export class ProfessionalsService implements OnModuleInit {
         { field: 'skills' },
       ]);
     }
-    const previous = new Map(p.skills.map((s) => [s.skillId.toHexString(), s]));
-    const next: SkillEntry[] = skills.map((s) => {
-      const prev = previous.get(s.skillId);
-      const unchanged = prev && prev.proficiency === s.proficiency && prev.years === s.years;
-      return {
-        skillId: new Types.ObjectId(s.skillId),
-        proficiency: s.proficiency,
-        years: s.years,
-        verification: unchanged ? prev.verification : 'PENDING',
-      };
-    });
+    const next: SkillEntry[] = skills.map((s) => ({
+      skillId: new Types.ObjectId(s.skillId),
+      proficiency: s.proficiency,
+      years: s.years,
+      verification: 'VERIFIED',
+    }));
     const updated = await this.pros
       .findOneAndUpdate(
         { _id: p._id, status: { $in: WORK_EDITABLE } },

@@ -717,6 +717,24 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
         isMatchable: true,
         skills: [{ verification: 'VERIFIED' }],
       });
+      // Admins verify documents, not skills: editing a skill after approval keeps it verified and
+      // the professional matchable.
+      const edited = await t
+        .http()
+        .put('/api/v1/professionals/me/skills')
+        .set(bearer(pro.accessToken))
+        .send({
+          skills: me.body.data.skills.map((s: { skillId: string; years: number }) => ({
+            skillId: s.skillId,
+            proficiency: 'EXPERT',
+            years: s.years + 1,
+          })),
+        })
+        .expect(200);
+      expect(edited.body.data).toMatchObject({
+        isMatchable: true,
+        skills: [{ proficiency: 'EXPERT', verification: 'VERIFIED' }],
+      });
       await t
         .http()
         .patch('/api/v1/professionals/me')
@@ -989,7 +1007,7 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
           workPreferences: { ...me.body.data.workPreferences, availableForWork: false },
         })
         .expect(200);
-      await t
+      const reSkilled = await t
         .http()
         .put('/api/v1/professionals/me/skills')
         .set(bearer(pro.accessToken))
@@ -1001,6 +1019,11 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
           })),
         })
         .expect(200);
+      // A saved skill is verified at once; matching still waits for the approval.
+      expect(reSkilled.body.data).toMatchObject({
+        isMatchable: false,
+        skills: [{ verification: 'VERIFIED' }],
+      });
       const locked = await t
         .http()
         .patch('/api/v1/professionals/me')
