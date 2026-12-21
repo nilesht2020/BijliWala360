@@ -1664,9 +1664,6 @@ function ProfessionalInfoForm({ pro, disabled }: { pro: ProfessionalView; disabl
             + Add skill
           </button>
         )}
-        {pro.skills.some((s) => s.verification === 'VERIFIED') && (
-          <p className="text-xs text-slate-500">Changed skills need to be verified again.</p>
-        )}
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
