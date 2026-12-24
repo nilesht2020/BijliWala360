@@ -5,12 +5,6 @@
  * testimonials (with their permission) and real articles before going live.
  */
 
-/* ------------------------------------------------------------------ mobile apps */
-
-/** Store listings for the footer badges; a badge is hidden while its URL is empty. */
-export const APP_STORE_URL: string = '';
-export const PLAY_STORE_URL: string = '';
-
 /* ------------------------------------------------------------------ location */
 
 export interface CityHub {

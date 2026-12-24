@@ -306,6 +306,72 @@ describe('how it works page (BijliWala360 design)', () => {
   });
 });
 
+describe('footer social links', () => {
+  const site = {
+    contact: {},
+    seo: {},
+    header: [],
+    footer: [],
+    footerLegal: [],
+    appLinks: { appStore: '', playStore: '' },
+  };
+
+  it("shows the design's four social icons until real links are saved", async () => {
+    server.use(mswHttp.get(`${base}/public/site`, () => ok({ ...site, social: [] })));
+    renderAt('/');
+    for (const name of ['Facebook', 'Twitter', 'Instagram', 'LinkedIn']) {
+      expect(await screen.findByRole('link', { name }, { timeout: 5000 })).toHaveAttribute(
+        'target',
+        '_blank',
+      );
+    }
+  });
+
+  it('uses the links saved in settings instead', async () => {
+    const social = [{ label: 'Instagram', href: 'https://instagram.com/bijliwala360' }];
+    server.use(mswHttp.get(`${base}/public/site`, () => ok({ ...site, social })));
+    renderAt('/');
+    expect(await screen.findByRole('link', { name: 'Instagram' }, { timeout: 5000 })).toHaveAttribute(
+      'href',
+      'https://instagram.com/bijliwala360',
+    );
+    expect(screen.queryByRole('link', { name: 'Facebook' })).toBeNull();
+  });
+});
+
+describe('footer app buttons and long columns', () => {
+  const services = Array.from({ length: 8 }, (_, i) => ({ label: `Service ${i + 1}`, href: `/s${i + 1}` }));
+  const site = (appLinks: { appStore: string; playStore: string }) => ({
+    contact: {},
+    seo: {},
+    header: [],
+    social: [],
+    appLinks,
+    footer: [
+      { label: 'Services & Info', href: '/services', children: services },
+      { label: 'Portals', href: '/login', children: [{ label: 'Sign in', href: '/login' }] },
+    ],
+    footerLegal: [],
+  });
+
+  it('shows both app buttons, linking the saved store pages, and splits a long column in two', async () => {
+    const play = 'https://play.google.com/store/apps/details?id=x';
+    server.use(mswHttp.get(`${base}/public/site`, () => ok(site({ appStore: '', playStore: play }))));
+    renderAt('/');
+    expect(
+      await screen.findByRole('link', { name: 'Download on Google Play' }, { timeout: 5000 }),
+    ).toHaveAttribute('href', play);
+    expect(screen.queryByRole('link', { name: 'Download on App Store' })).toBeNull();
+    expect(screen.getByText('(coming soon)')).toBeInTheDocument();
+    expect(screen.getByText('App Store')).toBeInTheDocument();
+
+    const footer = screen.getByRole('navigation', { name: 'Footer' });
+    const lists = within(footer).getAllByRole('list');
+    expect(lists[0]).toHaveClass('grid-cols-2');
+    expect(lists[1]).not.toHaveClass('grid-cols-2');
+  });
+});
+
 describe('contact page (BijliWala360 design)', () => {
   const site = {
     contact: {
@@ -443,7 +509,7 @@ describe('services page (BijliWala360 design)', () => {
 });
 
 describe('electrical services page (BijliWala360 design)', () => {
-  it('opens from the Services menu, filters roles and sends Hire to the service enquiry page', async () => {
+  it('opens from the Services menu, filters roles and sends Hire to the Hire manpower page', async () => {
     const router = renderAt('/');
     const nav = await screen.findByRole('navigation', { name: 'Main' }, { timeout: 5000 });
     const electrical = within(nav).getByRole('link', { name: 'Electrical', hidden: true });
@@ -462,22 +528,29 @@ describe('electrical services page (BijliWala360 design)', () => {
     expect(screen.queryByRole('form')).toBeNull();
 
     await userEvent.click(within(roles).getByRole('button', { name: 'Hire Panel technician →' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/service-enquiry'));
-    const form = await screen.findByRole('form', { name: 'Service enquiry' }, { timeout: 5000 });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/hire-manpower'));
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Need skilled people on site?' }),
+      await screen.findByRole('heading', { level: 1, name: 'Hire technical manpower' }, { timeout: 5000 }),
     ).toBeInTheDocument();
-    expect(within(form).queryByLabelText('Trade / Service *')).toBeNull();
-    expect(within(form).getByLabelText('Electrical Role Required *')).toHaveValue('Panel technician');
-    await userEvent.selectOptions(within(form).getByLabelText('Engagement Duration'), 'Weekly');
-    await userEvent.type(within(form).getByLabelText('Company / Full Name *'), 'Bharat Infra');
-    await userEvent.type(within(form).getByLabelText('Mobile Number (+91) *'), '9876543210');
-    fireEvent.change(within(form).getByLabelText('Start Date *'), { target: { value: '2027-01-15' } });
-    await userEvent.click(within(form).getByRole('button', { name: 'Request a quote' }));
+    expect(screen.getByRole('heading', { name: 'Before you ask' })).toBeInTheDocument();
+    const form = screen.getByRole('form', { name: 'Share your requirement' });
+    await waitFor(() => expect(within(form).getByLabelText('Trade / Service *')).toHaveValue('electrical'));
+    expect(within(form).getByLabelText('Requirement Details & Start Date')).toHaveValue(
+      'Role: Panel technician\n',
+    );
+    await userEvent.type(within(form).getByLabelText('Your Name / Company *'), 'Bharat Infra');
+    await userEvent.type(within(form).getByLabelText('Mobile / WhatsApp (+91) *'), '9876543210');
+    await userEvent.selectOptions(within(form).getByLabelText('Shift *'), 'Night Shift');
+    await userEvent.click(within(form).getByRole('button', { name: 'Send Requirement' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/request-a-quote'));
     const params = Object.fromEntries(new URLSearchParams(router.state.location.search));
-    expect(params).toMatchObject({ name: 'Bharat Infra', trade: 'electrical', headcount: '2' });
-    expect(params.notes).toBe('Role: Panel technician\nEngagement: Weekly\nStart date: 2027-01-15');
+    expect(params).toMatchObject({
+      name: 'Bharat Infra',
+      mobile: '+919876543210',
+      trade: 'electrical',
+      headcount: '4',
+    });
+    expect(params.notes).toBe('Shift: Night Shift\nDuration: Monthly\nRole: Panel technician');
   });
 
   it('is also shown at /services/electrical', async () => {
@@ -509,7 +582,7 @@ describe('services menu', () => {
 });
 
 describe('technical manpower page (BijliWala360 design)', () => {
-  it('opens from the Services menu and hands the requirement to the quotation form', async () => {
+  it('opens from the Services menu, filters roles and sends Hire now to the Hire manpower page', async () => {
     const router = renderAt('/');
     const nav = await screen.findByRole('navigation', { name: 'Main' }, { timeout: 5000 });
     const link = within(nav).getByRole('link', { name: 'Technical Manpower', hidden: true });
@@ -518,26 +591,127 @@ describe('technical manpower page (BijliWala360 design)', () => {
       await router.navigate('/technical-manpower');
     });
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Hire technical manpower' }, { timeout: 5000 }),
+      await screen.findByRole('heading', { level: 1, name: 'Technical manpower' }, { timeout: 5000 }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Before you ask' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Roles we supply' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'How it works' })).toBeInTheDocument();
+    expect(screen.queryByRole('form', { name: 'Share your requirement' })).toBeNull();
 
-    const form = screen.getByRole('form', { name: 'Share your requirement' });
-    await waitFor(() => expect(within(form).getByLabelText('Trade / Service *')).toHaveValue('electrical'));
-    await userEvent.selectOptions(within(form).getByLabelText('Trade / Service *'), 'security');
-    await userEvent.type(within(form).getByLabelText('Your Name / Company *'), 'Apex Engineering');
-    await userEvent.type(within(form).getByLabelText('Mobile / WhatsApp (+91) *'), '9876543210');
-    await userEvent.selectOptions(within(form).getByLabelText('Shift *'), 'Night Shift');
-    await userEvent.click(within(form).getByRole('button', { name: 'Send Requirement' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/request-a-quote'));
-    const params = Object.fromEntries(new URLSearchParams(router.state.location.search));
-    expect(params).toMatchObject({
-      name: 'Apex Engineering',
-      mobile: '+919876543210',
-      trade: 'security',
-      headcount: '4',
+    const roleLinks = () => screen.getAllByRole('link', { name: /^Hire (?!now)/ });
+    expect(roleLinks()).toHaveLength(6);
+    expect(screen.queryByText(/Request a Quote/i)).toBeNull();
+    expect(screen.getAllByRole('link', { name: /^Hire now/ })[0]).toHaveAttribute('href', '/hire-manpower');
+    await userEvent.click(screen.getByRole('button', { name: 'BMS & Engineering' }));
+    expect(roleLinks()).toHaveLength(3);
+    await userEvent.click(screen.getByRole('button', { name: 'All Roles (6)' }));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search roles' }), 'water');
+    expect(roleLinks()).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole('link', { name: 'Hire STP / WTP Operator' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/hire-manpower'));
+    const form = await screen.findByRole('form', { name: 'Share your requirement' }, { timeout: 5000 });
+    expect(within(form).getByLabelText('Requirement Details & Start Date')).toHaveValue(
+      'Role: STP / WTP Operator\n',
+    );
+  });
+});
+
+describe('industrial manpower page (BijliWala360 design)', () => {
+  it('opens from the Services menu, filters roles and sends Hire now to the Hire manpower page', async () => {
+    const router = renderAt('/');
+    const nav = await screen.findByRole('navigation', { name: 'Main' }, { timeout: 5000 });
+    const link = within(nav).getByRole('link', { name: 'Industrial Manpower', hidden: true });
+    expect(link).toHaveAttribute('href', '/industrial-manpower');
+    await act(async () => {
+      await router.navigate('/industrial-manpower');
     });
-    expect(params.notes).toBe('Shift: Night Shift\nDuration: Monthly');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Industrial manpower' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    const roleLinks = () => screen.getAllByRole('link', { name: /^Hire (?!now)/ });
+    expect(roleLinks()).toHaveLength(6);
+    await userEvent.click(screen.getByRole('button', { name: 'Warehouse & Dispatch' }));
+    expect(roleLinks()).toHaveLength(3);
+    await userEvent.click(screen.getByRole('link', { name: 'Hire Forklift & MHE Operator' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/hire-manpower'));
+    const params = new URLSearchParams(router.state.location.search);
+    expect(params.get('role')).toBe('Forklift & MHE Operator');
+  });
+});
+
+describe('civil & mechanical services page (BijliWala360 design)', () => {
+  it('opens from the Services menu and sends a role to the Hire manpower page', async () => {
+    const router = renderAt('/');
+    const nav = await screen.findByRole('navigation', { name: 'Main' }, { timeout: 5000 });
+    const link = within(nav).getByRole('link', { name: 'Civil & Mechanical', hidden: true });
+    expect(link).toHaveAttribute('href', '/civil-mechanical-services');
+    await act(async () => {
+      await router.navigate('/civil-mechanical-services');
+    });
+    expect(
+      await screen.findByRole(
+        'heading',
+        { level: 1, name: 'Civil & mechanical services' },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    const roleLinks = () => screen.getAllByRole('link', { name: /^Hire (?!now)/ });
+    expect(roleLinks()).toHaveLength(6);
+    await userEvent.click(screen.getByRole('button', { name: 'Mechanical & Welding' }));
+    expect(roleLinks()).toHaveLength(3);
+    await userEvent.click(screen.getByRole('link', { name: 'Hire Certified Welder (ARC / MIG / TIG)' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/hire-manpower'));
+    expect(new URLSearchParams(router.state.location.search).get('role')).toBe(
+      'Certified Welder (ARC / MIG / TIG)',
+    );
+  });
+});
+
+describe('security services page (BijliWala360 design)', () => {
+  it('opens from the Services menu and sends a role to the Hire manpower page', async () => {
+    const router = renderAt('/');
+    const nav = await screen.findByRole('navigation', { name: 'Main' }, { timeout: 5000 });
+    const link = within(nav).getByRole('link', { name: 'Security', hidden: true });
+    expect(link).toHaveAttribute('href', '/services/security');
+    await act(async () => {
+      await router.navigate('/services/security');
+    });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Security services' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    const roleLinks = () => screen.getAllByRole('link', { name: /^Hire (?!now)/ });
+    expect(roleLinks()).toHaveLength(6);
+    await userEvent.click(screen.getByRole('button', { name: 'Monitoring & Command' }));
+    expect(roleLinks()).toHaveLength(3);
+    await userEvent.click(screen.getByRole('link', { name: 'Hire CCTV & Control Room Operator' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/hire-manpower'));
+    const params = new URLSearchParams(router.state.location.search);
+    expect(params.get('role')).toBe('CCTV & Control Room Operator');
+    expect(params.get('trade')).toBe('security');
+  });
+});
+
+describe('HVAC services page (BijliWala360 design)', () => {
+  it('opens from the Services menu and sends a role to the Hire manpower page', async () => {
+    const router = renderAt('/');
+    const nav = await screen.findByRole('navigation', { name: 'Main' }, { timeout: 5000 });
+    const link = within(nav).getByRole('link', { name: 'HVAC', hidden: true });
+    expect(link).toHaveAttribute('href', '/services/hvac');
+    await act(async () => {
+      await router.navigate('/services/hvac');
+    });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'HVAC services' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    const roleLinks = () => screen.getAllByRole('link', { name: /^Hire (?!now)/ });
+    expect(roleLinks()).toHaveLength(6);
+    await userEvent.click(screen.getByRole('button', { name: 'Maintenance & Plant Ops' }));
+    expect(roleLinks()).toHaveLength(3);
+    await userEvent.click(screen.getByRole('link', { name: 'Hire Chiller Operator' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/hire-manpower'));
+    const params = new URLSearchParams(router.state.location.search);
+    expect(params.get('role')).toBe('Chiller Operator');
+    expect(params.get('trade')).toBe('hvac');
   });
 });
 

@@ -509,6 +509,63 @@ describe('Geography masters and CMS', () => {
       expect(site.body.data.footerLegal.map((i: { label: string }) => i.label)).toContain('Refunds');
     });
 
+    it('lets website staff manage the footer social and app links, and nothing else', async () => {
+      const social = await t.http().get(api('/admin/cms/site-links/social')).set(bearer(editor)).expect(200);
+      expect(social.body.data).toMatchObject({ key: 'site.social', value: [] });
+      const links = [{ label: 'Instagram', href: 'https://instagram.com/bijliwala360' }];
+      // Saving goes live, so a plain editor may not; a publisher may.
+      await t
+        .http()
+        .put(api('/admin/cms/site-links/social'))
+        .set(bearer(editor))
+        .send({ value: links })
+        .expect(403);
+      await t
+        .http()
+        .put(api('/admin/cms/site-links/social'))
+        .set(bearer(publisher))
+        .set('If-Match', String(social.body.data.version))
+        .send({ value: links })
+        .expect(200);
+      await t
+        .http()
+        .put(api('/admin/cms/site-links/social'))
+        .set(bearer(publisher))
+        .set('If-Match', String(social.body.data.version))
+        .send({ value: links })
+        .expect(409);
+      await t
+        .http()
+        .put(api('/admin/cms/site-links/social'))
+        .set(bearer(publisher))
+        .send({ value: [{ label: 'Bad', href: 'javascript:alert(1)' }] })
+        .expect(400);
+
+      await t
+        .http()
+        .put(api('/admin/cms/site-links/apps'))
+        .set(bearer(publisher))
+        .send({ value: { appStore: '', playStore: 'https://play.google.com/store/apps/details?id=x' } })
+        .expect(200);
+      await t
+        .http()
+        .put(api('/admin/cms/site-links/apps'))
+        .set(bearer(publisher))
+        .send({ value: { appStore: 'http://insecure.example', playStore: '' } })
+        .expect(400);
+
+      // Only these two settings are reachable here.
+      await t.http().get(api('/admin/cms/site-links/otp')).set(bearer(publisher)).expect(404);
+      await t.http().get(api('/admin/cms/site-links/social')).set(bearer(outsider)).expect(403);
+
+      const site = (await t.http().get(api('/public/site')).expect(200)).body.data;
+      expect(site.social).toEqual(links);
+      expect(site.appLinks).toEqual({
+        appStore: '',
+        playStore: 'https://play.google.com/store/apps/details?id=x',
+      });
+    });
+
     it('saves, cleans, versions and resets site content (FR-CMS-04)', async () => {
       const headerFooter = {
         announcement: {

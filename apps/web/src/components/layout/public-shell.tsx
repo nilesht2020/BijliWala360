@@ -1,13 +1,12 @@
 import { LogOut, X } from 'lucide-react';
 import { APP_NAME, type CmsMenuItem } from '@bijliwala/contracts';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/app/auth';
 import { Advertisement, AdSlotsProvider, isAdFreePath } from '@/components/ads/advertisement';
 import { withBold } from '@/components/cms/rich-html';
 import { SiteLink } from '@/components/cms/site-link';
 import { CityProvider, useActiveCity } from '@/components/marketing/city-picker';
-import { APP_STORE_URL, PLAY_STORE_URL } from '@/content/home';
 import { HEADER_FOOTER_DEFAULT } from '@/content/site/header-footer';
 import { useSite } from '@/features/cms/api';
 import { useRegistrationGate } from '@/features/providers/registration-gate';
@@ -601,6 +600,24 @@ const SOCIAL_ICONS: Array<{ match: RegExp; icon: ReactNode }> = [
       </svg>
     ),
   },
+  {
+    match: /youtube|youtu\.be/i,
+    icon: (
+      <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24" aria-hidden>
+        <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z" />
+      </svg>
+    ),
+  },
+];
+
+/**
+ * Shown until real profile links are saved in Admin › Website › Footer links; the order matches the approved footer design.
+ */
+const FALLBACK_SOCIAL: Array<{ label: string; href: string }> = [
+  { label: 'Facebook', href: 'https://facebook.com' },
+  { label: 'Twitter', href: 'https://twitter.com' },
+  { label: 'Instagram', href: 'https://instagram.com' },
+  { label: 'LinkedIn', href: 'https://linkedin.com' },
 ];
 
 function socialIcon(label: string, href: string): ReactNode {
@@ -608,33 +625,70 @@ function socialIcon(label: string, href: string): ReactNode {
   return hit?.icon ?? <span className="text-[11px] font-bold">{label.charAt(0).toUpperCase()}</span>;
 }
 
+const appBadgeClass =
+  'flex w-full max-w-[220px] items-center gap-3 rounded-xl border border-slate-700/80 bg-black px-4 py-2.5 transition';
+
+/**
+ * App download button. Links to the store page saved in Admin › Website › Footer links; until then it
+ * shows as "coming soon" without a link.
+ */
+function AppBadge({ href, name, children }: { href: string; name: string; children: ReactNode }) {
+  return href ? (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Download on ${name}`}
+      className={cn(appBadgeClass, 'hover:border-slate-500')}
+    >
+      {children}
+    </a>
+  ) : (
+    <div title="Coming soon" className={appBadgeClass}>
+      {children}
+      <span className="sr-only">(coming soon)</span>
+    </div>
+  );
+}
+
+/** Footer columns with more links than this are split into two columns. */
+const LONG_FOOTER_COLUMN = 6;
+
 function PublicFooter() {
   const site = useSite();
   // The fallback columns appear only once the CMS has answered, so its links never flash in first.
   const groups = site.data?.footer.length ? site.data.footer : site.isPending ? [] : FALLBACK_FOOTER;
-  const social = (site.data?.social ?? []).filter((s) => s.href);
+  const configured = (site.data?.social ?? []).filter((s) => s.href);
+  const social = configured.length ? configured : site.isPending ? [] : FALLBACK_SOCIAL;
   const legal = site.data?.footerLegal ?? [];
-  const showApps = Boolean(APP_STORE_URL || PLAY_STORE_URL);
+  const appLinks = site.data?.appLinks ?? { appStore: '', playStore: '' };
   const { footer } = site.data?.headerFooter ?? HEADER_FOOTER_DEFAULT;
+  const linksOf = (g: (typeof groups)[number]) => (g.children?.length ? g.children : [g]);
+  // A column with many links (such as Services & Info) lists them in two columns and gets more room.
+  const isLong = (g: (typeof groups)[number]) => linksOf(g).length > LONG_FOOTER_COLUMN;
+  const footerCols = ['1.5fr', ...groups.map((g) => (isLong(g) ? '1.8fr' : '1fr')), '1fr'].join(' ');
 
   return (
-    <footer className="border-t border-slate-800 bg-slate-950 pb-8 pt-12 text-xs text-slate-400">
+    <footer className="border-t border-slate-800 bg-[#05060f] pb-10 pt-14 text-[15px] text-slate-300">
       <div className={container}>
-        <div className="grid grid-cols-1 gap-8 border-b border-slate-800/80 pb-10 md:grid-cols-12">
-          <div className="space-y-3 md:col-span-4">
-            <div className="flex items-center gap-2 text-lg font-extrabold text-white">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500 text-slate-950">
-                <BoltIcon className="h-4 w-4" />
+        <div
+          style={{ '--footer-cols': footerCols } as CSSProperties}
+          className="grid grid-cols-1 gap-10 border-b border-slate-800/80 pb-12 md:grid-cols-2 lg:grid-cols-[var(--footer-cols)] lg:gap-12"
+        >
+          <div className="space-y-5">
+            <div className="flex items-center gap-2.5 text-2xl font-extrabold tracking-tight text-white">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500 text-slate-950">
+                <BoltIcon className="h-5 w-5" />
               </span>
               <span>
                 Bijli<span className="text-amber-400">Wala</span>360
               </span>
             </div>
-            {footer.blurb && <p className="leading-relaxed text-slate-400">{footer.blurb}</p>}
+            {footer.blurb && <p className="max-w-md leading-relaxed text-slate-300">{footer.blurb}</p>}
             {footer.badges.length > 0 && (
-              <div className="flex flex-wrap gap-2 pt-1 text-[11px] font-semibold text-slate-300">
+              <div className="flex flex-wrap gap-2.5 pt-1 text-sm font-semibold text-slate-200">
                 {footer.badges.map((b) => (
-                  <span key={b} className="rounded-md border border-slate-800 bg-slate-900 px-2.5 py-1">
+                  <span key={b} className="rounded-md border border-slate-700/70 bg-slate-900 px-3 py-2">
                     {b}
                   </span>
                 ))}
@@ -643,20 +697,20 @@ function PublicFooter() {
           </div>
 
           {groups.length > 0 ? (
-            <nav
-              aria-label="Footer"
-              className={cn(
-                'grid grid-cols-2 gap-8 md:col-span-6',
-                groups.length >= 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2',
-              )}
-            >
+            <nav aria-label="Footer" className="grid grid-cols-2 gap-10 md:col-span-2 lg:contents">
               {groups.map((group) => (
-                <div key={group.href + group.label} className="space-y-2.5">
-                  <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-200">
-                    {group.label}
-                  </h2>
-                  <ul className="space-y-2">
-                    {(group.children?.length ? group.children : [group]).map((link) => (
+                <div
+                  key={group.href + group.label}
+                  className={cn('space-y-4', isLong(group) && 'col-span-2 lg:col-span-1')}
+                >
+                  <h2 className="text-sm font-extrabold uppercase tracking-wide text-white">{group.label}</h2>
+                  <ul
+                    className={cn(
+                      'leading-6',
+                      isLong(group) ? 'grid grid-cols-2 gap-x-6 gap-y-1.5' : 'space-y-1.5',
+                    )}
+                  >
+                    {linksOf(group).map((link) => (
                       <li key={link.href + link.label}>
                         <SiteLink href={link.href} className="transition hover:text-amber-400">
                           {link.label}
@@ -668,16 +722,14 @@ function PublicFooter() {
               ))}
             </nav>
           ) : (
-            <div className="md:col-span-6" />
+            <div className="hidden lg:col-span-2 lg:block" />
           )}
 
-          <div className="space-y-2.5 md:col-span-2">
+          <div className="space-y-4">
             {social.length > 0 && (
               <>
-                <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-200">
-                  Social Links
-                </h2>
-                <div className="flex flex-wrap items-center gap-2 pt-1">
+                <h2 className="text-sm font-extrabold uppercase tracking-wide text-white">Social Links</h2>
+                <div className="flex flex-wrap items-center gap-2.5">
                   {social.map((s) => (
                     <a
                       key={s.href}
@@ -685,7 +737,7 @@ function PublicFooter() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={s.label}
-                      className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-800 bg-slate-900 text-slate-200 transition hover:border-amber-400 hover:text-amber-400"
+                      className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-800 bg-slate-900 text-white transition hover:border-amber-400 hover:text-amber-400 [&_svg]:h-4 [&_svg]:w-4"
                     >
                       {socialIcon(s.label, s.href)}
                     </a>
@@ -693,62 +745,52 @@ function PublicFooter() {
                 </div>
               </>
             )}
-            {showApps && (
-              <div className="space-y-2.5 pt-2">
-                {APP_STORE_URL && (
-                  <a
-                    href={APP_STORE_URL}
-                    className="flex items-center gap-3 rounded-xl border border-slate-700/80 bg-black px-3.5 py-2 transition hover:border-slate-500"
-                  >
-                    <svg className="h-6 w-6 shrink-0 fill-white" viewBox="0 0 24 24" aria-hidden>
-                      <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.33c.67-.81 1.12-1.94 1-3.08-.96.04-2.13.64-2.82 1.45-.61.71-1.15 1.86-1.01 2.97 1.07.08 2.16-.53 2.83-1.34z" />
-                    </svg>
-                    <span className="leading-tight">
-                      <span className="block text-[10px] text-slate-300">Download on the</span>
-                      <span className="block text-sm font-bold text-white">App Store</span>
+            {!site.isPending && (
+              <div className="space-y-3 pt-2">
+                <AppBadge href={appLinks.appStore} name="App Store">
+                  <svg className="h-7 w-7 shrink-0 fill-white" viewBox="0 0 24 24" aria-hidden>
+                    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.33c.67-.81 1.12-1.94 1-3.08-.96.04-2.13.64-2.82 1.45-.61.71-1.15 1.86-1.01 2.97 1.07.08 2.16-.53 2.83-1.34z" />
+                  </svg>
+                  <span className="leading-tight">
+                    <span className="block text-xs text-slate-300">Download on the</span>
+                    <span className="block text-lg font-bold text-white">App Store</span>
+                  </span>
+                </AppBadge>
+                <AppBadge href={appLinks.playStore} name="Google Play">
+                  <svg className="h-7 w-7 shrink-0" viewBox="0 0 24 24" aria-hidden>
+                    <path
+                      fill="#4285F4"
+                      d="M3.61 1.814L13.793 12 3.61 22.186a1.98 1.98 0 0 1-.61-1.436V3.25c0-.56.233-1.066.61-1.436z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M17.207 8.586L13.793 12l3.414 3.414 3.858-2.19c.73-.414.73-1.414 0-1.828l-3.858-2.81z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M13.793 12L3.61 1.814A1.99 1.99 0 0 1 5.95 1.5l11.257 7.086L13.793 12z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M13.793 12l3.414 3.414L5.95 22.5a1.99 1.99 0 0 1-2.34-.314L13.793 12z"
+                    />
+                  </svg>
+                  <span className="leading-tight">
+                    <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-300">
+                      Get it on
                     </span>
-                  </a>
-                )}
-                {PLAY_STORE_URL && (
-                  <a
-                    href={PLAY_STORE_URL}
-                    className="flex items-center gap-3 rounded-xl border border-slate-700/80 bg-black px-3.5 py-2 transition hover:border-slate-500"
-                  >
-                    <svg className="h-6 w-6 shrink-0" viewBox="0 0 24 24" aria-hidden>
-                      <path
-                        fill="#4285F4"
-                        d="M3.61 1.814L13.793 12 3.61 22.186a1.98 1.98 0 0 1-.61-1.436V3.25c0-.56.233-1.066.61-1.436z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M17.207 8.586L13.793 12l3.414 3.414 3.858-2.19c.73-.414.73-1.414 0-1.828l-3.858-2.81z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M13.793 12L3.61 1.814A1.99 1.99 0 0 1 5.95 1.5l11.257 7.086L13.793 12z"
-                      />
-                      <path
-                        fill="#EA4335"
-                        d="M13.793 12l3.414 3.414L5.95 22.5a1.99 1.99 0 0 1-2.34-.314L13.793 12z"
-                      />
-                    </svg>
-                    <span className="leading-tight">
-                      <span className="block text-[9.5px] font-semibold uppercase tracking-wide text-slate-300">
-                        Get it on
-                      </span>
-                      <span className="block text-sm font-bold text-white">Google Play</span>
-                    </span>
-                  </a>
-                )}
+                    <span className="block text-lg font-bold text-white">Google Play</span>
+                  </span>
+                </AppBadge>
               </div>
             )}
           </div>
         </div>
 
-        <div className="flex flex-col items-center justify-between gap-4 pt-6 text-[11px] text-slate-500 sm:flex-row">
+        <div className="flex flex-col items-center justify-between gap-4 pt-8 text-sm text-slate-400 sm:flex-row">
           <div>{footer.copyright.replace(/\{year\}/g, String(new Date().getFullYear()))}</div>
           {legal.length > 0 && (
-            <ul className="flex flex-wrap items-center gap-5">
+            <ul className="flex flex-wrap items-center gap-6">
               {legal.map((link) => (
                 <li key={link.href + link.label}>
                   <SiteLink href={link.href} className="transition hover:text-amber-400">

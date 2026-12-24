@@ -562,7 +562,7 @@ export default function LoginPage() {
               </p>
             </div>
             <Link
-              to="/technical-manpower"
+              to="/hire-manpower"
               className="shrink-0 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-400"
             >
               Hire Manpower →

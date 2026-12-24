@@ -93,6 +93,11 @@ const ServicesPage = lazy(() => import('@/routes/public/services'));
 const ServiceEnquiryPage = lazy(() => import('@/routes/public/service-enquiry'));
 const ElectricalServicesPage = lazy(() => import('@/routes/public/electrical-services'));
 const TechnicalManpowerPage = lazy(() => import('@/routes/public/technical-manpower'));
+const HireManpowerPage = lazy(() => import('@/routes/public/hire-manpower'));
+const IndustrialManpowerPage = lazy(() => import('@/routes/public/industrial-manpower'));
+const CivilMechanicalServicesPage = lazy(() => import('@/routes/public/civil-mechanical-services'));
+const SecurityServicesPage = lazy(() => import('@/routes/public/security-services'));
+const HvacServicesPage = lazy(() => import('@/routes/public/hvac-services'));
 const IndustriesPage = lazy(() => import('@/routes/public/industries'));
 const LocationsPage = lazy(() => import('@/routes/public/locations'));
 const RefundPolicyPage = lazy(() => import('@/routes/public/refund-policy'));
@@ -164,6 +169,7 @@ const website = () => import('@/routes/admin/website');
 const WebsitePagesPage = lazy(() => website().then((m) => ({ default: m.WebsitePagesPage })));
 const WebsitePageEditor = lazy(() => website().then((m) => ({ default: m.WebsitePageEditor })));
 const WebsiteMenusPage = lazy(() => website().then((m) => ({ default: m.WebsiteMenusPage })));
+const WebsiteFooterLinksPage = lazy(() => website().then((m) => ({ default: m.WebsiteFooterLinksPage })));
 const WebsiteMediaPage = lazy(() => website().then((m) => ({ default: m.WebsiteMediaPage })));
 const siteContent = () => import('@/routes/admin/site-content');
 const SiteContentListPage = lazy(() => siteContent().then((m) => ({ default: m.SiteContentListPage })));
@@ -283,6 +289,13 @@ export const routes: RouteObject[] = [
       { path: 'electrical-services', element: withSuspense(<ElectricalServicesPage />) },
       { path: 'services/electrical', element: withSuspense(<ElectricalServicesPage />) },
       { path: 'technical-manpower', element: withSuspense(<TechnicalManpowerPage />) },
+      { path: 'hire-manpower', element: withSuspense(<HireManpowerPage />) },
+      { path: 'industrial-manpower', element: withSuspense(<IndustrialManpowerPage />) },
+      { path: 'civil-mechanical-services', element: withSuspense(<CivilMechanicalServicesPage />) },
+      { path: 'security-services', element: withSuspense(<SecurityServicesPage />) },
+      { path: 'services/security', element: withSuspense(<SecurityServicesPage />) },
+      { path: 'hvac-services', element: withSuspense(<HvacServicesPage />) },
+      { path: 'services/hvac', element: withSuspense(<HvacServicesPage />) },
       { path: 'industries', element: withSuspense(<IndustriesPage />) },
       { path: 'locations', element: withSuspense(<LocationsPage />) },
       { path: 'refund-policy', element: withSuspense(<RefundPolicyPage />) },
@@ -353,6 +366,7 @@ export const routes: RouteObject[] = [
       { path: 'website', element: withSuspense(<WebsitePagesPage />) },
       { path: 'website/pages/:id', element: withSuspense(<WebsitePageEditor />) },
       { path: 'website/menus', element: withSuspense(<WebsiteMenusPage />) },
+      { path: 'website/footer-links', element: withSuspense(<WebsiteFooterLinksPage />) },
       { path: 'website/media', element: withSuspense(<WebsiteMediaPage />) },
       { path: 'website/content', element: withSuspense(<SiteContentListPage />) },
       { path: 'website/content/:key', element: withSuspense(<SiteContentEditorPage />) },

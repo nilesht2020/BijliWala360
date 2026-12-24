@@ -69,7 +69,11 @@ import {
   useGeoStates,
   useSaveCmsMenu,
   useSaveCmsPage,
+  useSaveSiteLinks,
+  useSiteLinks,
   useUploadCmsMedia,
+  type AppLinks,
+  type SocialLink,
 } from '@/features/cms/api';
 import { designedPageAt } from '@/features/cms/page-text';
 import type { ApiError } from '@/lib/api-client';
@@ -84,6 +88,7 @@ export function WebsiteTabs() {
     { to: '/admin/website', label: 'Pages', end: true },
     { to: '/admin/website/content', label: 'Site content' },
     { to: '/admin/website/menus', label: 'Menus' },
+    { to: '/admin/website/footer-links', label: 'Footer links' },
     { to: '/admin/website/media', label: 'Media' },
   ];
   return (
@@ -1649,6 +1654,243 @@ function MenuEditor({ menu }: { menu: CmsMenuView }) {
             Save menu
           </Button>
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ social links */
+
+/** Platforms the footer has an icon for; any other name shows its first letter. */
+const SOCIAL_PLATFORMS = ['Facebook', 'Twitter', 'Instagram', 'LinkedIn', 'YouTube'] as const;
+
+export function WebsiteFooterLinksPage() {
+  const social = useSiteLinks('social');
+  const apps = useSiteLinks('apps');
+  return (
+    <>
+      <PageHeader
+        title="Website"
+        description="Social media and app download links shown in the site footer."
+      />
+      <WebsiteTabs />
+      <div className="space-y-6">
+        {social.isLoading || !social.data ? (
+          <Skeleton className="h-64" />
+        ) : (
+          <SocialLinksEditor initial={social.data.value} version={social.data.version} />
+        )}
+        {apps.isLoading || !apps.data ? (
+          <Skeleton className="h-48" />
+        ) : (
+          <AppLinksEditor initial={apps.data.value} version={apps.data.version} />
+        )}
+      </div>
+    </>
+  );
+}
+
+const HTTPS_URL = /^https:\/\/\S+\.\S+/;
+
+function AppLinksEditor({ initial, version }: { initial: AppLinks; version: number }) {
+  const save = useSaveSiteLinks('apps');
+  const canPublish = useCan('cms.publish');
+  const [links, setLinks] = useState<AppLinks>(initial);
+  const [current, setCurrent] = useState(version);
+  const [errors, setErrors] = useState<string[]>([]);
+
+  const submit = () => {
+    const cleaned = { appStore: links.appStore.trim(), playStore: links.playStore.trim() };
+    const bad = [
+      ...(cleaned.appStore && !HTTPS_URL.test(cleaned.appStore)
+        ? ['App Store: enter a full https:// address.']
+        : []),
+      ...(cleaned.playStore && !HTTPS_URL.test(cleaned.playStore)
+        ? ['Google Play: enter a full https:// address.']
+        : []),
+    ];
+    if (bad.length) return setErrors(bad);
+    setErrors([]);
+    save.mutate(
+      { value: cleaned, version: current },
+      {
+        onSuccess: (e) => {
+          setLinks(e.value);
+          setCurrent(e.version);
+        },
+        onError: (e) => setErrors([(e as ApiError).message]),
+      },
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>App download links</CardTitle>
+        <CardDescription>
+          The App Store and Google Play buttons in the footer open these store pages. Leave one empty while
+          the app is not published there; its button then shows as "coming soon" without a link.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <Errors errors={errors} />
+        {save.isSuccess && (
+          <Alert tone="success">App links saved. The site shows them within a minute.</Alert>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="app-store-url">App Store (iPhone) page</Label>
+            <Input
+              id="app-store-url"
+              placeholder="https://apps.apple.com/…"
+              value={links.appStore}
+              onChange={(e) => setLinks({ ...links, appStore: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="play-store-url">Google Play (Android) page</Label>
+            <Input
+              id="play-store-url"
+              placeholder="https://play.google.com/store/apps/details?id=…"
+              value={links.playStore}
+              onChange={(e) => setLinks({ ...links, playStore: e.target.value })}
+            />
+          </div>
+        </div>
+        {canPublish ? (
+          <Button onClick={submit} loading={save.isPending}>
+            Save app links
+          </Button>
+        ) : (
+          <p className="text-xs text-muted-foreground">Saving needs the website publish permission.</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function SocialLinksEditor({ initial, version }: { initial: SocialLink[]; version: number }) {
+  const save = useSaveSiteLinks('social');
+  const canPublish = useCan('cms.publish');
+  const [list, setList] = useState<SocialLink[]>(initial);
+  const [current, setCurrent] = useState(version);
+  const [errors, setErrors] = useState<string[]>([]);
+
+  const setItem = (i: number, item: SocialLink) => setList(list.map((it, j) => (j === i ? item : it)));
+  const move = (i: number, by: number) => {
+    const next = [...list];
+    const [it] = next.splice(i, 1);
+    next.splice(i + by, 0, it as SocialLink);
+    setList(next);
+  };
+  const submit = () => {
+    const cleaned = list.map((l) => ({ label: l.label.trim(), href: l.href.trim() }));
+    const bad = cleaned.flatMap((l, i) => [
+      ...(l.label ? [] : [`Link ${i + 1}: choose a platform.`]),
+      ...(HTTPS_URL.test(l.href) ? [] : [`Link ${i + 1}: enter a full https:// address.`]),
+    ]);
+    if (bad.length) return setErrors(bad);
+    setErrors([]);
+    save.mutate(
+      { value: cleaned, version: current },
+      {
+        onSuccess: (e) => {
+          setList(e.value);
+          setCurrent(e.version);
+        },
+        onError: (e) => setErrors([(e as ApiError).message]),
+      },
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Social links</CardTitle>
+        <CardDescription>
+          Shown as round icons under "Social Links" in the footer, in this order. Use the full address of your
+          profile page, such as https://www.instagram.com/yourpage. Until you save at least one link, the
+          footer shows placeholder icons for Facebook, Twitter, Instagram and LinkedIn.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <Errors errors={errors} />
+        {save.isSuccess && (
+          <Alert tone="success">Social links saved. The site shows them within a minute.</Alert>
+        )}
+        {list.length === 0 && <p className="text-sm text-muted-foreground">No social links saved yet.</p>}
+        {list.map((item, i) => (
+          <div key={i} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[180px_1fr_auto]">
+            <Select
+              aria-label={`Platform ${i + 1}`}
+              value={item.label}
+              onChange={(e) => setItem(i, { ...item, label: e.target.value })}
+            >
+              {!(SOCIAL_PLATFORMS as readonly string[]).includes(item.label) && (
+                <option value={item.label}>{item.label || 'Choose a platform'}</option>
+              )}
+              {SOCIAL_PLATFORMS.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </Select>
+            <Input
+              aria-label={`Profile address ${i + 1}`}
+              placeholder="https://"
+              value={item.href}
+              onChange={(e) => setItem(i, { ...item, href: e.target.value })}
+            />
+            <div className="flex gap-1">
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label={`Move link ${i + 1} up`}
+                disabled={i === 0}
+                onClick={() => move(i, -1)}
+              >
+                <ArrowUp />
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label={`Move link ${i + 1} down`}
+                disabled={i === list.length - 1}
+                onClick={() => move(i, 1)}
+              >
+                <ArrowDown />
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label={`Remove link ${i + 1}`}
+                onClick={() => setList(list.filter((_, j) => j !== i))}
+              >
+                <Trash2 />
+              </Button>
+            </div>
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            disabled={list.length >= 10}
+            onClick={() => {
+              const unused = SOCIAL_PLATFORMS.find((p) => !list.some((l) => l.label === p)) ?? 'Facebook';
+              setList([...list, { label: unused, href: '' }]);
+            }}
+          >
+            <Plus /> Add social link
+          </Button>
+          {canPublish && (
+            <Button onClick={submit} loading={save.isPending}>
+              Save social links
+            </Button>
+          )}
+        </div>
+        {!canPublish && (
+          <p className="text-xs text-muted-foreground">Saving needs the website publish permission.</p>
+        )}
       </CardContent>
     </Card>
   );

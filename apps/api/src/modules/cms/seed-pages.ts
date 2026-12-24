@@ -24,7 +24,7 @@ const quoteCta: CmsBlock = {
   type: 'cta',
   heading: 'Need skilled people on site?',
   text: 'Tell us the trade, headcount and dates. Our team sends a quotation, usually within one working day.',
-  buttonLabel: 'Request a quote',
+  buttonLabel: 'Hire now',
   buttonHref: '/hire-manpower',
 };
 

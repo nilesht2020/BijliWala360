@@ -51,7 +51,8 @@ export function CategoryPage() {
 
   const { children, skills, breadcrumbs } = detail.data;
   const image = categoryImage(category);
-  const enquiry = `/service-enquiry?trade=${encodeURIComponent(category.slug)}`;
+  // "Hire now" opens the Hire manpower page with this trade chosen.
+  const hire = `/hire-manpower?${new URLSearchParams({ trade: category.slug }).toString()}`;
   const facts = [
     text.overview.scope && { label: 'Scope', value: text.overview.scope },
     text.overview.billing && { label: 'Billing', value: text.overview.billing },
@@ -100,10 +101,10 @@ export function CategoryPage() {
               )}
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
-                  to={enquiry}
+                  to={hire}
                   className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 shadow-sm transition hover:bg-amber-400"
                 >
-                  {text.hero.buttonLabel || `Request ${category.name} manpower`}
+                  {text.hero.buttonLabel || 'Hire now'}
                   <ArrowRight className="size-4" aria-hidden />
                 </Link>
                 <Link
@@ -232,10 +233,10 @@ export function CategoryPage() {
                 working day.
               </p>
               <Link
-                to={enquiry}
+                to={hire}
                 className="mt-5 inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-amber-400"
               >
-                Start an enquiry <ArrowRight className="size-4" aria-hidden />
+                Hire now <ArrowRight className="size-4" aria-hidden />
               </Link>
             </section>
           </div>

@@ -13,6 +13,11 @@ import { LOCATIONS_DEFAULT } from './pages/locations';
 import { REQUEST_QUOTE_DEFAULT } from './pages/request-a-quote';
 import { SERVICE_ENQUIRY_DEFAULT } from './pages/service-enquiry';
 import { SERVICES_CHOICES, SERVICES_DEFAULT } from './pages/services';
+import { CIVIL_MECHANICAL_CHOICES, CIVIL_MECHANICAL_DEFAULT } from './pages/civil-mechanical-services';
+import { SECURITY_SERVICES_CHOICES, SECURITY_SERVICES_DEFAULT } from './pages/security-services';
+import { HVAC_SERVICES_CHOICES, HVAC_SERVICES_DEFAULT } from './pages/hvac-services';
+import { INDUSTRIAL_MANPOWER_CHOICES, INDUSTRIAL_MANPOWER_DEFAULT } from './pages/industrial-manpower';
+import { HIRE_MANPOWER_CHOICES, HIRE_MANPOWER_DEFAULT } from './pages/hire-manpower';
 import { TECHNICAL_MANPOWER_CHOICES, TECHNICAL_MANPOWER_DEFAULT } from './pages/technical-manpower';
 import { PRIVACY_POLICY_DEFAULT } from './privacy-policy';
 import { REFUND_POLICY_DEFAULT } from './refund-policy';
@@ -32,6 +37,11 @@ export const SITE_CONTENT_DEFAULTS: { [K in SiteContentKey]: SiteContentMap[K] }
   services: SERVICES_DEFAULT,
   'electrical-services': ELECTRICAL_DEFAULT,
   'technical-manpower': TECHNICAL_MANPOWER_DEFAULT,
+  'hire-manpower': HIRE_MANPOWER_DEFAULT,
+  'industrial-manpower': INDUSTRIAL_MANPOWER_DEFAULT,
+  'civil-mechanical-services': CIVIL_MECHANICAL_DEFAULT,
+  'security-services': SECURITY_SERVICES_DEFAULT,
+  'hvac-services': HVAC_SERVICES_DEFAULT,
   industries: INDUSTRIES_DEFAULT,
   locations: LOCATIONS_DEFAULT,
   advertise: ADVERTISE_DEFAULT,
@@ -47,6 +57,11 @@ export const DESIGNED_PAGE_CHOICES: Partial<Record<DesignedPageKey, PageTextChoi
   services: SERVICES_CHOICES,
   'electrical-services': ELECTRICAL_CHOICES,
   'technical-manpower': TECHNICAL_MANPOWER_CHOICES,
+  'hire-manpower': HIRE_MANPOWER_CHOICES,
+  'industrial-manpower': INDUSTRIAL_MANPOWER_CHOICES,
+  'civil-mechanical-services': CIVIL_MECHANICAL_CHOICES,
+  'security-services': SECURITY_SERVICES_CHOICES,
+  'hvac-services': HVAC_SERVICES_CHOICES,
   industries: INDUSTRIES_CHOICES,
   advertise: ADVERTISE_CHOICES,
 };
