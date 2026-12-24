@@ -5,6 +5,13 @@ Pay button to the ledger, and what happens on failure, double payment, rejection
 Client invoice and advertiser payments use the same gateway, webhook and reconciliation parts
 (sections 3, 7 and 9).
 
+**Advertiser payments (since 2026-12-24)** also ask Razorpay directly after checkout, like the
+registration fee, so a captured payment settles without waiting for the webhook. If a payment is
+still stuck in *Pending confirmation* (webhook missing or late), a Super Admin or Finance Admin
+clicks **Check with Razorpay** on **Advertising → Ad payments**. It looks the order up at Razorpay
+and settles a captured payment the normal way (invoice, ledger, campaign booked); a different
+amount is flagged for reconciliation instead.
+
 Related: set-up checklist in [INTEGRATIONS.md](INTEGRATIONS.md#razorpay), environment variables
 in [ENVIRONMENT.md](ENVIRONMENT.md), API reference in [../API.md](../API.md).
 

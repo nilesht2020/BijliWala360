@@ -698,6 +698,121 @@ describe('Phase 8b: advertiser marketplace', () => {
     expect((await t.http().get(api('/admin/ad-payments')).set(bearer(a.token))).status).toBe(403);
   });
 
+  it('settles from Razorpay when the webhook never arrives: at checkout or by staff "Check with Razorpay"', async () => {
+    await setCapacity('AD_FOOTER', 5);
+    const pkg = await newPackage({ placementIds: ['AD_FOOTER'] });
+    const gateway = t.app.get(PaymentGateway) as FakePaymentGateway;
+    const a = await advertiser();
+    const asset = await creative(a.token, 728, 90);
+    const approvedCampaign = async (offset: number) => {
+      const c = await draft(
+        a.token,
+        campaignBody(pkg.id, asset, {
+          placementIds: ['AD_FOOTER'],
+          startDate: addDays(today, offset),
+          endDate: addDays(today, offset + 1),
+        }),
+      );
+      await ownerAct(a.token, c.id, 'submit').expect(200);
+      await staffAct(superToken, c.id, 'approve').expect(200);
+      return c;
+    };
+    /** Razorpay captured the money, but no webhook is delivered. */
+    const capturedAtRazorpay = (orderId: string, paymentId: string, amountPaise: number) =>
+      gateway.payments.set(paymentId, {
+        id: paymentId,
+        orderId,
+        amountPaise,
+        status: 'captured',
+        method: 'upi',
+        createdAt: new Date(),
+      });
+    const check = (token: string, paymentId: string) =>
+      t
+        .http()
+        .post(api(`/admin/ad-payments/${paymentId}/check-gateway`))
+        .set(bearer(token));
+
+    // 1. Checkout confirmed in the browser, but Razorpay has not captured anything yet.
+    const c1 = await approvedCampaign(20);
+    const one = await pay(a.token, c1.id);
+    const verified = await t
+      .http()
+      .post(api(`/advertiser/payments/${one.order.paymentId}/verify`))
+      .set(bearer(a.token))
+      .send(one.checkout)
+      .expect(200);
+    expect(verified.body.data.status).toBe('PENDING_CONFIRMATION');
+
+    // Only roles with payment.verify may ask; nothing captured yet changes nothing.
+    expect((await check(analyst, one.order.paymentId)).status).toBe(403);
+    expect((await check(a.token, one.order.paymentId)).status).toBe(403);
+    const notYet = await check(finance, one.order.paymentId).expect(200);
+    expect(notYet.body.data).toMatchObject({
+      outcome: 'NOT_CAPTURED',
+      payment: { status: 'PENDING_CONFIRMATION' },
+    });
+    expect((await getCampaign(a.token, c1.id)).status).toBe('PAYMENT_PENDING');
+
+    // Razorpay captures it; the webhook is lost. Staff check settles it the normal way.
+    capturedAtRazorpay(one.fakeOrder.orderId, one.checkout.razorpay_payment_id, one.order.razorpay.amount);
+    const settled = await check(finance, one.order.paymentId).expect(200);
+    expect(settled.body.data).toMatchObject({
+      outcome: 'SETTLED',
+      gatewayStatuses: ['captured'],
+      payment: { status: 'SUCCESS', needsRefund: false, invoiceNo: expect.any(String) },
+    });
+    expect(await getCampaign(a.token, c1.id)).toMatchObject({
+      status: 'SCHEDULED',
+      paidAt: expect.any(String),
+    });
+    const audit = await t.connection.collection('audit_logs').findOne({
+      action: 'ad_payment.gateway_checked',
+      entityId: one.order.paymentId,
+      'after.outcome': 'SETTLED',
+    });
+    expect(audit).not.toBeNull();
+
+    // Asking again, or the webhook arriving late, changes nothing: one invoice, one journal.
+    expect((await check(finance, one.order.paymentId).expect(200)).body.data.outcome).toBe('ALREADY_FINAL');
+    await capture(one.fakeOrder, one.checkout.razorpay_payment_id);
+    const invoices = await t.http().get(api('/advertiser/invoices')).set(bearer(a.token)).expect(200);
+    expect(invoices.body.data.filter((i: { campaignId: string }) => i.campaignId === c1.id)).toHaveLength(1);
+    const journals = await t.connection
+      .collection('ledger_entries')
+      .countDocuments({ book: 'ADVERTISING', refId: one.order.paymentId, account: 'ADVERTISING_REVENUE' });
+    expect(journals).toBe(1);
+
+    // 2. Captured for a different amount: flagged, never settled.
+    const c2 = await approvedCampaign(30);
+    const two = await pay(a.token, c2.id);
+    capturedAtRazorpay(
+      two.fakeOrder.orderId,
+      two.checkout.razorpay_payment_id,
+      two.order.razorpay.amount - 100,
+    );
+    const mismatch = await check(finance, two.order.paymentId).expect(200);
+    expect(mismatch.body.data).toMatchObject({ outcome: 'AMOUNT_MISMATCH', payment: { status: 'CREATED' } });
+    expect((await getCampaign(a.token, c2.id)).status).toBe('PAYMENT_PENDING');
+
+    // 3. Already captured when the browser confirms: settled at checkout, no webhook needed.
+    const c3 = await approvedCampaign(40);
+    const three = await pay(a.token, c3.id);
+    capturedAtRazorpay(
+      three.fakeOrder.orderId,
+      three.checkout.razorpay_payment_id,
+      three.order.razorpay.amount,
+    );
+    const instant = await t
+      .http()
+      .post(api(`/advertiser/payments/${three.order.paymentId}/verify`))
+      .set(bearer(a.token))
+      .send(three.checkout)
+      .expect(200);
+    expect(instant.body.data).toMatchObject({ status: 'SUCCESS', invoiceNo: expect.any(String) });
+    expect((await getCampaign(a.token, c3.id)).status).toBe('SCHEDULED');
+  });
+
   it('never oversells the last booking when two approvals race', async () => {
     await setCapacity('AD_CATEGORY_TOP', 1);
     const pkg = await newPackage({ placementIds: ['AD_CATEGORY_TOP'] });

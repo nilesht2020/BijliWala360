@@ -683,9 +683,12 @@ This is what was built for SRS §17 on top of the 8a engine. It replaces the des
 | GET | `/admin/ad-inventory?from&to&exclusive` | `ad.read` |
 | GET | `/admin/ad-payments?status&advertiserId&campaignId` · `/:id` · `/:id/refunds` · `/admin/ad-refunds?status` · `/admin/ad-invoices?campaignId` · `/admin/ad-invoices/:id/pdf-url` | `payment.read` |
 | POST | `/admin/ad-payments/:id/refunds` 🔁 `{amountPaise, reason}` (at most the unrefunded amount) | `refund.request` |
+| POST | `/admin/ad-payments/:id/check-gateway` ("Check with Razorpay", added 2026-12-24). Looks the order up at Razorpay; a captured payment for the right amount is settled through the webhook's success path (invoice, ledger, campaign scheduled). Returns `{outcome: SETTLED\|NOT_CAPTURED\|AMOUNT_MISMATCH\|ALREADY_FINAL, gatewayStatuses, payment}`; audited as `ad_payment.gateway_checked`. | `payment.verify` |
 | POST | `/admin/ad-refunds/:id/approve` 🔁 · `/admin/ad-refunds/:id/reject` `{reason}`. The approver must not be the requester. | `refund.approve` |
 
 `PUT /admin/ad-placements/:placementId` also takes `dailyCapacity` (0–50, or null for `ads.marketplace.defaultDailyCapacity`). Ad packages take `exclusive`.
+
+`POST /advertiser/payments/:id/verify` checks the checkout signature, then asks Razorpay directly and settles a captured payment at once (since 2026-12-24); otherwise it stays `PENDING_CONFIRMATION` for the webhook or a staff check.
 
 **Errors:** `ADVERTISER_PROFILE_EXISTS` (409), `ADVERTISER_PROFILE_MISSING` (404), `ADVERTISER_NOT_APPROVED` (422), `AD_INVENTORY_UNAVAILABLE` (409; at submit, approval or payment), `AD_CAMPAIGN_NOT_PAYABLE` (422). Invalid state changes return `INVALID_STATE_TRANSITION` (422) and stale versions return `STATE_CONFLICT` (409).
 

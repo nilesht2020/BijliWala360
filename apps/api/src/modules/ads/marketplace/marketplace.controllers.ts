@@ -34,6 +34,7 @@ import {
   type AdInventoryView,
   type AdInvoiceView,
   type AdPackageView,
+  type AdPaymentCheckView,
   type AdPaymentView,
   type AdProductCategoryView,
   type AdRefundView,
@@ -469,6 +470,18 @@ export class AdminAdPaymentsController {
   @RequirePermissions('payment.read')
   async get(@Param('id') id: string): Promise<AdPaymentView> {
     return this.payments.view(await this.payments.getDoc(id));
+  }
+
+  /** Asks Razorpay about an unsettled payment and settles it if captured (missing or late webhook). */
+  @Post('ad-payments/:id/check-gateway')
+  @HttpCode(200)
+  @RequirePermissions('payment.verify')
+  checkGateway(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @ReqContext() ctx: AuditContext,
+  ): Promise<AdPaymentCheckView> {
+    return this.payments.checkWithGateway(id, user, ctx);
   }
 
   @Get('ad-payments/:id/refunds')

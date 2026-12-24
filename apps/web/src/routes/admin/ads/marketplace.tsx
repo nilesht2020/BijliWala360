@@ -6,6 +6,7 @@ import {
   Pause,
   Play,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
   ShieldOff,
@@ -20,6 +21,8 @@ import {
   AD_REFUND_STATUSES,
   adProductCategoryInputSchema,
   adRefundRequestSchema,
+  type AdPaymentCheckOutcome,
+  type AdPaymentStatus,
   type AdPaymentView,
   type AdProductCategoryView,
   type AdRefundView,
@@ -64,6 +67,7 @@ import {
   useAdminAdvCampaigns,
   useAdPaymentRefunds,
   useAdPayments,
+  useCheckAdPaymentWithGateway,
   useAdProductCategories,
   useAdRefundActions,
   useAdRefunds,
@@ -746,10 +750,48 @@ interface TabProps {
   setStatus: (s: string | undefined) => void;
 }
 
+/** Payments not yet settled: Razorpay may hold a captured payment whose webhook never arrived. */
+const UNSETTLED: readonly AdPaymentStatus[] = ['CREATED', 'PENDING_CONFIRMATION', 'FAILED'];
+
+const CHECK_MESSAGES: Record<
+  AdPaymentCheckOutcome,
+  (
+    paymentNo: string,
+    statuses: string[],
+  ) => { title: string; description?: string; tone: 'success' | 'warning' | 'info' }
+> = {
+  SETTLED: (no) => ({
+    title: `${no} is paid`,
+    description: 'Razorpay confirmed the payment. The invoice is issued and the campaign is booked.',
+    tone: 'success',
+  }),
+  NOT_CAPTURED: (no, statuses) => ({
+    title: `${no} is not paid at Razorpay yet`,
+    description: statuses.length
+      ? `Razorpay reports: ${statuses.map(humanize).join(', ')}.`
+      : 'Razorpay has no payment for this order.',
+    tone: 'info',
+  }),
+  AMOUNT_MISMATCH: (no) => ({
+    title: `${no} needs checking`,
+    description:
+      'Razorpay captured a different amount, so it was not settled. It is flagged for reconciliation.',
+    tone: 'warning',
+  }),
+  ALREADY_FINAL: (no) => ({ title: `${no} was already settled`, tone: 'info' }),
+};
+
 function PaymentsTab({ page, pageSize, status, setPage, setStatus }: TabProps) {
   const list = useAdPayments({ page, pageSize, ...(status ? { status } : {}) });
   const canRefund = useCan('refund.request');
+  const canCheck = useCan('payment.verify');
+  const checkGateway = useCheckAdPaymentWithGateway();
+  const toast = useToast();
   const [refunding, setRefunding] = useState<AdPaymentView | null>(null);
+  const runCheck = (p: AdPaymentView) =>
+    checkGateway.mutate(p.id, {
+      onSuccess: (r) => toast(CHECK_MESSAGES[r.outcome](p.paymentNo, r.gatewayStatuses)),
+    });
   const columns: ColumnDef<AdPaymentView, unknown>[] = [
     {
       id: 'no',
@@ -817,6 +859,16 @@ function PaymentsTab({ page, pageSize, status, setPage, setStatus }: TabProps) {
                 <FileText aria-hidden /> Invoice
               </Button>
             )}
+            {canCheck && UNSETTLED.includes(p.status) && (
+              <Button
+                size="sm"
+                variant="outline"
+                loading={checkGateway.isPending && checkGateway.variables === p.id}
+                onClick={() => runCheck(p)}
+              >
+                <RefreshCw aria-hidden /> Check with Razorpay
+              </Button>
+            )}
             {canRefund && refundable && (
               <Button size="sm" variant="outline" onClick={() => setRefunding(p)}>
                 Refund
@@ -829,6 +881,7 @@ function PaymentsTab({ page, pageSize, status, setPage, setStatus }: TabProps) {
   ];
   return (
     <>
+      <ActionError error={checkGateway.error} />
       <DataTable
         columns={columns}
         data={list.data?.items}
