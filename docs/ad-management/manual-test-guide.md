@@ -12,6 +12,8 @@ Two parts of advertising are covered:
 
 Both end the same way: the ad appears in its slot on the public website.
 
+> For a deeper, advertiser-only walk-through with worked examples, see `advertiser-flow-manual-test.md`.
+
 ---
 
 ## Contents
@@ -574,7 +576,7 @@ Use a campaign on **Payment test ₹1** (1 day, ₹1.18 total).
 | D1.5 | Pay with UPI `failure@razorpay` (test mode). | Payment **Failed**; the campaign stays payable. |
 | D1.6 | Open the campaign in two tabs and pay in both. | The first payment schedules the campaign. The second is kept but marked **Needs refund** in **Ad payments**, for Finance to refund (see D3.6). The campaign is not booked twice. |
 
-> If D1.3 never happens: the webhook is not reaching the server. See 2.6.
+> If D1.3 never happens: the webhook is not reaching the server. See 2.6. A Super Admin or Finance Admin can click **Check with Razorpay** on the payment in **Advertising → Ad payments** to settle it from Razorpay directly.
 
 ### D2. Invoice
 
@@ -743,7 +745,7 @@ Run these as complete stories after the individual checks. Each one names the pe
 | Location targeting is by **state** only, not city | State-targeted ads show only on pages that supply the visitor's state. |
 | No priority control for advertiser campaigns | They run at the default priority. |
 | Video ads | Not supported (banner and native only). |
-| Locally, advertising payments need a webhook | Without a tunnel and webhook, paid campaigns stay **Payment pending**. |
+| Locally, advertising payments need a webhook | Usually settled straight after checkout now. If one stays **Payment pending**, use **Check with Razorpay** on **Ad payments**. |
 | Paying twice for one campaign is not blocked | The second payment is flagged **Needs refund** and must be refunded by Finance (D1.6). |
 
 ---

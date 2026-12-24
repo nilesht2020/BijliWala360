@@ -1,4 +1,4 @@
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Types, type ClientSession, type FilterQuery, type Model } from 'mongoose';
 import {
@@ -6,6 +6,8 @@ import {
   APP_NAME,
   stateNameOf,
   type AdInvoiceView,
+  type AdPaymentCheckOutcome,
+  type AdPaymentCheckView,
   type AdPaymentListQuery,
   type AdPaymentView,
   type AdRefundRequestInput,
@@ -23,7 +25,7 @@ import { financialYearOf, SequenceService } from '../../../core/database/sequenc
 import { TransactionRunner } from '../../../core/database/transaction-runner';
 import { DomainError, NotFoundError } from '../../../core/errors/domain-error';
 import { LedgerService } from '../../../core/finance/ledger.service';
-import { PaymentGateway } from '../../../core/finance/payment-gateway';
+import { PaymentGateway, type GatewayPayment } from '../../../core/finance/payment-gateway';
 import {
   WEBHOOK_RECEIVED,
   WebhookIngestionService,
@@ -72,11 +74,14 @@ export function toInvoiceView(i: AdInvoiceDoc, campaignNo: string): AdInvoiceVie
 
 /**
  * Advertiser payments (FR-CAMP-05/07, ADVERTISING payment domain): the amount is computed on the
- * server, only a verified Razorpay webhook marks a payment successful, success issues a GST invoice
+ * server, only Razorpay itself (its signed webhook, or the server asking Razorpay directly) marks a
+ * payment successful, success issues a GST invoice
  * from its own gap-free series and posts the ADVERTISING ledger book. Refunds need two people.
  */
 @Injectable()
 export class AdPaymentsService implements OnModuleInit {
+  private readonly logger = new Logger(AdPaymentsService.name);
+
   constructor(
     @InjectModel(AD_PAYMENT_MODEL) private readonly payments: Model<AdPaymentDoc>,
     @InjectModel(AD_INVOICE_MODEL) private readonly invoices: Model<AdInvoiceDoc>,
@@ -157,7 +162,11 @@ export class AdPaymentsService implements OnModuleInit {
     };
   }
 
-  /** Browser confirmation only: PENDING_CONFIRMATION. The webhook is the source of truth. */
+  /**
+   * Browser confirmation: the signature moves the payment to PENDING_CONFIRMATION, then the server
+   * asks Razorpay itself (the browser's word is never enough) and settles a captured payment at once.
+   * If Razorpay cannot confirm yet, the webhook, or staff "Check with Razorpay", settles it later.
+   */
   async verifyCheckout(user: AuthUser, id: string, input: CheckoutVerifyInput): Promise<AdPaymentView> {
     const p = await this.getMine(user, id);
     if (p.gateway.orderId !== input.razorpay_order_id) throw new NotFoundError('Payment', id);
@@ -176,7 +185,77 @@ export class AdPaymentsService implements OnModuleInit {
         $inc: { version: 1 },
       },
     );
+    await this.settleAfterCheckout(await this.getDoc(id), input.razorpay_payment_id);
     return this.view(await this.getDoc(id));
+  }
+
+  /** Auto-capture usually follows checkout within seconds: retries briefly while still authorising. */
+  private async settleAfterCheckout(p: AdPaymentDoc, gatewayPaymentId: string): Promise<void> {
+    try {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const gp = await this.gateway.fetchPayment(gatewayPaymentId);
+        if (!gp || gp.orderId !== p.gateway.orderId) return;
+        if (gp.status === 'captured') {
+          await this.settleCaptured(p, gp);
+          return;
+        }
+        if (gp.status !== 'authorized' && gp.status !== 'created') return;
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    } catch (err) {
+      this.logger.warn(
+        { err, paymentId: p._id.toHexString() },
+        'Could not confirm the advertising payment with Razorpay; waiting for the webhook',
+      );
+    }
+  }
+
+  /**
+   * Staff "Check with Razorpay" for a payment that never settled (webhook missing or late). Looks
+   * the order up at Razorpay and, if it holds a captured payment for the right amount, settles it
+   * through the same idempotent path the webhook uses (invoice, ledger, campaign scheduled).
+   */
+  async checkWithGateway(id: string, user: AuthUser, ctx: AuditContext): Promise<AdPaymentCheckView> {
+    const p = await this.getDoc(id);
+    const attempts = OPEN.includes(p.status) ? await this.gateway.listOrderPayments(p.gateway.orderId) : [];
+    const gatewayStatuses = attempts.map((a) => a.status);
+    let outcome: AdPaymentCheckOutcome;
+    if (!OPEN.includes(p.status)) outcome = 'ALREADY_FINAL';
+    else {
+      const captured = attempts.filter((a) => a.orderId === p.gateway.orderId && a.status === 'captured');
+      const match = captured.find((a) => a.amountPaise === p.amountPaise);
+      if (match) outcome = (await this.settleCaptured(p, match)) ? 'SETTLED' : 'ALREADY_FINAL';
+      else if (captured.length > 0) {
+        await this.payments.updateOne({ _id: p._id }, { $set: { reconciliation: { status: 'EXCEPTION' } } });
+        outcome = 'AMOUNT_MISMATCH';
+      } else outcome = 'NOT_CAPTURED';
+    }
+    await this.audit.record({
+      actor: actorFromUser(user),
+      action: 'ad_payment.gateway_checked',
+      entityType: 'AdPayment',
+      entityId: p._id.toHexString(),
+      after: { outcome, gatewayStatuses },
+      isFinancial: true,
+      context: ctx,
+    });
+    return { outcome, gatewayStatuses, payment: await this.view(await this.getDoc(id)) };
+  }
+
+  /** Settles a payment Razorpay reports as captured; false when it had already settled. */
+  private async settleCaptured(p: AdPaymentDoc, gp: GatewayPayment): Promise<boolean> {
+    if (gp.amountPaise !== p.amountPaise) {
+      this.logger.error(
+        { paymentId: p._id.toHexString(), expected: p.amountPaise, got: gp.amountPaise },
+        'Razorpay amount mismatch on an advertising payment',
+      );
+      return false;
+    }
+    const before = await this.getDoc(p._id);
+    if (!OPEN.includes(before.status)) return false;
+    await this.txn.run((session) => this.applySuccess(p._id, gp.id, gp.method, session));
+    await this.campaigns.afterPaid();
+    return true;
   }
 
   async handleWebhook(webhookEventId: string): Promise<void> {

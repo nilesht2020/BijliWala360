@@ -424,6 +424,28 @@ export interface AdPaymentView {
   createdAt: string;
 }
 
+/**
+ * Result of asking Razorpay about a payment that has not settled (staff "Check with Razorpay"):
+ * SETTLED — captured at Razorpay and now settled here (invoice, ledger, campaign scheduled);
+ * NOT_CAPTURED — Razorpay holds no captured payment for the order yet;
+ * AMOUNT_MISMATCH — captured, but for a different amount (flagged for reconciliation, not settled);
+ * ALREADY_FINAL — the payment had already settled or been refunded here.
+ */
+export const AD_PAYMENT_CHECK_OUTCOMES = [
+  'SETTLED',
+  'NOT_CAPTURED',
+  'AMOUNT_MISMATCH',
+  'ALREADY_FINAL',
+] as const;
+export type AdPaymentCheckOutcome = (typeof AD_PAYMENT_CHECK_OUTCOMES)[number];
+
+export interface AdPaymentCheckView {
+  outcome: AdPaymentCheckOutcome;
+  /** Status of each attempt Razorpay holds for the order (e.g. `captured`, `failed`). */
+  gatewayStatuses: string[];
+  payment: AdPaymentView;
+}
+
 export const adPaymentListQuerySchema = paginationQuerySchema.extend({
   status: z.enum(AD_PAYMENT_STATUSES).optional(),
   advertiserId: objectIdSchema.optional(),

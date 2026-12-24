@@ -5,6 +5,7 @@ import type {
   AdInventoryView,
   AdInvoiceView,
   AdPackageView,
+  AdPaymentCheckView,
   AdPaymentView,
   AdProductCategoryInput,
   AdProductCategoryView,
@@ -357,6 +358,16 @@ export function useAdRefunds(params: ListParams) {
     queryKey: ['adv', 'admin', 'refunds', params],
     queryFn: () => api.page<AdRefundView>('/admin/ad-refunds', params),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Staff "Check with Razorpay": settles an advertising payment Razorpay captured if the webhook was lost. */
+export function useCheckAdPaymentWithGateway() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (paymentId: string) =>
+      api.post<AdPaymentCheckView>(`/admin/ad-payments/${paymentId}/check-gateway`),
+    onSettled: invalidate,
   });
 }
 
