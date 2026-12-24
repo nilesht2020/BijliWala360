@@ -118,7 +118,7 @@ describe('service category pages edited in the Catalogue', () => {
     expect(screen.getByText('Do you handle net metering?')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Book a crew/ })).toHaveAttribute(
       'href',
-      '/service-enquiry?trade=solar-installation',
+      '/hire-manpower?trade=solar-installation',
     );
     // Empty fields fall back to the category: the introduction is its description.
     expect(screen.getByText('Rooftop solar crews')).toBeInTheDocument();

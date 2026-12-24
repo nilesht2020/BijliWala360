@@ -48,6 +48,7 @@ const site: PublicSiteView = {
   name: 'BijliWala360',
   contact: { phone: '+91 20 4000 0000', email: 'hello@example.in', whatsapp: '', address: 'Pune', hours: '' },
   social: [],
+  appLinks: { appStore: '', playStore: '' },
   seo: { titleSuffix: ' | BijliWala360', description: 'Skilled manpower' },
   header: [
     {
@@ -187,6 +188,22 @@ const server = setupServer(
   mswHttp.get(`${base}/admin/cms/menus/:key`, ({ params }) =>
     ok({ key: params.key, items: site.header, version: 3 }),
   ),
+  mswHttp.get(`${base}/admin/cms/site-links/:name`, ({ params }) =>
+    ok(
+      params.name === 'apps'
+        ? { key: 'site.appLinks', value: { appStore: '', playStore: '' }, version: 0 }
+        : {
+            key: 'site.social',
+            value: [{ label: 'Facebook', href: 'https://facebook.com/old' }],
+            version: 2,
+          },
+    ),
+  ),
+  mswHttp.put(`${base}/admin/cms/site-links/:name`, async ({ request, params }) => {
+    await record(request, `/site-links/${params.name as string}`);
+    const body = JSON.parse(seen[seen.length - 1]?.body ? JSON.stringify(seen[seen.length - 1]!.body) : '{}');
+    return ok({ value: body.value, version: 3 });
+  }),
   mswHttp.put(`${base}/admin/cms/menus/:key`, async ({ request }) => {
     await record(request, '/menu');
     return ok({ key: 'HEADER', items: site.header, version: 4 });
@@ -625,6 +642,44 @@ describe('admin website (FR-CMS-01..03)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save menu' }));
     await waitFor(() => expect(seen.map((s) => s.path)).toContain('/menu'));
     expect(seen.find((s) => s.path === '/menu')?.headers['if-match']).toBe('3');
+  });
+
+  it('manages the footer social and app links', async () => {
+    me = admin(['cms.manage', 'cms.publish']);
+    tokenStore.set('at');
+    renderAt('/admin/website/footer-links');
+    const first = await screen.findByLabelText('Profile address 1', {}, { timeout: 5000 });
+    expect(first).toHaveValue('https://facebook.com/old');
+    await userEvent.click(screen.getByRole('button', { name: 'Add social link' }));
+    expect(screen.getByLabelText('Platform 2')).toHaveValue('Twitter');
+    await userEvent.selectOptions(screen.getByLabelText('Platform 2'), 'Instagram');
+    await userEvent.type(screen.getByLabelText('Profile address 2'), 'instagram.com/x');
+    await userEvent.click(screen.getByRole('button', { name: 'Save social links' }));
+    expect(await screen.findByText(/full https:\/\/ address/)).toBeInTheDocument();
+    expect(seen.filter((s) => s.path === '/site-links/social')).toHaveLength(0);
+
+    await userEvent.clear(screen.getByLabelText('Profile address 2'));
+    await userEvent.type(screen.getByLabelText('Profile address 2'), 'https://instagram.com/x');
+    await userEvent.click(screen.getByRole('button', { name: 'Save social links' }));
+    await waitFor(() => expect(seen.map((s) => s.path)).toContain('/site-links/social'));
+    const social = seen.find((s) => s.path === '/site-links/social');
+    expect(social?.headers['if-match']).toBe('2');
+    expect(social?.body).toEqual({
+      value: [
+        { label: 'Facebook', href: 'https://facebook.com/old' },
+        { label: 'Instagram', href: 'https://instagram.com/x' },
+      ],
+    });
+
+    await userEvent.type(
+      screen.getByLabelText('Google Play (Android) page'),
+      'https://play.google.com/store/apps/details?id=x',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save app links' }));
+    await waitFor(() => expect(seen.map((s) => s.path)).toContain('/site-links/apps'));
+    expect(seen.find((s) => s.path === '/site-links/apps')?.body).toEqual({
+      value: { appStore: '', playStore: 'https://play.google.com/store/apps/details?id=x' },
+    });
   });
 
   it('lists site content and saves edited header text with If-Match', async () => {

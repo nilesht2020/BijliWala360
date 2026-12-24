@@ -37,6 +37,13 @@ const CATEGORY_PAGES = new Set([
   '/services',
   '/electrical-services',
   '/technical-manpower',
+  '/hire-manpower',
+  '/industrial-manpower',
+  '/civil-mechanical-services',
+  '/security-services',
+  '/services/security',
+  '/hvac-services',
+  '/services/hvac',
   '/industries',
   '/locations',
 ]);

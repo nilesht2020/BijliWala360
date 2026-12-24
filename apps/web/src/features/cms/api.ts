@@ -35,6 +35,7 @@ export const cmsKeys = {
   versions: (id: string) => ['cms', 'admin', 'versions', id] as const,
   menu: (key: CmsMenuKey) => ['cms', 'admin', 'menu', key] as const,
   media: (q: object) => ['cms', 'admin', 'media', q] as const,
+  siteLinks: (name: string) => ['cms', 'admin', 'site-links', name] as const,
 };
 
 /* ---------------------------------------------------------------- public */
@@ -161,6 +162,40 @@ export function useSaveCmsMenu(key: CmsMenuKey) {
   return useMutation({
     mutationFn: ({ input, version }: { input: CmsMenuInput; version: number }) =>
       api.put<CmsMenuView>(`/admin/cms/menus/${key}`, input, { ifMatch: version }),
+    onSuccess: invalidate,
+  });
+}
+
+export interface SocialLink {
+  label: string;
+  href: string;
+}
+export interface AppLinks {
+  appStore: string;
+  playStore: string;
+}
+interface SiteLinks {
+  social: SocialLink[];
+  apps: AppLinks;
+}
+
+/** Footer social (`site.social`) or app download (`site.appLinks`) links, with the version for If-Match. */
+export function useSiteLinks<K extends keyof SiteLinks>(name: K) {
+  return useQuery({
+    queryKey: cmsKeys.siteLinks(name),
+    queryFn: () => api.get<{ value: SiteLinks[K]; version: number }>(`/admin/cms/site-links/${name}`),
+  });
+}
+
+export function useSaveSiteLinks<K extends keyof SiteLinks>(name: K) {
+  const invalidate = useCmsInvalidate();
+  return useMutation({
+    mutationFn: ({ value, version }: { value: SiteLinks[K]; version: number }) =>
+      api.put<{ value: SiteLinks[K]; version: number }>(
+        `/admin/cms/site-links/${name}`,
+        { value },
+        { ifMatch: version },
+      ),
     onSuccess: invalidate,
   });
 }

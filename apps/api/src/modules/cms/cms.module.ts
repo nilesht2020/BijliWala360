@@ -28,6 +28,7 @@ import {
   cmsPageListQuerySchema,
   cmsPageUpdateSchema,
   objectIdSchema,
+  updateConfigSchema,
   type CmsMediaUploadIntentView,
   type CmsMediaView,
   type CmsMenuKey,
@@ -35,14 +36,19 @@ import {
   type CmsPageSummaryView,
   type CmsPageVersionView,
   type CmsPageView,
+  type ConfigEntryView,
   type PublicCmsPageView,
   type PublicSiteView,
   type SiteContentSummaryView,
   type SiteContentView,
 } from '@bijliwala/contracts';
-import type { AuditContext } from '../../core/audit/audit.service';
+import { actorFromUser, type AuditContext } from '../../core/audit/audit.service';
 import type { AuthUser } from '../../core/auth/auth.types';
 import { CurrentUser, Public, RequirePermissions } from '../../core/auth/decorators';
+import {
+  BusinessConfigService,
+  type BusinessConfigEntryView,
+} from '../../core/business-config/business-config.service';
 import { NotFoundError } from '../../core/errors/domain-error';
 import { parseIfMatch } from '../../core/http/if-match';
 import { ReqContext } from '../../core/http/request-context';
@@ -81,6 +87,7 @@ class MediaListDto extends createZodDto(
     })
     .strict(),
 ) {}
+class SiteLinksDto extends createZodDto(updateConfigSchema) {}
 class PathQueryDto extends createZodDto(z.object({ path: z.string().min(1).max(200) }).strict()) {}
 class CityPagesQueryDto extends createZodDto(z.object({ stateId: objectIdSchema.optional() }).strict()) {}
 
@@ -89,6 +96,21 @@ const menuKey = (key: string): CmsMenuKey => {
   if (!(CMS_MENU_KEYS as readonly string[]).includes(upper)) throw new NotFoundError('Menu', key);
   return upper as CmsMenuKey;
 };
+
+/**
+ * The footer's social media and app download links: the only business settings website staff edit
+ * (Website › Footer links). Other keys stay on the Settings page.
+ */
+const SITE_LINK_KEYS = { social: 'site.social', apps: 'site.appLinks' } as const;
+const siteLinksKey = (name: string) => {
+  const key = SITE_LINK_KEYS[name as keyof typeof SITE_LINK_KEYS];
+  if (!key) throw new NotFoundError('Footer links', name);
+  return key;
+};
+
+function toConfigView(e: BusinessConfigEntryView): ConfigEntryView {
+  return { ...e, ...(e.updatedAt ? { updatedAt: e.updatedAt.toISOString() } : {}) } as ConfigEntryView;
+}
 
 /** Short shared cache: publishing shows up within a minute; Express adds an ETag (304 on revalidate). */
 const PUBLIC_CACHE = 'public, max-age=60';
@@ -178,7 +200,34 @@ export class CmsAdminController {
     private readonly cms: CmsService,
     private readonly media: CmsMediaService,
     private readonly content: SiteContentService,
+    private readonly config: BusinessConfigService,
   ) {}
+
+  /* ---------------------------------------------------------------- footer social and app links */
+
+  @Get('site-links/:name')
+  @RequirePermissions('cms.manage')
+  async getSiteLinks(@Param('name') name: string): Promise<ConfigEntryView> {
+    const key = siteLinksKey(name);
+    const entry = (await this.config.list()).find((e) => e.key === key);
+    if (!entry) throw new NotFoundError('Setting', key);
+    return toConfigView(entry);
+  }
+
+  /** Goes live at once (like site content), so it needs the publish permission. Validated, versioned, audited. */
+  @Put('site-links/:name')
+  @RequirePermissions('cms.publish')
+  @ApiZodBody(SiteLinksDto)
+  async putSiteLinks(
+    @Param('name') name: string,
+    @Body() dto: SiteLinksDto,
+    @Headers('if-match') ifMatch: string | undefined,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ConfigEntryView> {
+    return toConfigView(
+      await this.config.set(siteLinksKey(name), dto.value, actorFromUser(user), parseIfMatch(ifMatch)),
+    );
+  }
 
   /* ---------------------------------------------------------------- site content (FR-CMS-04) */
 

@@ -545,6 +545,8 @@ export interface PublicSiteView {
   name: string;
   contact: { phone: string; email: string; whatsapp: string; address: string; hours: string };
   social: Array<{ label: string; href: string }>;
+  /** App Store and Google Play pages of the mobile app; '' when not set yet. */
+  appLinks: { appStore: string; playStore: string };
   seo: { titleSuffix: string; description: string };
   header: CmsMenuItem[];
   footer: CmsMenuItem[];

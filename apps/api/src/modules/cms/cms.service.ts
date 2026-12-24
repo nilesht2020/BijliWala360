@@ -701,9 +701,10 @@ export class CmsService implements OnApplicationBootstrap {
   }
 
   async site(): Promise<PublicSiteView> {
-    const [contact, social, seo, header, footer, footerLegal, headerFooter] = await Promise.all([
+    const [contact, social, appLinks, seo, header, footer, footerLegal, headerFooter] = await Promise.all([
       this.config.get('site.contact'),
       this.config.get('site.social'),
+      this.config.get('site.appLinks'),
       this.config.get('site.seo'),
       this.getMenu('HEADER'),
       this.getMenu('FOOTER'),
@@ -714,6 +715,7 @@ export class CmsService implements OnApplicationBootstrap {
       name: APP_NAME,
       contact,
       social,
+      appLinks,
       seo,
       header: header.items,
       footer: footer.items,

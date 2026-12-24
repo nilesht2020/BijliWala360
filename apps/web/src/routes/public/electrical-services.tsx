@@ -25,8 +25,8 @@ const filterClass = (on: boolean) =>
 
 /**
  * Electrical services landing page (approved BijliWala360 design). Shown at /electrical-services
- * (the CMS Services menu link) and /services/electrical. "Hire" buttons open the service enquiry
- * page (/service-enquiry) with Electrical and the role filled in.
+ * (the CMS Services menu link) and /services/electrical. "Hire" buttons open the Hire manpower
+ * page (/hire-manpower) with Electrical and the role filled in.
  */
 export default function ElectricalServicesPage() {
   const t = usePageText('electrical-services', ELECTRICAL_DEFAULT);
@@ -46,9 +46,9 @@ function ElectricalView({ t }: { t: ElectricalText }) {
   const [group, setGroup] = useState<RoleGroup>('all');
   const roles = useMemo(() => ROLES.filter((r) => group === 'all' || r.group === group), [group, ROLES]);
 
-  /** Opens the separate enquiry page in its electrical form, with the role chosen. */
+  /** Opens the Hire manpower page with Electrical and the role chosen. */
   function hire(roleName: string) {
-    navigate(`/service-enquiry?${new URLSearchParams({ for: 'electrical', role: roleName }).toString()}`);
+    navigate(`/hire-manpower?${new URLSearchParams({ trade: CATEGORY_SLUG, role: roleName }).toString()}`);
   }
 
   return (

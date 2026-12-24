@@ -15,7 +15,7 @@ export const SERVICE_PAGE_TEMPLATE = {
     headline: 'Licensed **electricians** for sites and facilities',
     intro:
       'Short introduction shown under the headline. Leave it empty to use the category description from the Catalogue.',
-    buttonLabel: 'Request electricians',
+    buttonLabel: 'Hire now',
   },
   overview: {
     title: 'What we deliver',

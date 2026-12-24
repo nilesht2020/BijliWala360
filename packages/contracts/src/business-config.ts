@@ -655,6 +655,29 @@ export const BUSINESS_CONFIG = {
       hours: 'Mon–Sat, 9:00–19:00 IST',
     },
   ),
+  'site.appLinks': def(
+    'Website',
+    'Mobile app download links in the footer (empty: the button shows without a store page)',
+    z
+      .object({
+        appStore: z.union([
+          z.literal(''),
+          z
+            .string()
+            .url()
+            .regex(/^https:\/\//),
+        ]),
+        playStore: z.union([
+          z.literal(''),
+          z
+            .string()
+            .url()
+            .regex(/^https:\/\//),
+        ]),
+      })
+      .strict(),
+    { appStore: '', playStore: '' },
+  ),
   'site.social': def(
     'Website',
     'Social media links in the footer',

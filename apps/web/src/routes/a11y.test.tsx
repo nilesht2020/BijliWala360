@@ -160,9 +160,39 @@ describe('accessibility (axe-core, WCAG 2.1 AA)', () => {
     expect(await seriousViolations()).toEqual([]);
   });
 
+  it('civil & mechanical services page', async () => {
+    renderAt('/civil-mechanical-services');
+    await screen.findByRole('heading', { level: 1, name: 'Civil & mechanical services' }, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('security services page', async () => {
+    renderAt('/security-services');
+    await screen.findByRole('heading', { level: 1, name: 'Security services' }, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('HVAC services page', async () => {
+    renderAt('/services/hvac');
+    await screen.findByRole('heading', { level: 1, name: 'HVAC services' }, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('industrial manpower page', async () => {
+    renderAt('/industrial-manpower');
+    await screen.findByRole('heading', { level: 1, name: 'Industrial manpower' }, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('hire manpower page', async () => {
+    renderAt('/hire-manpower');
+    await screen.findByRole('form', { name: 'Share your requirement' }, { timeout: 5000 });
+    expect(await seriousViolations()).toEqual([]);
+  });
+
   it('technical manpower page', async () => {
     renderAt('/technical-manpower');
-    await screen.findByRole('form', { name: 'Share your requirement' }, { timeout: 5000 });
+    await screen.findByRole('heading', { level: 1, name: 'Technical manpower' }, { timeout: 5000 });
     expect(await seriousViolations()).toEqual([]);
   });
 
