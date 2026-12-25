@@ -236,8 +236,9 @@ function GeoImportCard() {
       <CardHeader>
         <CardTitle>Import from CSV</CardTitle>
         <CardDescription>
-          Columns: <code>{CSV_HEADER}</code>. Existing rows are matched by name and updated, so the same file
-          can be imported again. Check the file first; nothing is saved until you import.
+          Columns: <code className="break-words">{CSV_HEADER}</code>. Existing rows are matched by name and
+          updated, so the same file can be imported again. Check the file first; nothing is saved until you
+          import.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

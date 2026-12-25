@@ -138,7 +138,7 @@ export function AuditLogPage() {
               {rows.map((r) => (
                 <Fragment key={r.id}>
                   <TableRow className="cursor-pointer" onClick={() => setOpen(open === r.id ? null : r.id)}>
-                    <TableCell>
+                    <TableCell className="max-md:absolute max-md:right-0 max-md:top-2">
                       {open === r.id ? (
                         <ChevronDown className="size-4" />
                       ) : (

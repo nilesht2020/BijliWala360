@@ -7,6 +7,7 @@ import { DataTable } from '@/components/data-table/data-table';
 import { FileUpload, type FileUploadApi } from '@/components/forms/file-upload';
 import { MoneyInput, OtpInput, PhoneInput } from '@/components/forms/inputs';
 import { StatusBadge } from '@/components/layout/page-parts';
+import { Table } from '@/components/ui/primitives';
 
 function OtpHarness({ onComplete }: { onComplete: (v: string) => void }) {
   const [value, setValue] = useState('');
@@ -192,5 +193,40 @@ describe('DataTable', () => {
       </MemoryRouter>,
     );
     expect(screen.getByTestId('table-loading')).toBeInTheDocument();
+  });
+});
+
+describe('Table on phones', () => {
+  const rows = (names: string[]) => (
+    <Table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>City</th>
+          <th />
+        </tr>
+      </thead>
+      <tbody>
+        {names.map((n) => (
+          <tr key={n}>
+            <td>{n}</td>
+            <td>{n} city</td>
+            <td>Edit {n}</td>
+          </tr>
+        ))}
+        <tr>
+          <td colSpan={3}>All rows</td>
+        </tr>
+      </tbody>
+    </Table>
+  );
+
+  it('labels each cell with its column name, also for rows added later', () => {
+    const { rerender } = render(rows(['Asha']));
+    expect(screen.getByText('Asha city')).toHaveAttribute('data-label', 'City');
+    expect(screen.getByText('Edit Asha')).not.toHaveAttribute('data-label');
+    expect(screen.getByText('All rows')).not.toHaveAttribute('data-label');
+    rerender(rows(['Asha', 'Ravi']));
+    expect(screen.getByText('Ravi city')).toHaveAttribute('data-label', 'City');
   });
 });

@@ -137,15 +137,15 @@ export function RolesPage() {
       {roles.isLoading ? (
         <Skeleton className="h-64 w-full" />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {roles.data?.map((r) => (
             <Card key={r.id} className="flex flex-col gap-3 p-5">
               <div className="flex items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0">
                   <h3 className="font-semibold">{r.name}</h3>
-                  <p className="font-mono text-xs text-muted-foreground">{r.code}</p>
+                  <p className="break-words font-mono text-xs text-muted-foreground">{r.code}</p>
                 </div>
-                <div className="flex gap-1">
+                <div className="flex shrink-0 flex-wrap justify-end gap-1 max-sm:max-w-[45%]">
                   {r.isSystem && <Badge>System</Badge>}
                   <Badge tone="info">{humanize(r.scopeType)}</Badge>
                 </div>

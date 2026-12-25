@@ -32,6 +32,7 @@ import {
   Label,
   Select,
   Skeleton,
+  Table,
   Textarea,
 } from '@/components/ui/primitives';
 import {
@@ -521,7 +522,7 @@ export function MatchingPanel({ job }: { job: JobView }) {
                   No eligible providers. Check the exclusions below.
                 </p>
               ) : (
-                <table className="w-full text-sm">
+                <Table className="w-full text-sm">
                   <thead>
                     <tr className="border-b text-left text-xs uppercase text-muted-foreground">
                       <th className="w-8 py-2" />
@@ -568,7 +569,7 @@ export function MatchingPanel({ job }: { job: JobView }) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </Table>
               )}
             </CardContent>
           </Card>
@@ -660,7 +661,7 @@ export function InvitationsPanel({ job }: { job: JobView }) {
     <Card>
       <CardContent className="overflow-x-auto pt-6">
         <ActionError error={withdraw.error} />
-        <table className="w-full text-sm">
+        <Table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left text-xs uppercase text-muted-foreground">
               <th className="py-2 pr-3">Provider</th>
@@ -713,7 +714,7 @@ export function InvitationsPanel({ job }: { job: JobView }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </CardContent>
       <ReasonDialog
         open={!!target}
@@ -1045,7 +1046,7 @@ export function ProposalPage() {
       )}
       <Card>
         <CardContent className="overflow-x-auto pt-6">
-          <table className="w-full text-sm">
+          <Table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left text-xs uppercase text-muted-foreground">
                 <th className="py-2 pr-3">Line</th>
@@ -1079,7 +1080,7 @@ export function ProposalPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </CardContent>
       </Card>
       {p.assignmentIds.length > 0 && (

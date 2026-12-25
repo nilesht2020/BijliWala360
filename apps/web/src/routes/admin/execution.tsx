@@ -27,6 +27,7 @@ import {
   Label,
   Select,
   Skeleton,
+  Table,
   Textarea,
 } from '@/components/ui/primitives';
 import { ActionError } from '@/features/allocation/components';
@@ -562,7 +563,7 @@ export function JobAttendanceTab({ job }: { job: JobView }) {
           {summary.isLoading || !summary.data ? (
             <Skeleton className="h-24 w-full" />
           ) : (
-            <table className="w-full text-sm">
+            <Table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left text-xs uppercase text-muted-foreground">
                   <th className="py-2 pr-3">Person</th>
@@ -595,7 +596,7 @@ export function JobAttendanceTab({ job }: { job: JobView }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           )}
         </CardContent>
       </Card>

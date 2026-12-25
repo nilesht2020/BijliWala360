@@ -110,3 +110,71 @@
     overflow-wrap: normal;
   }
 }
+
+/* Phones (below Tailwind's md). */
+@media (max-width: 767px) {
+  /* iPhones zoom the whole page when a field with text under 16px is tapped. */
+  input:not([type='checkbox'], [type='radio'], [type='range'], .text-lg),
+  select:not(#_),
+  textarea:not(#_) {
+    font-size: 16px;
+  }
+
+  /* Tables become one card per row, with the column name beside each value (see Table). */
+  .table-stack,
+  .table-stack tbody,
+  .table-stack tr,
+  .table-stack caption {
+    display: block;
+  }
+  .table-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .table-stack tbody tr {
+    position: relative;
+    padding: 0.625rem 0;
+  }
+  .table-stack tbody td,
+  .table-stack tbody th {
+    display: block;
+    width: auto;
+    max-width: none;
+    padding: 0.25rem 1rem;
+    text-align: left;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .table-stack tbody td[data-label]:not(:first-child) {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    column-gap: 0.75rem;
+    align-items: baseline;
+  }
+  .table-stack tbody td[data-label]:not(:first-child)::before {
+    content: attr(data-label);
+    grid-row: 1 / span 6;
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: hsl(var(--muted-foreground));
+  }
+  .table-stack tbody td[data-label] > * {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .table-stack tbody td[data-label]:first-child {
+    font-weight: 600;
+  }
+  .table-stack tbody .truncate {
+    max-width: 100%;
+    white-space: normal;
+  }
+  .table-stack tbody td:empty {
+    display: none;
+  }
+}

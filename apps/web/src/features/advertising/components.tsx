@@ -13,7 +13,16 @@ import {
 } from '@bijliwala/contracts';
 import { LineChart, StatTile, formatCount } from '@/components/charts/charts';
 import { StatusBadge } from '@/components/layout/page-parts';
-import { Alert, Card, CardContent, CardHeader, CardTitle, Input, Label } from '@/components/ui/primitives';
+import {
+  Alert,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Input,
+  Label,
+  Table,
+} from '@/components/ui/primitives';
 import { Detail } from '@/features/demand/components';
 import { formatDate, formatDateTime, formatMoney, humanize } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -215,7 +224,7 @@ export function AdvStatsPanel({ stats }: { stats: AdvCampaignStatsView }) {
         points={stats.daily.map((d) => ({ x: d.date, y: d.impressions }))}
       />
       {stats.byPlacement.length > 0 && (
-        <table className="w-full text-sm">
+        <Table className="w-full text-sm">
           <caption className="mb-2 text-left font-medium">By placement</caption>
           <thead>
             <tr className="text-left text-xs text-muted-foreground">
@@ -233,7 +242,7 @@ export function AdvStatsPanel({ stats }: { stats: AdvCampaignStatsView }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       )}
     </div>
   );

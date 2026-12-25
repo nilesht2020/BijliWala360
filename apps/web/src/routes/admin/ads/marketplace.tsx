@@ -351,11 +351,13 @@ export function AdProductCategoriesPage() {
             <ul className="divide-y">
               {(list.data ?? []).map((c) => (
                 <li key={c.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-                  <span>
-                    <span className="font-medium">{c.name}</span>
-                    <span className="ml-2 text-xs text-muted-foreground">{c.code}</span>
+                  <span className="min-w-0">
+                    <span className="mr-2 font-medium">{c.name}</span>
+                    <span className="block break-words text-xs text-muted-foreground sm:inline">
+                      {c.code}
+                    </span>
                   </span>
-                  <span className="flex items-center gap-2">
+                  <span className="flex shrink-0 items-center gap-2">
                     <StatusBadge status={c.active ? 'ACTIVE' : 'INACTIVE'} />
                     {canEdit && (
                       <Button size="sm" variant="ghost" onClick={() => setEditing(c)}>
