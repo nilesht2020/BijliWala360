@@ -43,6 +43,11 @@ import {
   type PublicSiteView,
   type SiteContentSummaryView,
   type SiteContentView,
+  sitePageCreateSchema,
+  sitePageUpdateSchema,
+  type PublicSitePage,
+  type SitePageSummaryView,
+  type SitePageView,
   type SiteScriptsView,
 } from '@bijliwala/contracts';
 import { actorFromUser, type AuditContext } from '../../core/audit/audit.service';
@@ -72,14 +77,19 @@ import {
   cmsPageSchema,
   cmsPageVersionSchema,
   cmsSiteContentSchema,
+  CMS_SITE_PAGE_MODEL,
+  cmsSitePageSchema,
   cmsSiteScriptsSchema,
 } from './schemas';
 import { SiteContentService } from './site-content.service';
+import { SitePagesService } from './site-pages.service';
 import { SiteScriptsService } from './site-scripts.service';
 
 class PageCreateDto extends createZodDto(cmsPageCreateSchema) {}
 class PageUpdateDto extends createZodDto(cmsPageUpdateSchema) {}
 class PageListDto extends createZodDto(cmsPageListQuerySchema) {}
+class SitePageCreateDto extends createZodDto(sitePageCreateSchema) {}
+class SitePageUpdateDto extends createZodDto(sitePageUpdateSchema) {}
 class MenuDto extends createZodDto(cmsMenuSchema) {}
 class MediaIntentDto extends createZodDto(cmsMediaUploadIntentSchema) {}
 class MediaPatchDto extends createZodDto(cmsMediaPatchSchema) {}
@@ -135,6 +145,7 @@ export class CmsPublicController {
     private readonly cms: CmsService,
     private readonly media: CmsMediaService,
     private readonly content: SiteContentService,
+    private readonly sitePages: SitePagesService,
   ) {}
 
   /** Saved text of a coded page (`data` is null while it shows its starting text). */
@@ -142,6 +153,14 @@ export class CmsPublicController {
   @Header('Cache-Control', PUBLIC_CACHE)
   siteContent(@Param('key') key: string): Promise<SiteContentView> {
     return this.content.get(this.content.key(key));
+  }
+
+  /** A page duplicated from Site content at a site path; `page` is null when there is none. */
+  @Get('site-page')
+  @Header('Cache-Control', PUBLIC_CACHE)
+  async sitePage(@Query() q: PathQueryDto): Promise<{ page: PublicSitePage | null }> {
+    const slug = this.cms.slugForPath(q.path);
+    return { page: slug ? await this.sitePages.publicAt(slug) : null };
   }
 
   /** The published page at a site path (`/`, `/about`, `/locations/pune`). */
@@ -212,6 +231,7 @@ export class CmsAdminController {
     private readonly cms: CmsService,
     private readonly media: CmsMediaService,
     private readonly content: SiteContentService,
+    private readonly sitePages: SitePagesService,
     private readonly config: BusinessConfigService,
     private readonly scripts: SiteScriptsService,
   ) {}
@@ -302,6 +322,54 @@ export class CmsAdminController {
     @ReqContext() ctx: AuditContext,
   ): Promise<SiteContentView> {
     return this.content.reset(this.content.key(key), user, ctx);
+  }
+
+  /* Pages duplicated from Site content (FR-CMS-06). */
+  @Get('site-pages')
+  @RequirePermissions('cms.manage')
+  listSitePages(): Promise<SitePageSummaryView[]> {
+    return this.sitePages.list();
+  }
+
+  @Get('site-pages/:id')
+  @RequirePermissions('cms.manage')
+  getSitePage(@Param('id') id: string): Promise<SitePageView> {
+    return this.sitePages.get(id);
+  }
+
+  @Post('site-pages')
+  @RequirePermissions('cms.publish')
+  @ApiZodBody(SitePageCreateDto)
+  createSitePage(
+    @Body() dto: SitePageCreateDto,
+    @CurrentUser() user: AuthUser,
+    @ReqContext() ctx: AuditContext,
+  ): Promise<SitePageView> {
+    return this.sitePages.create(dto, user, ctx);
+  }
+
+  @Put('site-pages/:id')
+  @RequirePermissions('cms.publish')
+  @ApiZodBody(SitePageUpdateDto)
+  updateSitePage(
+    @Param('id') id: string,
+    @Body() dto: SitePageUpdateDto,
+    @Headers('if-match') ifMatch: string | undefined,
+    @CurrentUser() user: AuthUser,
+    @ReqContext() ctx: AuditContext,
+  ): Promise<SitePageView> {
+    return this.sitePages.update(id, dto, parseIfMatch(ifMatch), user, ctx);
+  }
+
+  @Delete('site-pages/:id')
+  @HttpCode(204)
+  @RequirePermissions('cms.publish')
+  deleteSitePage(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @ReqContext() ctx: AuditContext,
+  ): Promise<void> {
+    return this.sitePages.remove(id, user, ctx);
   }
 
   @Get('pages')
@@ -453,11 +521,12 @@ export class CmsAdminController {
       { name: CMS_MENU_MODEL, schema: cmsMenuMongooseSchema },
       { name: CMS_MEDIA_MODEL, schema: cmsMediaSchema },
       { name: CMS_SITE_CONTENT_MODEL, schema: cmsSiteContentSchema },
+      { name: CMS_SITE_PAGE_MODEL, schema: cmsSitePageSchema },
       { name: CMS_SITE_SCRIPTS_MODEL, schema: cmsSiteScriptsSchema },
     ]),
   ],
   controllers: [CmsPublicController, CmsAdminController],
-  providers: [CmsService, CmsMediaService, SiteContentService, SiteScriptsService],
+  providers: [CmsService, CmsMediaService, SiteContentService, SitePagesService, SiteScriptsService],
   exports: [CmsService, CmsMediaService, SiteScriptsService],
 })
 export class CmsModule {}

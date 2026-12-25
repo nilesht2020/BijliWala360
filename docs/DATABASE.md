@@ -953,6 +953,7 @@ This is what was built for §15.2 (geography part) and §15.6. All collections h
 | `cms_page_versions` | `pageId`, `publishNo`, `title`, `seo`, `blocks[]`, `publishedAt`, `publishedBy` (immutable) | U `{pageId, publishNo:-1}` |
 | `cms_menus` | `key` (HEADER, FOOTER, FOOTER_LEGAL), `items[{label, href, children[{label, href}]}]`, `updatedBy`, `version` | U `{key}` |
 | `cms_site_content` | `key` (`header-footer`, `privacy-policy`, `terms-and-conditions`, `refund-policy`, `blog`), `data` (the key's whole content, checked against its schema in `packages/contracts/src/site-content.ts`; rich text sanitised), `updatedBy`, `version` (starts at 1; no row means the starting text) | U `{key}` |
+| `cms_site_pages` | pages duplicated from Site content (FR-CMS-06): `template` (the Site content key whose design it uses), `name`, `slug`, `data`, `published` (default false), `updatedBy`, `version` | U `{slug}` |
 | `cms_site_scripts` | One row: `key` (`site`), `scripts` (`header`, `body`, `footer`, each `{enabled, code}`), `version`, `updatedBy` | U `{key}` |
 | `cms_media` | `storageKey` (`quarantine/<id>` then `public/<id>`), `status` (PENDING_UPLOAD, CHECKING, READY, REJECTED), `fileName`, `mimeType`, `fileSize`, `width`, `height`, `sha256`, `alt`, `tags[]`, `rejectionReason?`, `uploadedBy` | `{tags}`, `{status, createdAt:-1}` |
 | `push_subscriptions` | `userId`, `endpoint`, `keys {p256dh, auth}`, `userAgent?`, `lastSeenAt`, `failures` | U `{endpoint}`, `{userId}` |

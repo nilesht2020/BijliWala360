@@ -152,6 +152,21 @@ alt text is in the Catalogue editor, under the image.
 head; other pages do not have it. Clearing the field removes the tag. (Google does not rank by this
 tag; use the same words in the title, description and headings.)
 
+### A2e. Duplicate a page to make a new one
+
+1. On the **Site content** list click **Duplicate** beside **Electrical services**. Enter a
+   **Page name** such as `Electricians in Pune`; the **Page address** follows it. Click **Create page**.
+2. The new page's editor opens. Change some words and an image, click **Save changes**, then
+   **Preview**.
+3. Tick **Show this page on the website** and save. Open its address in the private window.
+4. To link to it, add its address (for example `/electricians-in-pune`) under **Menus**.
+
+**Expected:** the copy starts **Hidden** (visitors see "Page not found"; the preview works only for
+signed-in website editors). Once shown it has the original's design with its own words, search title
+and keywords, and is in `/sitemap.xml`. The original page is unchanged. An address already in use, or
+under `/services`, `/blog` or a portal, is refused. The **Duplicated pages** list has **Edit**,
+**Duplicate** and **Delete**. Header & footer and Blog cannot be duplicated.
+
 ### A3. Remove a list item and blank a field
 
 1. Edit **About** again; remove the list item you added (the **Remove** button beside it).
@@ -558,6 +573,7 @@ type (e.g. PDF) is refused with a clear message.
 - **Designed page layouts are fixed** — sections and their order cannot be changed in Site
   content, only words, images, lists and links.
 - **A service page image can be changed but not cleared** in the Catalogue editor.
+- **Changing a duplicated page's address does not redirect** the old one.
 - **Electrical** is edited in Site content, not the Catalogue.
 - Changes can take **up to a minute** to show because of caching.
 

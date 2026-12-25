@@ -737,6 +737,94 @@ describe('admin website (FR-CMS-01..03)', () => {
     expect(body.howWeWork.pillars[4]).toEqual({ title: '', text: '', icon: 'shield' });
   });
 
+  it('duplicates a page into a hidden copy, then edits and publishes it', async () => {
+    me = admin(['cms.manage', 'cms.publish']);
+    tokenStore.set('at');
+    let page: Record<string, unknown> | null = null;
+    server.use(
+      mswHttp.get(`${base}/admin/cms/site-content`, () =>
+        ok([
+          { key: 'header-footer', label: 'Header & footer', customised: false, version: 0 },
+          { key: 'about', label: 'About', path: '/about', customised: false, version: 0 },
+        ]),
+      ),
+      mswHttp.get(`${base}/admin/cms/site-pages`, () => ok(page ? [page] : [])),
+      mswHttp.get(`${base}/admin/cms/site-pages/:id`, () => ok(page)),
+      mswHttp.post(`${base}/admin/cms/site-pages`, async ({ request }) => {
+        await record(request, '/site-pages');
+        const body = seen.at(-1)!.body as { slug: string };
+        page = {
+          ...body,
+          id: 'p1',
+          path: `/${body.slug}`,
+          published: false,
+          version: 1,
+          updatedAt: '2026-12-25T10:00:00.000Z',
+        };
+        return ok(page);
+      }),
+      mswHttp.put(`${base}/admin/cms/site-pages/:id`, async ({ request }) => {
+        await record(request, '/site-pages/p1');
+        page = { ...page, ...(seen.at(-1)!.body as object), version: 2 };
+        return ok(page);
+      }),
+    );
+    renderAt('/admin/website/content');
+    await userEvent.click(await screen.findByRole('button', { name: 'Duplicate About' }, { timeout: 5000 }));
+    // The header and footer are not a page.
+    expect(screen.queryByLabelText('Duplicate Header & footer')).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Page name'), 'About Pune');
+    expect(screen.getByLabelText('Page address')).toHaveValue('about-pune');
+    await userEvent.click(screen.getByRole('button', { name: 'Create page' }));
+
+    const show = await screen.findByLabelText('Show this page on the website', {}, { timeout: 5000 });
+    expect(show).not.toBeChecked();
+    expect(screen.getByText('Preview').closest('a')).toHaveAttribute('href', '/preview/p1');
+    // A full copy of the original's words, with its own search title.
+    expect(seen.find((s) => s.path === '/site-pages')?.body).toMatchObject({
+      template: 'about',
+      name: 'About Pune',
+      slug: 'about-pune',
+      data: { seo: { title: 'About Pune' }, hero: { title: 'About **BijliWala360**' } },
+    });
+
+    await userEvent.click(show);
+    await userEvent.click(screen.getByText('Save changes'));
+    expect(await screen.findByText(/Saved\. The site shows the changes/)).toBeInTheDocument();
+    const save = seen.find((s) => s.path === '/site-pages/p1');
+    expect(save?.headers['if-match']).toBe('1');
+    expect(save?.body).toMatchObject({ published: true, slug: 'about-pune' });
+    expect(screen.getByText('View page').closest('a')).toHaveAttribute('href', '/about-pune');
+  });
+
+  it('shows a duplicated page to visitors with the design of the original', async () => {
+    server.use(
+      mswHttp.get(`${base}/public/site-page`, ({ request }) =>
+        ok({
+          page:
+            new URL(request.url).searchParams.get('path') === '/about-pune'
+              ? {
+                  template: 'about',
+                  slug: 'about-pune',
+                  data: { seo: { title: 'About Pune' }, hero: { title: 'Crews in Pune' } },
+                }
+              : null,
+        }),
+      ),
+    );
+    renderAt('/about-pune');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Crews in Pune' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'How we work' })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toContain('About Pune'));
+  });
+
+  it('keeps the preview of hidden pages from visitors', async () => {
+    renderAt('/preview/p1');
+    expect(await screen.findByText(/page not found/i, {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+
   it('refuses an unsafe link on a designed page before saving', async () => {
     me = admin(['cms.manage', 'cms.publish']);
     tokenStore.set('at');

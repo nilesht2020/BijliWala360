@@ -140,6 +140,7 @@ export function buildRobots(baseUrl: string): string {
     'Disallow: /login',
     'Disallow: /forgot-password',
     'Disallow: /reset-password',
+    'Disallow: /preview',
     '',
     `Sitemap: ${baseUrl}/sitemap.xml`,
     '',

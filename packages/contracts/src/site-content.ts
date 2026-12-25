@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { cmsHrefSchema, isSafeHref, sanitizeRichText } from './cms';
+import { cmsHrefSchema, cmsSlugSchema, isSafeHref, sanitizeRichText } from './cms';
 
 /* ================================================================ site content (SRS §18.4, FR-CMS-04)
  *
@@ -400,4 +400,56 @@ export interface SiteContentSummaryView {
   customised: boolean;
   version: number;
   updatedAt?: string;
+}
+
+/* ---------------------------------------------------------------- duplicated pages (FR-CMS-06) */
+
+/**
+ * Site content that can be duplicated into a new page with its own address. The header and footer are
+ * not a page, and blog articles open under /blog, so those two stay single.
+ */
+export type SitePageTemplate = Exclude<SiteContentKey, 'header-footer' | 'blog'>;
+export const SITE_PAGE_TEMPLATES = SITE_CONTENT_KEYS.filter(
+  (k): k is SitePageTemplate => k !== 'header-footer' && k !== 'blog',
+);
+export function isSitePageTemplate(key: string): key is SitePageTemplate {
+  return (SITE_PAGE_TEMPLATES as readonly string[]).includes(key);
+}
+
+const sitePageFields = {
+  /** Name in the admin list. */
+  name: req(80),
+  slug: cmsSlugSchema,
+  /** The page's whole content, checked against the schema of the page it was duplicated from. */
+  data: z.unknown(),
+};
+export const sitePageCreateSchema = z
+  .object({
+    template: z.enum(SITE_PAGE_TEMPLATES as [SitePageTemplate, ...SitePageTemplate[]]),
+    ...sitePageFields,
+  })
+  .strict();
+export type SitePageCreateInput = z.infer<typeof sitePageCreateSchema>;
+export const sitePageUpdateSchema = z.object({ ...sitePageFields, published: z.boolean() }).strict();
+export type SitePageUpdateInput = z.infer<typeof sitePageUpdateSchema>;
+
+/** What a visitor gets for a duplicated page: the design to use and its content. */
+export interface PublicSitePage {
+  template: SitePageTemplate;
+  slug: string;
+  data: SiteContentMap[SitePageTemplate];
+}
+export interface SitePageSummaryView {
+  id: string;
+  template: SitePageTemplate;
+  name: string;
+  slug: string;
+  path: string;
+  /** Hidden pages open only in the admin preview. */
+  published: boolean;
+  version: number;
+  updatedAt: string;
+}
+export interface SitePageView extends SitePageSummaryView {
+  data: SiteContentMap[SitePageTemplate];
 }

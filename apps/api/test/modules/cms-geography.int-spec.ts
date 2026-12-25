@@ -488,6 +488,80 @@ describe('Geography masters and CMS', () => {
       expect(lib.body.data.map((m: { id: string }) => m.id)).toContain(mediaId);
     });
 
+    it('duplicates a site content page: hidden first, then published at its own address', async () => {
+      const cms = t.app.get(CmsService);
+      const data = {
+        seo: { title: 'Pune electricians', description: 'Crews in Pune', keywords: 'electrician pune' },
+        hero: { title: 'Electricians in **Pune**' },
+      };
+      const body = { template: 'electrical-services', name: 'Pune', slug: 'electricians-pune', data };
+      const post = (b: object, token = publisher) =>
+        t.http().post(api('/admin/cms/site-pages')).set(bearer(token)).send(b);
+      const publicPage = async (path: string) =>
+        (await t.http().get(api('/public/site-page')).query({ path }).expect(200)).body.data.page;
+
+      await post(body, editor).expect(403);
+      const made = (await post(body).expect(201)).body.data;
+      expect(made).toMatchObject({ published: false, path: '/electricians-pune', version: 1, data });
+      expect(await publicPage('/electricians-pune')).toBeNull();
+      expect(await cms.sitemapXml()).not.toContain('electricians-pune');
+
+      // Addresses of the site's own pages, portals and other pages are refused.
+      for (const slug of ['about', 'home', 'electricians-pune']) {
+        const r = await post({ ...body, slug }).expect(409);
+        expect(r.body.error.code).toBe('SLUG_TAKEN');
+      }
+      for (const slug of ['admin/x', 'preview', 'services/solar', 'blog/x', 'Bad Slug'])
+        await post({ ...body, slug }).expect(400);
+      await post({ ...body, slug: 'x', template: 'blog' }).expect(400);
+      await post({ ...body, slug: 'x', data: { href: 'javascript:alert(1)' } }).expect(400);
+      // The page builder cannot take the address either.
+      const cmsPage = await t
+        .http()
+        .post(api('/admin/cms/pages'))
+        .set(bearer(editor))
+        .send({ slug: 'electricians-pune', type: 'STATIC', title: 'Clash', blocks: [] })
+        .expect(409);
+      expect(cmsPage.body.error.code).toBe('SLUG_TAKEN');
+
+      const save = (version: number, slug = 'pune/electricians') =>
+        t
+          .http()
+          .put(api(`/admin/cms/site-pages/${made.id}`))
+          .set(bearer(publisher))
+          .set('If-Match', String(version))
+          .send({ name: 'Pune', slug, published: true, data });
+      expect((await save(1).expect(200)).body.data).toMatchObject({ published: true, version: 2 });
+      await save(1).expect(409); // stale
+      await save(2, 'about').expect(409); // taken
+      expect(await publicPage('/pune/electricians')).toEqual({
+        template: 'electrical-services',
+        slug: 'pune/electricians',
+        data,
+      });
+      expect(await publicPage('/electricians-pune')).toBeNull();
+      expect(await cms.sitemapXml()).toContain('/pune/electricians</loc>');
+      const snap = await cms.seoSnapshot('/pune/electricians');
+      expect(snap?.head).toContain('<title>Pune electricians');
+      expect(snap?.head).toContain('content="electrician pune"');
+      // The original is untouched.
+      expect(
+        (await t.http().get(api('/public/site-content/electrical-services')).expect(200)).body.data.data,
+      ).toBeNull();
+
+      const list = await t.http().get(api('/admin/cms/site-pages')).set(bearer(editor)).expect(200);
+      expect(list.body.data).toHaveLength(1);
+      const del = (token: string) =>
+        t
+          .http()
+          .delete(api(`/admin/cms/site-pages/${made.id}`))
+          .set(bearer(token));
+      await del(editor).expect(403);
+      await del(publisher).expect(204);
+      await del(publisher).expect(404);
+      expect(await publicPage('/pune/electricians')).toBeNull();
+    });
+
     it('edits menus with optimistic concurrency', async () => {
       const menu = await t.http().get(api('/admin/cms/menus/footer-legal')).set(bearer(editor)).expect(200);
       const items = [...menu.body.data.items, { label: 'Refunds', href: '/refund-policy', children: [] }];

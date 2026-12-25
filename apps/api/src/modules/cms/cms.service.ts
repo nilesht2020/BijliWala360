@@ -38,7 +38,9 @@ import { DomainError, NotFoundError } from '../../core/errors/domain-error';
 import { OutboxService } from '../../core/outbox/outbox.service';
 import { GeographyService } from '../geography/geography.module';
 import { CmsMediaService } from './media.service';
+import { RESERVED_SLUG_ROOTS } from './reserved-slugs';
 import { SiteContentService } from './site-content.service';
+import { SitePagesService } from './site-pages.service';
 import {
   CMS_MENU_MODEL,
   CMS_PAGE_MODEL,
@@ -56,27 +58,6 @@ import {
   renderHeadTags,
   type RenderContext,
 } from './seo-render';
-
-/**
- * First path segments that belong to the app and can never be CMS pages. Paths the web app builds in
- * code (/, /request-a-quote, /advertise, /become-a-provider, /services/:slug) are allowed on purpose:
- * a published CMS page there replaces the coded page.
- */
-export const RESERVED_SLUG_ROOTS = new Set([
-  'login',
-  'admin',
-  'app',
-  'company',
-  'provider',
-  'advertiser',
-  'api',
-  'health',
-  'forgot-password',
-  'reset-password',
-  'notifications',
-  'i',
-  'ad',
-]);
 
 const SNAPSHOT_TTL_MS = 60_000;
 
@@ -166,6 +147,7 @@ export class CmsService implements OnApplicationBootstrap {
     @InjectModel(CMS_MENU_MODEL) private readonly menus: Model<CmsMenuDoc>,
     private readonly media: CmsMediaService,
     private readonly content: SiteContentService,
+    private readonly sitePages: SitePagesService,
     private readonly geo: GeographyService,
     private readonly config: BusinessConfigService,
     private readonly audit: AuditService,
@@ -307,6 +289,7 @@ export class CmsService implements OnApplicationBootstrap {
 
   async create(input: CmsPageCreateInput, user: AuthUser, ctx: AuditContext): Promise<CmsPageView> {
     this.checkSlug(input.slug);
+    await this.sitePages.assertNoPageAt(input.slug);
     await this.checkLinks(input);
     const actor = new Types.ObjectId(user.id);
     try {
@@ -355,6 +338,7 @@ export class CmsService implements OnApplicationBootstrap {
           { field: 'slug' },
         ]);
       this.checkSlug(input.slug);
+      await this.sitePages.assertNoPageAt(input.slug);
     }
     await this.checkLinks(input);
     const set: Record<string, unknown> = { updatedBy: new Types.ObjectId(user.id) };
@@ -734,6 +718,7 @@ export class CmsService implements OnApplicationBootstrap {
     const entries = pages
       .filter((p) => !seoOf(p.published?.seo).noIndex)
       .map((p) => ({ path: cmsPagePath(p.slug), ...(p.publishedAt ? { lastmod: p.publishedAt } : {}) }));
+    entries.push(...(await this.sitePages.sitemapEntries()));
     const paths = new Set(entries.map((e) => e.path));
     // Pages built in code, and the catalogue's category pages.
     for (const path of ['/', '/request-a-quote', '/advertise', '/become-a-provider'])
@@ -774,7 +759,13 @@ export class CmsService implements OnApplicationBootstrap {
     const designed = DESIGNED_PAGE_BY_SLUG.get(slug);
     if (designed) {
       // The designed page owns this address: never serve a CMS page's text here.
-      value = await this.designedSnapshot(designed, slug);
+      value = await this.designedSnapshot((await this.content.get(designed)).data?.seo, slug);
+      this.snapshots.set(slug, { at: Date.now(), value });
+      return value;
+    }
+    const copy = await this.sitePages.publicAt(slug);
+    if (copy) {
+      value = await this.designedSnapshot((copy.data as { seo?: unknown }).seo, slug);
       this.snapshots.set(slug, { at: Date.now(), value });
       return value;
     }
@@ -846,10 +837,10 @@ export class CmsService implements OnApplicationBootstrap {
   }
 
   /** Head tags from a designed page's saved SEO text; null while it shows its starting text. */
-  private async designedSnapshot(key: DesignedPageKey, slug: string): Promise<SeoSnapshot | null> {
-    const seo = (await this.content.get(key)).data?.seo;
-    if (!seo || typeof seo !== 'object' || Array.isArray(seo) || typeof seo.title !== 'string' || !seo.title)
-      return null;
+  private async designedSnapshot(saved: unknown, slug: string): Promise<SeoSnapshot | null> {
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return null;
+    const seo = saved as { title?: unknown; description?: unknown; keywords?: unknown };
+    if (typeof seo.title !== 'string' || !seo.title) return null;
     const [siteSeo, baseUrl] = await Promise.all([
       this.config.get('site.seo'),
       this.config.get('site.publicBaseUrl'),

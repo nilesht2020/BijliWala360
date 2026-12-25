@@ -108,6 +108,9 @@ const BlogDetailPage = lazy(() => import('@/routes/public/blog-detail'));
 const cmsPages = () => import('@/routes/public/cms-page');
 const CmsRoute = lazy(() => cmsPages().then((m) => ({ default: m.CmsRoute })));
 const CmsOverride = lazy(() => cmsPages().then((m) => ({ default: m.CmsOverride })));
+const SitePagePreview = lazy(() =>
+  import('@/routes/public/site-page').then((m) => ({ default: m.SitePagePreview })),
+);
 const company = () => import('@/routes/company/pages');
 const CompanyHomePage = lazy(() => company().then((m) => ({ default: m.CompanyHomePage })));
 const SitesPage = lazy(() => company().then((m) => ({ default: m.SitesPage })));
@@ -176,6 +179,9 @@ const WebsiteScriptsPage = lazy(() =>
 const WebsiteMediaPage = lazy(() => website().then((m) => ({ default: m.WebsiteMediaPage })));
 const siteContent = () => import('@/routes/admin/site-content');
 const SiteContentListPage = lazy(() => siteContent().then((m) => ({ default: m.SiteContentListPage })));
+const SitePageEditorPage = lazy(() =>
+  import('@/routes/admin/site-page-editor').then((m) => ({ default: m.SitePageEditorPage })),
+);
 const SiteContentEditorPage = lazy(() => siteContent().then((m) => ({ default: m.SiteContentEditorPage })));
 const GeographyPage = lazy(() =>
   import('@/routes/admin/geography').then((m) => ({ default: m.GeographyPage })),
@@ -316,6 +322,7 @@ export const routes: RouteObject[] = [
         ),
       },
       // Every other public path is a CMS page (about, contact, locations/pune...) or "Page not found".
+      { path: 'preview/:id', element: withSuspense(<SitePagePreview />) },
       { path: '*', element: withSuspense(<CmsRoute />) },
     ],
   },
@@ -373,6 +380,7 @@ export const routes: RouteObject[] = [
       { path: 'website/media', element: withSuspense(<WebsiteMediaPage />) },
       { path: 'website/scripts', element: withSuspense(<WebsiteScriptsPage />) },
       { path: 'website/content', element: withSuspense(<SiteContentListPage />) },
+      { path: 'website/content/pages/:id', element: withSuspense(<SitePageEditorPage />) },
       { path: 'website/content/:key', element: withSuspense(<SiteContentEditorPage />) },
       { path: 'geography', element: withSuspense(<GeographyPage />) },
       { path: 'companies', element: withSuspense(<CompaniesPage />) },
