@@ -24,6 +24,7 @@ const PRIVATE_SEGMENTS = new Set([
   'forgot-password',
   'login',
   'notifications',
+  'preview',
   'provider',
   'reset-password',
 ]);

@@ -21,6 +21,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
+    // Requests a test does not mock must not reach a dev server on localhost:3000 (maybe on live data).
+    environmentOptions: { jsdom: { url: 'http://localhost:39999/' } },
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     // The first test in each file cold-loads lazy route chunks; under a full parallel run that

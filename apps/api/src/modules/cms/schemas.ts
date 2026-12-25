@@ -12,7 +12,9 @@ import {
   type CmsPageType,
   type CmsSeo,
   SITE_CONTENT_KEYS,
+  SITE_PAGE_TEMPLATES,
   type SiteContentKey,
+  type SitePageTemplate,
   type SiteScripts,
 } from '@bijliwala/contracts';
 
@@ -200,6 +202,34 @@ export const cmsSiteContentSchema = new Schema<CmsSiteContentDoc>(
   { ...base, collection: 'cms_site_content', minimize: false },
 );
 cmsSiteContentSchema.index({ key: 1 }, { unique: true });
+
+/** `cms_site_pages`: pages duplicated from Site content, each with its own address (FR-CMS-06). */
+export const CMS_SITE_PAGE_MODEL = 'CmsSitePage';
+export interface CmsSitePageDoc {
+  _id: Types.ObjectId;
+  template: SitePageTemplate;
+  name: string;
+  slug: string;
+  data: Record<string, unknown>;
+  published: boolean;
+  version: number;
+  updatedBy?: Types.ObjectId | null;
+  updatedAt: Date;
+}
+
+export const cmsSitePageSchema = new Schema<CmsSitePageDoc>(
+  {
+    template: { type: String, enum: SITE_PAGE_TEMPLATES, required: true },
+    name: { type: String, required: true },
+    slug: { type: String, required: true },
+    data: { type: Schema.Types.Mixed, required: true },
+    published: { type: Boolean, default: false },
+    version: { type: Number, default: 1 },
+    updatedBy: { type: Schema.Types.ObjectId, default: null },
+  },
+  { ...base, collection: 'cms_site_pages', minimize: false },
+);
+cmsSitePageSchema.index({ slug: 1 }, { unique: true });
 
 /** `cms_site_scripts`: the header, body and footer scripts of the public site (a single row). */
 export const CMS_SITE_SCRIPTS_MODEL = 'CmsSiteScripts';

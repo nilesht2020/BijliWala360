@@ -3,6 +3,8 @@ import { useLocation, useParams } from 'react-router-dom';
 import { CmsPageView } from '@/components/cms/blocks';
 import { Skeleton } from '@/components/ui/primitives';
 import { useCmsPage } from '@/features/cms/api';
+import { usePublicSitePage } from '@/features/cms/site-content';
+import { SitePageCopy } from '@/routes/public/site-page';
 import { NotFoundPage } from '@/routes/public/simple-pages';
 
 function PageSkeleton() {
@@ -15,11 +17,13 @@ function PageSkeleton() {
   );
 }
 
-/** Any site path without a coded route: the published CMS page there, or "Page not found". */
+/** Any site path without a coded route: the duplicated or CMS page published there, or "Page not found". */
 export function CmsRoute() {
   const { pathname } = useLocation();
+  const copy = usePublicSitePage(pathname);
   const page = useCmsPage(pathname);
-  if (page.isLoading) return <PageSkeleton />;
+  if (copy.data) return <SitePageCopy key={copy.data.slug} page={copy.data} />;
+  if (copy.isLoading || page.isLoading) return <PageSkeleton />;
   if (!page.data) return <NotFoundPage />;
   return <CmsPageView page={page.data} />;
 }

@@ -6,6 +6,7 @@ import {
   SITE_CONTENT_SCHEMAS,
   isDesignedPageKey,
   isSiteContentKey,
+  isSitePageTemplate,
   type BlogContent,
   type BlogPostContent,
   type HeaderFooterContent,
@@ -48,6 +49,7 @@ import {
 } from '@/features/cms/site-content';
 import type { ApiError } from '@/lib/api-client';
 import { formatDateTime } from '@/lib/format';
+import { DuplicateButton, SitePagesCard } from './site-pages';
 import { WebsiteTabs } from './website';
 
 /* ------------------------------------------------------------------ list */
@@ -58,11 +60,12 @@ import { WebsiteTabs } from './website';
  */
 export function SiteContentListPage() {
   const list = useSiteContentList();
+  const canPublish = useCan('cms.publish');
   return (
     <>
       <PageHeader
         title="Website"
-        description="Edit the words of the header, footer and every designed page of the public site."
+        description="Edit the header, footer and every designed page of the public site, or duplicate a page to make a new one."
       />
       <WebsiteTabs />
       {list.isLoading ? (
@@ -88,11 +91,15 @@ export function SiteContentListPage() {
                     <Pencil /> Edit
                   </Link>
                 </Button>
+                {isSitePageTemplate(row.key) && canPublish && (
+                  <DuplicateButton source={{ template: row.key, name: row.label }} />
+                )}
               </li>
             ))}
           </ul>
         </Card>
       )}
+      <SitePagesCard />
     </>
   );
 }
@@ -156,13 +163,45 @@ function EditorLoader<K extends SiteContentKey>({ contentKey }: { contentKey: K 
   );
 }
 
-function issuesOf(error: { issues: Array<{ path: PropertyKey[]; message: string }> }): string[] {
+export function issuesOf(error: { issues: Array<{ path: PropertyKey[]; message: string }> }): string[] {
   return error.issues
     .slice(0, 8)
     .map(
       (i) =>
         `${i.path.map((p) => (typeof p === 'number' ? p + 1 : String(p))).join(' › ') || 'Content'}: ${i.message}`,
     );
+}
+
+/** The form for a key's whole content: also used for pages duplicated from it. */
+export function ContentForm<K extends SiteContentKey>({
+  contentKey: key,
+  value,
+  onChange,
+}: {
+  contentKey: K;
+  value: SiteContentMap[K];
+  onChange: (v: SiteContentMap[K]) => void;
+}) {
+  const set = (v: SiteContentMap[SiteContentKey]) => onChange(v as SiteContentMap[K]);
+  if (isDesignedPageKey(key))
+    return (
+      <PageTextForm
+        defaults={SITE_CONTENT_DEFAULTS[key]}
+        value={value as PageTextContent}
+        onChange={set}
+        choices={DESIGNED_PAGE_CHOICES[key] ?? {}}
+      />
+    );
+  switch (key) {
+    case 'header-footer':
+      return <HeaderFooterForm value={value as HeaderFooterContent} onChange={set} />;
+    case 'blog':
+      return <BlogForm value={value as BlogContent} onChange={set} />;
+    case 'refund-policy':
+      return <RefundForm value={value as RefundPolicyContent} onChange={set} />;
+    default:
+      return <LegalForm value={value as LegalPageContent} onChange={set} />;
+  }
 }
 
 function Editor<K extends SiteContentKey>({
@@ -196,40 +235,6 @@ function Editor<K extends SiteContentKey>({
     );
   };
 
-  const form = (() => {
-    if (isDesignedPageKey(key))
-      return (
-        <PageTextForm
-          defaults={SITE_CONTENT_DEFAULTS[key]}
-          value={draft as PageTextContent}
-          onChange={(v) => setDraft(v as SiteContentMap[K])}
-          choices={DESIGNED_PAGE_CHOICES[key] ?? {}}
-        />
-      );
-    switch (key) {
-      case 'header-footer':
-        return (
-          <HeaderFooterForm
-            value={draft as HeaderFooterContent}
-            onChange={(v) => setDraft(v as SiteContentMap[K])}
-          />
-        );
-      case 'blog':
-        return <BlogForm value={draft as BlogContent} onChange={(v) => setDraft(v as SiteContentMap[K])} />;
-      case 'refund-policy':
-        return (
-          <RefundForm
-            value={draft as RefundPolicyContent}
-            onChange={(v) => setDraft(v as SiteContentMap[K])}
-          />
-        );
-      default:
-        return (
-          <LegalForm value={draft as LegalPageContent} onChange={(v) => setDraft(v as SiteContentMap[K])} />
-        );
-    }
-  })();
-
   return (
     <div className="space-y-6 pb-24">
       {saved.data ? (
@@ -246,7 +251,7 @@ function Editor<K extends SiteContentKey>({
       {!canPublish && (
         <Alert>You can view this content, but saving needs the “publish website pages” permission.</Alert>
       )}
-      {form}
+      <ContentForm contentKey={key} value={draft} onChange={setDraft} />
       <div className="sticky bottom-0 z-10 -mx-1 space-y-3 border-t bg-background/95 px-1 py-3 backdrop-blur">
         {errors.length > 0 && (
           <Alert>
