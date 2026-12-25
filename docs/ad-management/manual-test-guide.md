@@ -65,7 +65,7 @@ Times are **Indian Standard Time (IST)**. Money is in rupees, and GST is added o
 
 | Who | Where | How |
 |---|---|---|
-| Staff | `/admin/login` | Email and password, then the authenticator code. On local and test servers the code is `123456`. |
+| Staff | `/admin/login` | Email and password, then the code from your authenticator app. |
 | Advertisers | `/login/advertiser` (or `/login`, then choose **An advertiser**) | Mobile number, then the one-time code. On local and test servers the code is `123456`. |
 
 Use a **fresh mobile number** for each new advertiser account. The account type cannot be changed later.

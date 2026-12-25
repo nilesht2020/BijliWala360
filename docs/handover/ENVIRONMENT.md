@@ -40,7 +40,7 @@ environment variables: they live in Admin › Settings.
 | `REFRESH_TTL_DAYS` | Default `30`. |
 | `FIELD_ENCRYPTION_KEYS` | Versioned base64 32-byte keys, `1:<key>`; the highest version encrypts new data. **To rotate, append `2:<new key>` and keep `1:` forever**; removing a key makes data encrypted with it unreadable (bank and ID numbers). Generate with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. |
 | `HASH_PEPPER` | At least 32 characters. Used for searchable hashes of mobiles and ID numbers. **Never change it after launch**: sign-in by mobile and duplicate checks would stop matching. |
-| `ALLOW_DEV_AUTH_IN_PRODUCTION`, `DEV_FIXED_OTP`, `DEV_FIXED_TOTP`, `DEV_SKIP_ADMIN_MFA` | Testing shortcuts. **Must be absent in production** (`launch:check` blocks them). |
+| `ALLOW_DEV_AUTH_IN_PRODUCTION`, `DEV_FIXED_OTP`, `DEV_SKIP_ADMIN_MFA` | Testing shortcuts. **Must be absent in production** (`launch:check` blocks them). |
 | `DEV_ADMIN_EMAIL`, `DEV_ADMIN_PASSWORD`, `DEV_VERIFIER_EMAIL`, `DEV_VERIFIER_PASSWORD` | Local development seeds only. Absent in production. |
 
 ## Files

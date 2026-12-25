@@ -23,13 +23,11 @@ export function launchReadiness(env: Env): LaunchFinding[] {
 
   if (env.NODE_ENV !== 'production') blocker('NODE_ENV', 'NODE_ENV must be "production".');
 
-  const shortcuts = (['DEV_FIXED_OTP', 'DEV_FIXED_TOTP', 'DEV_SKIP_ADMIN_MFA'] as const).filter(
-    (k) => env[k],
-  );
+  const shortcuts = (['DEV_FIXED_OTP', 'DEV_SKIP_ADMIN_MFA'] as const).filter((k) => env[k]);
   if (shortcuts.length)
     blocker(
       'TEST_SIGN_IN',
-      `Test sign-in shortcuts are set (${shortcuts.join(', ')}): anyone can sign in with the fixed codes. Remove them.`,
+      `Test sign-in shortcuts are set (${shortcuts.join(', ')}): sign-in checks can be bypassed. Remove them.`,
     );
   if (env.ALLOW_DEV_AUTH_IN_PRODUCTION)
     blocker('ALLOW_DEV_AUTH', 'ALLOW_DEV_AUTH_IN_PRODUCTION must be removed (or false).');

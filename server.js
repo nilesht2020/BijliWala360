@@ -114,10 +114,10 @@ async function start() {
   const port = config.env.PORT;
   await app.listen(port);
   console.log(`Bijli Wala running on http://localhost:${port}`);
-  const devAuth = ['DEV_FIXED_OTP', 'DEV_FIXED_TOTP', 'DEV_SKIP_ADMIN_MFA'].filter((k) => config.env[k]);
+  const devAuth = ['DEV_FIXED_OTP', 'DEV_SKIP_ADMIN_MFA'].filter((k) => config.env[k]);
   if (config.devAuthAllowed && devAuth.length) {
     console.warn(
-      `WARNING: test sign-in shortcuts are ON (${devAuth.join(', ')}). Anyone can sign in with the fixed codes. Remove them before real users arrive.`,
+      `WARNING: test sign-in shortcuts are ON (${devAuth.join(', ')}). Sign-in checks can be bypassed. Remove them before real users arrive.`,
     );
   }
 }
