@@ -34,10 +34,10 @@ export function launchReadiness(env: Env): LaunchFinding[] {
   if (env.ALLOW_DEV_AUTH_IN_PRODUCTION)
     blocker('ALLOW_DEV_AUTH', 'ALLOW_DEV_AUTH_IN_PRODUCTION must be removed (or false).');
 
-  if (env.SMS_PROVIDER !== 'http')
+  if (env.SMS_PROVIDER === 'console')
     blocker(
       'SMS_CONSOLE',
-      'SMS_PROVIDER is "console": sign-in codes are never delivered. Use the DLT gateway (http).',
+      'SMS_PROVIDER is "console": sign-in codes are never delivered. Use a real gateway (anksms or http).',
     );
   if (env.WHATSAPP_PROVIDER !== 'meta')
     warning('WHATSAPP_CONSOLE', 'WHATSAPP_PROVIDER is "console": WhatsApp messages are only logged.');
@@ -45,6 +45,11 @@ export function launchReadiness(env: Env): LaunchFinding[] {
     warning(
       'EMAIL_CONSOLE',
       'EMAIL_PROVIDER is "console": emails (admin invites, receipts) are only logged.',
+    );
+  if (env.SMS_PROVIDER === 'anksms' && env.ANK_SMS_BASE_URL.startsWith('http:'))
+    warning(
+      'SMS_NOT_ENCRYPTED',
+      'ANK_SMS_BASE_URL is http: the SMS password and sign-in codes travel unencrypted. Use https if ANK SMS offers it.',
     );
   if ((env.SMS_PROVIDER === 'http' || env.WHATSAPP_PROVIDER === 'meta') && !env.NOTIFICATION_WEBHOOK_TOKEN)
     warning(

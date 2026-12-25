@@ -208,7 +208,8 @@ export class NotificationsService implements OnModuleInit {
         continue;
       }
       const template = await this.templates.find(job.eventType, channel, user.userType);
-      if (!template) {
+      const unapproved = channel === 'SMS' && this.sms.needsDltTemplate && !template?.sms?.dltTemplateId;
+      if (!template || unapproved) {
         await skip('SKIPPED_NO_TEMPLATE');
         continue;
       }

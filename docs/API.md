@@ -102,6 +102,7 @@ Defined in `packages/contracts/permissions.ts`. ⓢ marks a permission that is a
 ## 3. Error Code Catalogue (422 unless noted)
 | Code | Meaning |
 |---|---|
+| `OTP_SEND_FAILED` (503) | The SMS gateway did not accept the sign-in code; no code is pending and the user can ask again |
 | `OTP_INVALID`, `OTP_EXPIRED`, `OTP_ATTEMPTS_EXCEEDED`, `OTP_RESEND_COOLDOWN` (429) | OTP failures |
 | `ACCOUNT_LOCKED` (423), `MFA_REQUIRED` (401), `MFA_INVALID` | Login failures |
 | `REFRESH_TOKEN_REUSED` (401) | The token family was revoked |
