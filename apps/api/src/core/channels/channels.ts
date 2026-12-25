@@ -1,10 +1,10 @@
 import { Global, Injectable, Logger, Module, Optional } from '@nestjs/common';
 import { AppConfig } from '../config/app-config';
-import { HttpSmsProvider, MetaWhatsAppProvider, SmtpEmailProvider } from './providers';
+import { AnkSmsProvider, HttpSmsProvider, MetaWhatsAppProvider, SmtpEmailProvider } from './providers';
 
 /**
  * Provider-agnostic channel adapters (SRS §11.3-11.4, ARCHITECTURE T-15). The environment picks
- * the implementation (Phase 9): SMS_PROVIDER=http (any DLT gateway), WHATSAPP_PROVIDER=meta
+ * the implementation (Phase 9): SMS_PROVIDER=anksms or http (any DLT gateway), WHATSAPP_PROVIDER=meta
  * (WhatsApp Cloud API), EMAIL_PROVIDER=smtp. The console adapters are the default everywhere else.
  */
 export interface SendResult {
@@ -31,6 +31,8 @@ export interface EmailMessage {
 }
 
 export interface SmsProvider {
+  /** The gateway rejects text without an approved DLT template: such notifications are skipped. */
+  readonly needsDltTemplate?: boolean;
   send(message: SmsMessage): Promise<SendResult>;
 }
 export interface WhatsAppProvider {
@@ -121,6 +123,15 @@ export class ConsoleEmailProvider implements EmailProvider {
       inject: [AppConfig, ConsoleSmsProvider],
       useFactory: (config: AppConfig, fallback: ConsoleSmsProvider): SmsProvider => {
         const env = config.env;
+        if (env.SMS_PROVIDER === 'anksms')
+          return new AnkSmsProvider({
+            url: env.ANK_SMS_BASE_URL,
+            user: env.ANK_SMS_USER ?? '',
+            password: env.ANK_SMS_PASSWORD ?? '',
+            sender: env.ANK_SMS_SENDER_ID ?? '',
+            ...(env.ANK_SMS_ENTITY_ID ? { entityId: env.ANK_SMS_ENTITY_ID } : {}),
+            ...(env.ANK_SMS_ROUTE ? { route: env.ANK_SMS_ROUTE } : {}),
+          });
         return env.SMS_PROVIDER === 'http' && env.SMS_HTTP_URL
           ? new HttpSmsProvider({
               urlTemplate: env.SMS_HTTP_URL,

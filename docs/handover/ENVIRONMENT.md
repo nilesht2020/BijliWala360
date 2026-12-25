@@ -57,11 +57,15 @@ environment variables: they live in Admin › Settings.
 
 | Variable | Default | Notes |
 | --- | --- | --- |
-| `SMS_PROVIDER` | `console` | `http` in production (console only logs, so sign-in codes never arrive). |
+| `SMS_PROVIDER` | `console` | `anksms` or `http` in production (console only logs, so sign-in codes never arrive). |
 | `SMS_HTTP_URL` | | Gateway URL template with `{to}`, `{message}`, `{templateId}`, `{sender}`. See [INTEGRATIONS.md](INTEGRATIONS.md#sms-dlt). |
 | `SMS_HTTP_METHOD` | `GET` | `GET` or `POST` (form body). |
 | `SMS_SENDER_ID` | `BIJLWL` | DLT-registered header (max 11). |
 | `SMS_HTTP_ID_FIELD` | | Dotted path of the message id in the gateway reply. |
+| `ANK_SMS_USER`, `ANK_SMS_PASSWORD`, `ANK_SMS_SENDER_ID` | | ANK SMS login and DLT header. Needed with `SMS_PROVIDER=anksms`. |
+| `ANK_SMS_TEMPLATE` | | Sign-in text exactly as approved on DLT, with `{otp}` where the code goes. |
+| `ANK_SMS_BASE_URL` | ANK SMS send address | Use an `https` address if ANK SMS provides one: over `http` the password and codes travel unencrypted. |
+| `ANK_SMS_TEMPLATE_ID`, `ANK_SMS_ENTITY_ID`, `ANK_SMS_ROUTE` | | Optional: DLT template id, DLT entity id, route number. |
 | `WHATSAPP_PROVIDER` | `console` | `meta` for the WhatsApp Cloud API. |
 | `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN` | | From Meta Business Manager (use a permanent system-user token). |
 | `WHATSAPP_API_VERSION` | `v21.0` | Graph API version. |

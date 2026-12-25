@@ -1,11 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Types, type Model } from 'mongoose';
 import { timingSafeEqual } from 'node:crypto';
 import type { OtpChallengeResponse } from '@bijliwala/contracts';
 import { BusinessConfigService } from '../../core/business-config/business-config.service';
 import { AppConfig } from '../../core/config/app-config';
-import { SMS_PROVIDER, type SmsProvider } from '../../core/channels/channels';
+import { mask, SMS_PROVIDER, type SmsMessage, type SmsProvider } from '../../core/channels/channels';
 import { FieldCrypto } from '../../core/crypto/field-crypto';
 import { DomainError } from '../../core/errors/domain-error';
 import { generateNumericOtp } from './domain/totp';
@@ -20,6 +20,8 @@ const INVALID_CHALLENGE = 'This code has expired. Request a new one.';
  */
 @Injectable()
 export class OtpService {
+  private readonly logger = new Logger(OtpService.name);
+
   constructor(
     @InjectModel(OTP_CHALLENGE_MODEL) private readonly challenges: Model<OtpChallengeDoc>,
     @Inject(SMS_PROVIDER) private readonly sms: SmsProvider,
@@ -28,9 +30,14 @@ export class OtpService {
     private readonly app: AppConfig,
   ) {}
 
-  /** Fixed development code (DEV_FIXED_OTP); refused in production unless ALLOW_DEV_AUTH_IN_PRODUCTION. */
+  /**
+   * Fixed development code (DEV_FIXED_OTP); refused in production unless ALLOW_DEV_AUTH_IN_PRODUCTION.
+   * Never used once a real SMS gateway is set: everyone then gets a random code by SMS.
+   */
   private get fixedCode(): string | undefined {
-    return this.app.devAuthAllowed ? this.app.env.DEV_FIXED_OTP : undefined;
+    return this.app.devAuthAllowed && this.app.env.SMS_PROVIDER === 'console'
+      ? this.app.env.DEV_FIXED_OTP
+      : undefined;
   }
 
   private hashCode(mobile: string, code: string): string {
@@ -85,13 +92,17 @@ export class OtpService {
     });
 
     try {
-      await this.sms.send({
-        to: mobile,
-        body: `${code} is your BijliWala360 verification code. It expires in ${Math.round(ttl / 60)} minutes. Do not share it with anyone.`,
-      });
+      await this.sms.send(this.message(mobile, code, ttl));
     } catch (err) {
       await this.challenges.deleteOne({ _id: challenge._id });
-      throw err;
+      this.logger.error(
+        { mobile: mask(mobile), err: err instanceof Error ? err.message : String(err) },
+        'Sign-in code could not be sent',
+      );
+      throw new DomainError(
+        'OTP_SEND_FAILED',
+        'We could not send the code by SMS. Please try again in a few minutes.',
+      );
     }
 
     return {
@@ -99,6 +110,21 @@ export class OtpService {
       expiresInSec: ttl,
       resendAfterSec: cooldown,
       ...(this.fixedCode ? { devCode: this.fixedCode } : {}),
+    };
+  }
+
+  /** The sign-in SMS. ANK SMS only delivers the wording approved on DLT, so that comes from settings. */
+  private message(mobile: string, code: string, ttl: number): SmsMessage {
+    const env = this.app.env;
+    if (env.SMS_PROVIDER === 'anksms' && env.ANK_SMS_TEMPLATE)
+      return {
+        to: mobile,
+        body: env.ANK_SMS_TEMPLATE.replaceAll('{otp}', code),
+        ...(env.ANK_SMS_TEMPLATE_ID ? { dltTemplateId: env.ANK_SMS_TEMPLATE_ID } : {}),
+      };
+    return {
+      to: mobile,
+      body: `${code} is your BijliWala360 verification code. It expires in ${Math.round(ttl / 60)} minutes. Do not share it with anyone.`,
     };
   }
 

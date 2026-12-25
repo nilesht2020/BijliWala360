@@ -43,6 +43,10 @@ Indian commercial SMS must use DLT-registered templates and sender ids.
 3. Choose a gateway that accepts an HTTP send call (most Indian gateways do) and set `SMS_PROVIDER=http` and `SMS_HTTP_URL`, e.g. `https://api.gateway.in/send?apikey=KEY&to={to}&message={message}&dlt_template_id={templateId}&sender={sender}`. `{to}` is digits with country code and no `+`. Values are URL-encoded. With `SMS_HTTP_METHOD=POST` the same URL is called with POST.
 4. If the gateway returns a message id in JSON, set `SMS_HTTP_ID_FIELD` (e.g. `data.id`) so delivery receipts can be matched.
 
+**ANK SMS.** Set `SMS_PROVIDER=anksms` with the `ANK_SMS_*` variables (see [ENVIRONMENT.md](ENVIRONMENT.md)). Sign-in codes use `ANK_SMS_TEMPLATE`. Other notifications go by SMS only when their DLT template id is entered in Admin › Message templates; the rest are recorded as "no template" so no credits are spent on text the operator would reject.
+
+With a real gateway set, `DEV_FIXED_OTP` is ignored and every sign-in needs the code from the SMS. To go back, set `SMS_PROVIDER=console`.
+
 **Test.** Sign in with a real mobile number on staging; the code must arrive within 30 seconds.
 A failed send appears in the notification delivery log with the gateway's status.
 

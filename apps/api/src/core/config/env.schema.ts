@@ -82,13 +82,24 @@ export const envSchema = z.object({
    * SMS (Phase 9). `http`: any DLT gateway with an HTTP send URL. SMS_HTTP_URL is a template with
    * {to} (digits, country code, no +), {message}, {templateId} (DLT) and {sender}, each URL-encoded,
    * e.g. https://api.example.in/send?key=XXX&to={to}&text={message}&dlt={templateId}&from={sender}.
+   * `anksms`: ANK SMS (the ANK_SMS_* settings below).
    */
-  SMS_PROVIDER: z.enum(['console', 'http']).default('console'),
+  SMS_PROVIDER: z.enum(['console', 'http', 'anksms']).default('console'),
   SMS_HTTP_URL: z.string().url().optional(),
   SMS_HTTP_METHOD: z.enum(['GET', 'POST']).default('GET'),
   SMS_SENDER_ID: z.string().max(11).default('BIJLWL'),
   /** Dotted path of the message id in the gateway's JSON reply (e.g. "data.id"); optional. */
   SMS_HTTP_ID_FIELD: z.string().max(60).optional(),
+  ANK_SMS_BASE_URL: z.string().url().default('http://bulksms.anksms.com/api/mt/SendSMS'),
+  ANK_SMS_USER: z.string().optional(),
+  ANK_SMS_PASSWORD: z.string().optional(),
+  ANK_SMS_SENDER_ID: z.string().max(11).optional(),
+  /** Sign-in message exactly as approved on DLT, with {otp} where the code goes. */
+  ANK_SMS_TEMPLATE: z.string().max(500).optional(),
+  /** Optional: the DLT id of ANK_SMS_TEMPLATE, the DLT entity id, and the account's route number. */
+  ANK_SMS_TEMPLATE_ID: z.string().max(40).optional(),
+  ANK_SMS_ENTITY_ID: z.string().max(40).optional(),
+  ANK_SMS_ROUTE: z.string().max(10).optional(),
   /** WhatsApp (Phase 9). `meta`: WhatsApp Cloud API with approved templates. */
   WHATSAPP_PROVIDER: z.enum(['console', 'meta']).default('console'),
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
@@ -145,6 +156,12 @@ function productionGuards(env: Env): string[] {
 function channelGuards(env: Env): string[] {
   const problems: string[] = [];
   if (env.SMS_PROVIDER === 'http' && !env.SMS_HTTP_URL) problems.push('SMS_PROVIDER=http needs SMS_HTTP_URL');
+  if (env.SMS_PROVIDER === 'anksms') {
+    for (const k of ['ANK_SMS_USER', 'ANK_SMS_PASSWORD', 'ANK_SMS_SENDER_ID'] as const)
+      if (!env[k]) problems.push(`SMS_PROVIDER=anksms needs ${k}`);
+    if (!env.ANK_SMS_TEMPLATE?.includes('{otp}'))
+      problems.push('SMS_PROVIDER=anksms needs ANK_SMS_TEMPLATE with {otp} where the code goes');
+  }
   if (env.WHATSAPP_PROVIDER === 'meta' && (!env.WHATSAPP_PHONE_NUMBER_ID || !env.WHATSAPP_ACCESS_TOKEN))
     problems.push('WHATSAPP_PROVIDER=meta needs WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_ACCESS_TOKEN');
   if (env.EMAIL_PROVIDER === 'smtp' && !/^smtps?:\/\//.test(env.SMTP_URL ?? ''))

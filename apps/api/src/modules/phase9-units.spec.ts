@@ -6,6 +6,7 @@ import {
   buildMime,
   buildSmsUrl,
   encodeHeader,
+  AnkSmsProvider,
   HttpSmsProvider,
   MetaWhatsAppProvider,
   metaTemplateBody,
@@ -19,6 +20,7 @@ import {
   isValidPushKeys,
   vapidAuthorization,
 } from '../core/channels/web-push';
+import { OtpService } from './auth/otp.service';
 import { prepareBlocks } from './cms/cms.service';
 import { buildRobots, buildSitemap, renderBlocksHtml, renderHeadTags } from './cms/seo-render';
 import { nameKey, parseCsv, parseGeoCsv } from './geography/geo-csv';
@@ -142,6 +144,76 @@ describe('Channel providers', () => {
     await expect(sms.send({ to: '+911234567890', body: 'hi' })).rejects.toThrow('500');
   });
 
+  it('sends through ANK SMS and treats a refused message as a failure', async () => {
+    const reply = (body: object, status = 200) => new Response(JSON.stringify(body), { status });
+    const fetchFn = jest
+      .fn()
+      .mockResolvedValue(
+        reply({ ErrorCode: '000', ErrorMessage: 'Done', JobId: '9', MessageData: [{ MessageId: 'm7' }] }),
+      );
+    const sms = new AnkSmsProvider(
+      { url: 'http://ank.test/api/mt/SendSMS', user: 'me', password: 's3cret', sender: 'SENDER' },
+      fetchFn,
+    );
+    const message = { to: '+919812345678', body: 'Your OTP is 482913', dltTemplateId: '1107' };
+    await expect(sms.send(message)).resolves.toEqual({ providerMessageId: 'sms-m7' });
+    const [url, init] = fetchFn.mock.calls[0] as [string, { method: string; body: string }];
+    expect(url).toBe('http://ank.test/api/mt/SendSMS'); // no password or code in the address
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({
+      Account: { User: 'me', Password: 's3cret', SenderId: 'SENDER', Channel: 'Trans', DCS: '0' },
+      Messages: [{ Number: '919812345678', Text: 'Your OTP is 482913', DLTTemplateId: '1107' }],
+    });
+    // HTTP 200 with an error code, an unreadable reply and a server error are all failures.
+    fetchFn.mockResolvedValueOnce(reply({ ErrorCode: '7', ErrorMessage: 'username or password is invalid' }));
+    await expect(sms.send(message)).rejects.toThrow('code 7): username or password is invalid');
+    fetchFn.mockResolvedValueOnce(new Response('<html>', { status: 200 }));
+    await expect(sms.send(message)).rejects.toThrow('refused');
+    fetchFn.mockResolvedValueOnce(reply({}, 500));
+    await expect(sms.send(message)).rejects.toThrow('500');
+  });
+
+  it('texts a random code in the approved wording, never the fixed test code', async () => {
+    const env = {
+      SMS_PROVIDER: 'anksms',
+      DEV_FIXED_OTP: '123456',
+      ANK_SMS_TEMPLATE: 'Your OTP is {otp}.ACME',
+      ANK_SMS_TEMPLATE_ID: '1107',
+    };
+    const send = jest.fn().mockResolvedValue({ providerMessageId: 'x' });
+    const deleteOne = jest.fn().mockResolvedValue({});
+    const none = { sort: () => ({ lean: () => ({ exec: () => Promise.resolve(null) }) }) };
+    const challenges = {
+      findOne: () => none,
+      countDocuments: () => Promise.resolve(0),
+      updateMany: () => Promise.resolve({}),
+      create: (d: object) => Promise.resolve(d),
+      deleteOne,
+    };
+    const otp = new OtpService(
+      challenges as never,
+      { send },
+      { hash: (v: string) => v } as never,
+      { get: () => Promise.resolve(300) } as never,
+      { env, devAuthAllowed: true } as never,
+    );
+    const codes = new Set<string>();
+    for (let i = 0; i < 3; i += 1) {
+      expect(await otp.request('+919812345678')).not.toHaveProperty('devCode');
+      const sent = send.mock.lastCall[0] as { body: string; dltTemplateId: string };
+      expect(sent.dltTemplateId).toBe('1107');
+      codes.add(/^Your OTP is (\d{6})\.ACME$/.exec(sent.body)![1]!);
+    }
+    expect(codes.size).toBeGreaterThan(1);
+
+    send.mockRejectedValueOnce(new Error('gateway detail'));
+    await expect(otp.request('+919812345678')).rejects.toMatchObject({
+      code: 'OTP_SEND_FAILED',
+      message: expect.not.stringContaining('gateway detail') as string,
+    });
+    expect(deleteOne).toHaveBeenCalledTimes(1); // the person can ask again at once
+  });
+
   it('builds WhatsApp Cloud API template messages', async () => {
     expect(
       metaTemplateBody({ to: '+919812345678', templateName: 'duty', language: 'en', params: ['A', 'B'] }),
@@ -244,6 +316,16 @@ describe('Channel providers', () => {
       HASH_PEPPER: 'h'.repeat(32),
     };
     expect(() => validateEnv({ ...base, SMS_PROVIDER: 'http' })).toThrow(/SMS_HTTP_URL/);
+    const ank = {
+      ...base,
+      SMS_PROVIDER: 'anksms',
+      ANK_SMS_USER: 'u',
+      ANK_SMS_PASSWORD: 'p',
+      ANK_SMS_SENDER_ID: 'SENDER',
+    };
+    expect(() => validateEnv({ ...base, SMS_PROVIDER: 'anksms' })).toThrow(/ANK_SMS_USER/);
+    expect(() => validateEnv({ ...ank, ANK_SMS_TEMPLATE: 'Your OTP' })).toThrow(/\{otp\}/);
+    expect(validateEnv({ ...ank, ANK_SMS_TEMPLATE: 'OTP {otp}' }).SMS_PROVIDER).toBe('anksms');
     expect(() => validateEnv({ ...base, WHATSAPP_PROVIDER: 'meta' })).toThrow(/WHATSAPP_ACCESS_TOKEN/);
     expect(() => validateEnv({ ...base, EMAIL_PROVIDER: 'smtp' })).toThrow(/SMTP_URL/);
     expect(() => validateEnv({ ...base, VAPID_PUBLIC_KEY: 'x' })).toThrow(/VAPID/);

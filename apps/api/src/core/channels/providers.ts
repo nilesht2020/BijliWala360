@@ -79,6 +79,71 @@ export class HttpSmsProvider implements SmsProvider {
   }
 }
 
+/* ================================================================ SMS: ANK SMS */
+
+export interface AnkSmsOptions {
+  url: string;
+  user: string;
+  password: string;
+  sender: string;
+  entityId?: string;
+  route?: string;
+}
+
+/**
+ * ANK SMS (`/api/mt/SendSMS`). The login goes in the JSON body, never in the URL, so it cannot end up
+ * in logs. The gateway answers HTTP 200 even when it refuses a message: only ErrorCode 000 is a send.
+ */
+export class AnkSmsProvider implements SmsProvider {
+  readonly needsDltTemplate = true;
+
+  constructor(
+    private readonly opts: AnkSmsOptions,
+    private readonly fetchFn: typeof fetch = fetch,
+  ) {}
+
+  async send(message: SmsMessage): Promise<SendResult> {
+    const { url, user, password, sender, entityId, route } = this.opts;
+    const res = await this.fetchFn(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        Account: {
+          User: user,
+          Password: password,
+          SenderId: sender,
+          Channel: 'Trans',
+          DCS: '0',
+          ...(route ? { Route: route } : {}),
+          ...(entityId ? { EntityId: entityId } : {}),
+        },
+        Messages: [
+          {
+            Number: digitsOnly(message.to),
+            Text: message.body,
+            ...(message.dltTemplateId ? { DLTTemplateId: message.dltTemplateId } : {}),
+          },
+        ],
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const body = await readBody(res);
+    if (!res.ok) throw new Error(`ANK SMS returned ${res.status}`);
+    const code = pick(body, 'ErrorCode');
+    if (typeof code !== 'string' || !/^0+$/.test(code)) {
+      const reason = pick(body, 'ErrorMessage');
+      throw new Error(
+        `ANK SMS refused the message (code ${typeof code === 'string' ? code : 'unknown'})${typeof reason === 'string' ? `: ${reason}` : ''}`,
+      );
+    }
+    const id = pick(body, 'MessageData.0.MessageId') ?? pick(body, 'JobId');
+    return {
+      providerMessageId:
+        typeof id === 'string' || typeof id === 'number' ? `sms-${id}` : `sms-${randomUUID()}`,
+    };
+  }
+}
+
 /* ================================================================ WhatsApp: Meta Cloud API */
 
 export interface MetaWhatsAppOptions {
