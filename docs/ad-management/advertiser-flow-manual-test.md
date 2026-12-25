@@ -103,7 +103,7 @@ The root `.env` points `MONGO_URI` at the **live** database. Always override it 
 
 ```bash
 MONGO_URI='mongodb://127.0.0.1:27117/bijliwala?replicaSet=testset' \
-STORAGE_DRIVER=local DEV_FIXED_OTP=123456 DEV_FIXED_TOTP=123456 \
+STORAGE_DRIVER=local DEV_FIXED_OTP=123456 \
 pnpm dev:api
 ```
 
@@ -123,7 +123,7 @@ Paying behaves differently depending on whether the API has Razorpay keys.
 
 ```bash
 MONGO_URI='mongodb://127.0.0.1:27117/bijliwala?replicaSet=testset' \
-STORAGE_DRIVER=local DEV_FIXED_OTP=123456 DEV_FIXED_TOTP=123456 \
+STORAGE_DRIVER=local DEV_FIXED_OTP=123456 \
 RAZORPAY_KEY_ID= RAZORPAY_KEY_SECRET= RAZORPAY_WEBHOOK_SECRET= \
 pnpm dev:api
 ```
@@ -134,7 +134,7 @@ Check: with the simulator, clicking **Pay** does **not** open a Razorpay window.
 
 | Who | Where | How |
 |---|---|---|
-| Staff | `/admin/login` | Email + password, then authenticator code `123456` (local/test only). |
+| Staff | `/admin/login` | Email + password, then the code from your authenticator app. |
 | Advertisers | `/login/advertiser`, or `/login?as=ADVERTISER` (what **Start advertising** opens) | Mobile number, then code `123456` (local/test only). |
 
 **Use a fresh mobile number for every new advertiser.** The account type chosen at first sign-in cannot be changed.

@@ -18,7 +18,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import type { UserDoc } from '../users/schemas';
 import { RolesService } from '../users/roles.service';
 import { UsersService } from '../users/users.service';
-import { generateTotpSecret, otpauthUrl, timeStep, verifyTotp } from './domain/totp';
+import { generateTotpSecret, otpauthUrl, verifyTotp } from './domain/totp';
 import { OtpService } from './otp.service';
 import { SessionService } from './session.service';
 
@@ -288,12 +288,6 @@ export class AuthService {
 
   /* ------------------------------------------------------------------ TOTP MFA */
 
-  /** Local testing only (refused in production unless ALLOW_DEV_AUTH_IN_PRODUCTION): a fixed authenticator code. */
-  private isDevTotp(code: string): boolean {
-    const fixed = this.appConfig.env.DEV_FIXED_TOTP;
-    return !!fixed && this.appConfig.devAuthAllowed && code === fixed;
-  }
-
   private async mfaSubject(mfaToken: string): Promise<UserDoc> {
     const claims = await this.sessions.verifyStepToken('mfa', mfaToken);
     const user = await this.users.findById(claims.sub);
@@ -317,7 +311,7 @@ export class AuthService {
     const user = await this.mfaSubject(mfaToken);
     const pending = user.mfa?.pendingSecretEnc;
     if (!pending) throw new DomainError('STATE_CONFLICT', 'Start two-factor setup first.');
-    const step = this.isDevTotp(code) ? timeStep() : verifyTotp(this.crypto.decrypt(pending), code);
+    const step = verifyTotp(this.crypto.decrypt(pending), code);
     if (step === null) {
       await this.registerFailure(user, ctx);
       throw new DomainError(
@@ -347,7 +341,6 @@ export class AuthService {
         'Too many failed attempts. Try again later or reset your password.',
       );
     }
-    if (this.isDevTotp(code)) return this.completeSignIn(user, 'password_mfa_dev_code', ctx);
     const step = verifyTotp(this.crypto.decrypt(user.mfa.secretEnc), code);
     // A code may be used once: replaying a step that was already accepted fails (RFC 6238 §5.2).
     if (step === null || !(await this.users.claimTotpStep(user._id, step))) {

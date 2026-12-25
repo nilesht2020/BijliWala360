@@ -25,7 +25,7 @@ Follow the `run-app` skill. It serves the web app at http://localhost:5173 and t
 The root `.env` `MONGO_URI` points at the **live** Atlas database. For testing, start the API against the local replica set instead:
 
 ```bash
-MONGO_URI='mongodb://127.0.0.1:27117/bijliwala?replicaSet=testset' STORAGE_DRIVER=local DEV_FIXED_OTP=123456 DEV_FIXED_TOTP=123456 pnpm dev:api
+MONGO_URI='mongodb://127.0.0.1:27117/bijliwala?replicaSet=testset' STORAGE_DRIVER=local DEV_FIXED_OTP=123456 pnpm dev:api
 ```
 
 If mongod fails with "Invalid featureCompatibilityVersion", the existing data was written by mongod 7.0. Start it with the 7.0 binary:
@@ -49,9 +49,9 @@ On an empty database the API seeds, so you do not need to create these by hand:
   - A new number is asked "What best describes you?": **A business**, **A professional**, **A vendor or contractor** or **An advertiser**. This choice cannot be changed later, so use a fresh number for each account type.
   - **Portal sign-in pages:** `/login/technician` (professionals), `/login/builder-contractor` (companies), `/login/vendor` and `/login/advertiser`. They use the same code sign-in, show a row of portal buttons plus an **Admin** link, and a new number signing up there can only choose that portal's account type. After sign-in, everyone lands in their own portal whichever page they used.
 - **Staff sign-in** (`/admin/login`): email and password, then an authenticator code.
-  - With `DEV_FIXED_TOTP=123456`, the code screen still appears, and `123456` is accepted both when setting up the authenticator (scan the QR code or skip it, then type `123456`) and at every sign-in.
-  - Or skip the code screen entirely with `DEV_SKIP_ADMIN_MFA=true` instead.
-  - Keep both out of `.env`. The API refuses to start in production if either is set.
+  - Scan the QR code with an authenticator app at the first sign-in, then enter the app's current code at every sign-in. There is no fixed code.
+  - For local testing, `DEV_SKIP_ADMIN_MFA=true` skips the code screen. Keep it out of `.env`. The API refuses to start in production if it is set.
+  - An admin who has lost their authenticator needs a Super Admin to open their user page and click **Reset 2FA**.
 - **Create the first Super Admin** with `cli:create-admin`, as described in the `run-app` skill.
 
 ### Things that do not really happen locally
@@ -910,19 +910,20 @@ When reporting a failure, include the URL, the account used, what you clicked, t
 
 ## Testing on the live server
 
-The live server can use the same codes while it is used for testing only (decided 2026-12-05). In the Hostinger environment variables, set:
+The live server can use the fixed mobile code while it is used for testing only (decided 2026-12-05). In the Hostinger environment variables, set:
 
 | Variable | Value |
 |---|---|
 | `ALLOW_DEV_AUTH_IN_PRODUCTION` | `true` |
 | `DEV_FIXED_OTP` | `123456` |
-| `DEV_FIXED_TOTP` | `123456` |
 
-Then redeploy or restart. The startup log prints a warning while the codes are on. Random codes are never printed in the production logs, so without these variables you need a real SMS gateway to sign in.
+Then redeploy or restart. The startup log prints a warning while the code is on. Random codes are never printed in the production logs, so without these variables you need a real SMS gateway to sign in.
 
 Before paying anything on the live server, check whether its payment settings use the simulator or real Razorpay keys.
 
-**Remove all three before real users arrive.** Until then, anyone who knows a mobile number can sign in as that user.
+Admins always need a real authenticator app; `DEV_FIXED_TOTP` no longer does anything and can be deleted.
+
+**Remove both before real users arrive.** Until then, anyone who knows a mobile number can sign in as that user.
 
 Before go-live, run `pnpm --filter @bijliwala/api launch:check` with the live environment variables (after a build). It lists these test codes as blockers, along with test Razorpay keys, local file storage and a missing virus scanner, and warns about console SMS, email and WhatsApp, missing push keys and similar settings. See [docs/handover/RUNBOOK.md](handover/RUNBOOK.md).
 

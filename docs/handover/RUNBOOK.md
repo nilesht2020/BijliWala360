@@ -52,7 +52,7 @@ the new data. Restore the backup only if data was corrupted.
 
 Run `pnpm --filter @bijliwala/api launch:check`; it checks the items marked ✱ automatically.
 
-- [ ] ✱ **Remove the test sign-in shortcuts**: delete `DEV_FIXED_OTP`, `DEV_FIXED_TOTP`, `DEV_SKIP_ADMIN_MFA` and `ALLOW_DEV_AUTH_IN_PRODUCTION` from the host's environment and restart. Until then anyone can sign in as any mobile number.
+- [ ] ✱ **Remove the test sign-in shortcuts**: delete `DEV_FIXED_OTP`, `DEV_SKIP_ADMIN_MFA` and `ALLOW_DEV_AUTH_IN_PRODUCTION` from the host's environment and restart. Until then anyone can sign in as any mobile number.
 - [ ] ✱ `NODE_ENV=production`, `QUEUE_MODE=queue` with a worker running, `SCANNER=clamav` reachable, `STORAGE_DRIVER=mongo` or `s3`.
 - [ ] ✱ **Razorpay live keys** (`rzp_live_…`), live webhook secret, and the webhook URL `https://<domain>/api/v1/webhooks/razorpay` registered in the live dashboard for the `payment.captured`, `payment.failed`, `order.paid`, `refund.processed` and `refund.failed` events ([INTEGRATIONS.md](INTEGRATIONS.md#razorpay)).
 - [ ] ✱ **SMS through the DLT gateway** (`SMS_PROVIDER=http`) with every SMS template registered on the DLT portal and its template id entered in Admin › Message templates.

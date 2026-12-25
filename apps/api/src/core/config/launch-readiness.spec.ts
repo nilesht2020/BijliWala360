@@ -41,7 +41,6 @@ describe('launch readiness (Phase 11)', () => {
     const out = codes({
       ...live,
       DEV_FIXED_OTP: '123456',
-      DEV_FIXED_TOTP: '123456',
       ALLOW_DEV_AUTH_IN_PRODUCTION: 'true',
     });
     expect(out).toEqual(expect.arrayContaining(['BLOCKER:TEST_SIGN_IN', 'BLOCKER:ALLOW_DEV_AUTH']));
