@@ -25,6 +25,7 @@ import {
   cmsPageUpdateSchema,
   placementDefinition,
   SITE_CONTENT_META,
+  SITE_SCRIPTS_ROLE,
   type CmsBlock,
   type CmsBlockType,
   type CmsMenuItem,
@@ -35,7 +36,7 @@ import {
   type CmsPageView,
   type CmsSeo,
 } from '@bijliwala/contracts';
-import { useCan } from '@/app/auth';
+import { useAuth, useCan } from '@/app/auth';
 import { CmsBlocks } from '@/components/cms/blocks';
 import { DataTable, useListParams } from '@/components/data-table/data-table';
 import { ConfirmDialog } from '@/components/layout/confirm-dialog';
@@ -84,12 +85,16 @@ import { cn } from '@/lib/utils';
 
 /** Tabs of the Website section; also used by the site content screens. */
 export function WebsiteTabs() {
+  const { user } = useAuth();
   const tabs = [
     { to: '/admin/website', label: 'Pages', end: true },
     { to: '/admin/website/content', label: 'Site content' },
     { to: '/admin/website/menus', label: 'Menus' },
     { to: '/admin/website/footer-links', label: 'Footer links' },
     { to: '/admin/website/media', label: 'Media' },
+    ...(user?.roleCodes.includes(SITE_SCRIPTS_ROLE)
+      ? [{ to: '/admin/website/scripts', label: 'Scripts' }]
+      : []),
   ];
   return (
     <nav aria-label="Website sections" className="mb-6 flex gap-1 border-b">

@@ -13,6 +13,7 @@ import {
   type CmsSeo,
   SITE_CONTENT_KEYS,
   type SiteContentKey,
+  type SiteScripts,
 } from '@bijliwala/contracts';
 
 export const CMS_PAGE_MODEL = 'CmsPage';
@@ -199,3 +200,25 @@ export const cmsSiteContentSchema = new Schema<CmsSiteContentDoc>(
   { ...base, collection: 'cms_site_content', minimize: false },
 );
 cmsSiteContentSchema.index({ key: 1 }, { unique: true });
+
+/** `cms_site_scripts`: the header, body and footer scripts of the public site (a single row). */
+export const CMS_SITE_SCRIPTS_MODEL = 'CmsSiteScripts';
+export interface CmsSiteScriptsDoc {
+  _id: Types.ObjectId;
+  key: string;
+  scripts: SiteScripts;
+  version: number;
+  updatedBy?: Types.ObjectId | null;
+  updatedAt?: Date;
+}
+
+export const cmsSiteScriptsSchema = new Schema<CmsSiteScriptsDoc>(
+  {
+    key: { type: String, required: true },
+    scripts: { type: Schema.Types.Mixed, required: true },
+    version: { type: Number, default: 1 },
+    updatedBy: { type: Schema.Types.ObjectId, default: null },
+  },
+  { ...base, collection: 'cms_site_scripts', minimize: false },
+);
+cmsSiteScriptsSchema.index({ key: 1 }, { unique: true });
