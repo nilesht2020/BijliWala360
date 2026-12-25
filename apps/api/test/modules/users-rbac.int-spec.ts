@@ -1,4 +1,5 @@
 import { SYSTEM_ROLES } from '@bijliwala/contracts';
+import { AppConfig } from '../../src/core/config/app-config';
 import { AuthModule } from '../../src/modules/auth/auth.module';
 import { NotificationsModule } from '../../src/modules/notifications/notifications.module';
 import { PlatformModule } from '../../src/modules/platform/platform.module';
@@ -101,6 +102,109 @@ describe('Users & RBAC (FR-USR-01..06)', () => {
       .send({ name: 'Xavier', email: `x${email}`, roleCodes: ['COMPANY_ADMIN'] })
       .expect(422);
     expect(bad.body.error.code).toBe('ROLE_SCOPE_MISMATCH');
+  });
+
+  it('gives the invite link when email is not delivered, and the new admin can sign in with it', async () => {
+    const email = `invite${Date.now()}@test.local`;
+    const depts = await t.http().get('/api/v1/admin/departments').set(bearer(superToken)).expect(200);
+    const departmentId = (depts.body.data as Array<{ id: string }>)[0]?.id;
+    const created = await t
+      .http()
+      .post('/api/v1/admin/users')
+      .set(bearer(superToken))
+      .send({ name: 'Asha Rao', email, roleCodes: ['OPS_ADMIN'], departmentIds: [departmentId] })
+      .expect(201);
+    const id = created.body.data.id as string;
+    expect(created.body.data).toMatchObject({
+      departmentIds: [departmentId],
+      invite: { status: 'PENDING' },
+      inviteDelivery: { emailed: false },
+    });
+    const tokenOf = (body: { data: { inviteDelivery: { link: string } } }) =>
+      new URL(body.data.inviteDelivery.link).searchParams.get('token');
+    const firstToken = tokenOf(created.body);
+
+    // The link is never returned again by a plain read.
+    const detail = await t.http().get(`/api/v1/admin/users/${id}`).set(bearer(superToken)).expect(200);
+    expect(detail.body.data.invite.status).toBe('PENDING');
+    expect(detail.body.data.inviteDelivery).toBeUndefined();
+
+    const resent = await t
+      .http()
+      .post(`/api/v1/admin/users/${id}/invite`)
+      .set(bearer(superToken))
+      .expect(200);
+    const newPassword = 'Fresh-Passw0rd-1';
+    await t.http().post('/api/v1/auth/password/reset').send({ token: firstToken, newPassword }).expect(401);
+    await t
+      .http()
+      .post('/api/v1/auth/password/reset')
+      .send({ token: tokenOf(resent.body), newPassword })
+      .expect(200);
+
+    const login = await t
+      .http()
+      .post('/api/v1/auth/admin/login')
+      .send({ email, password: newPassword })
+      .expect(200);
+    expect(login.body.data.status).toBe('MFA_ENROLLMENT_REQUIRED');
+
+    // Accepted: no pending invite, and an invite can no longer replace the password.
+    const after = await t.http().get(`/api/v1/admin/users/${id}`).set(bearer(superToken)).expect(200);
+    expect(after.body.data.invite).toBeUndefined();
+    await t.http().post(`/api/v1/admin/users/${id}/invite`).set(bearer(superToken)).expect(409);
+
+    const actions = await t.connection.collection('audit_logs').distinct('action', { entityId: id });
+    expect(actions).toEqual(expect.arrayContaining(['user.create', 'user.invite_resent']));
+  });
+
+  it('keeps the new admin and returns the link when the mail server fails, and hides it when mail works', async () => {
+    const mail = jest.spyOn(emailOutbox(t.app), 'send').mockRejectedValueOnce(new Error('SMTP down'));
+    const config = t.app.get(AppConfig);
+    const provider = config.env.EMAIL_PROVIDER;
+    config.env.EMAIL_PROVIDER = 'smtp';
+    try {
+      const created = await t
+        .http()
+        .post('/api/v1/admin/users')
+        .set(bearer(superToken))
+        .send({ name: 'Ravi', email: `ravi${Date.now()}@test.local`, roleCodes: ['OPS_ADMIN'] })
+        .expect(201);
+      expect(created.body.data.inviteDelivery).toMatchObject({ emailed: false, link: expect.any(String) });
+      const resent = await t
+        .http()
+        .post(`/api/v1/admin/users/${created.body.data.id}/invite`)
+        .set(bearer(superToken))
+        .expect(200);
+      expect(resent.body.data.inviteDelivery.emailed).toBe(true);
+      expect(resent.body.data.inviteDelivery.link).toBeUndefined();
+    } finally {
+      config.env.EMAIL_PROVIDER = provider;
+      mail.mockRestore();
+    }
+  });
+
+  it('needs role.manage as well as user.manage to create or re-invite an administrator', async () => {
+    await t
+      .http()
+      .post('/api/v1/admin/roles')
+      .set(bearer(superToken))
+      .send({
+        code: 'USER_DESK',
+        name: 'User desk',
+        scopeType: 'PLATFORM',
+        permissions: ['user.read', 'user.manage'],
+      })
+      .expect(201);
+    const desk = await seedAdmin(t, ['USER_DESK']);
+    const token = await adminSignIn(t, t.agent(), desk);
+    await t
+      .http()
+      .post('/api/v1/admin/users')
+      .set(bearer(token))
+      .send({ name: 'Sneaky', email: `sneaky${Date.now()}@test.local`, roleCodes: ['SUPER_ADMIN'] })
+      .expect(403);
+    await t.http().post(`/api/v1/admin/users/${desk.userId}/invite`).set(bearer(token)).expect(403);
   });
 
   it('applies role permission changes on the next request (after token refresh)', async () => {

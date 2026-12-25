@@ -186,7 +186,9 @@ Every sign-in step returns `AuthStepResponse`: `AUTHENTICATED {accessToken, expi
 ### 4.2 Users and RBAC
 | Method | Path | Permission |
 |---|---|---|
-| GET/POST | `/admin/users` | `user.read` / `user.manage` (create admin users) |
+| GET | `/admin/users` | `user.read` |
+| POST | `/admin/users` `{name, email, mobile?, roleCodes[], departmentIds?[]}` → 201 user detail with `inviteDelivery {emailed, expiresAt, link?}`. Creates an administrator and emails a 3-day, single-use link. `link` is returned only when the email was not delivered (no SMTP, or the send failed). | `user.manage` and `role.manage` |
+| POST | `/admin/users/:id/invite`: new link for an active administrator with no password yet; the earlier link stops working. Same response as creating. 409 once a password is set. | `user.manage` and `role.manage` |
 | GET/PATCH | `/admin/users/:id` | `user.read` / `user.manage` |
 | POST | `/admin/users/:id/suspend` · `/reactivate` · `/deactivate` | `user.manage` |
 | POST | `/admin/users/:id/sessions/revoke` | `session.revoke` |

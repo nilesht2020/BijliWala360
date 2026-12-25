@@ -210,7 +210,7 @@ In every portal, the header also has the shield icon (**Privacy and my data**) a
 1. Sign in at `/admin/login` as the Super Admin.
 2. Open **Roles**. Click **Edit** on a few roles and compare their permissions with the menu table above. Do not save changes to system roles.
 3. Open **Users → Add administrator** and create one account per staff role from the table in [suggested test data](#suggested-test-data). Click **Create and send invite**.
-4. For each account, copy its invite link from the API console. Open it in the staff window, choose a password, sign in at `/admin/login` and set up the authenticator with `123456`.
+4. For each account, copy the invite link from the **Share the invite link** dialog (with SMTP set up it is emailed instead). If you lose it, open the user and click **Send new invite**. Open it in the staff window, choose a password, sign in at `/admin/login` and set up the authenticator with `123456`.
 5. Advertising setup, still as Super Admin:
    - **Advertising → Placements:** open a placement and set **Advertiser bookings per day** (for example 3). Save.
    - **Advertising → Packages → New package:** create at least one active package on that placement. Create a second one marked **exclusive**.
@@ -230,7 +230,8 @@ In every portal, the header also has the shield icon (**Privacy and my data**) a
 
 **Try to break it:**
 
-- Create an administrator with an email that already exists. It should be refused.
+- Create an administrator with an email that already exists. It should be refused, with the message on the email field.
+- Click **Send new invite** on a pending administrator, then open the earlier link. It should be refused.
 - Open an invite link a second time after using it. It should be refused.
 - Sign in with a wrong authenticator code (`000000`). It should be refused.
 - Open a user under **Users** and try **Suspend**, then sign in as that user. Sign-in should fail. **Reactivate** them afterwards.

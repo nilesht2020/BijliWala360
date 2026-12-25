@@ -9,6 +9,7 @@ import {
   updateRoleSchema,
   updateUserSchema,
   userListQuerySchema,
+  type AdminInviteView,
   type RoleAssignmentView,
   type RoleView,
   type UserDetailView,
@@ -52,15 +53,28 @@ export class AdminUsersController {
     return new PagedResult(items, meta);
   }
 
+  // Creating an administrator also grants roles, so it needs role.manage as granting does.
   @Post()
-  @RequirePermissions('user.manage')
+  @RequirePermissions('user.manage', 'role.manage')
   @ApiZodBody(CreateAdminUserDto)
   create(
     @Body() dto: CreateAdminUserDto,
     @CurrentUser() user: AuthUser,
     @ReqContext() ctx: AuditContext,
-  ): Promise<UserDetailView> {
+  ): Promise<AdminInviteView> {
     return this.admin.createAdmin(dto, actorFromUser(user), ctx);
+  }
+
+  // The response may carry the link that sets the password, so it needs the same permissions as creating.
+  @Post(':id/invite')
+  @HttpCode(200)
+  @RequirePermissions('user.manage', 'role.manage')
+  resendInvite(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @ReqContext() ctx: AuditContext,
+  ): Promise<AdminInviteView> {
+    return this.admin.resendInvite(id, actorFromUser(user), ctx);
   }
 
   @Get(':id')

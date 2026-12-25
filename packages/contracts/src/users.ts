@@ -25,6 +25,8 @@ export const createAdminUserSchema = z
     email: emailSchema,
     mobile: mobileSchema.optional(),
     roleCodes: z.array(z.string().max(50)).min(1, 'Assign at least one role').max(10),
+    /** Department membership (FR-DEP-01). Membership grants nothing; the roles above do. */
+    departmentIds: z.array(objectIdSchema).max(10).optional(),
   })
   .strict();
 export type CreateAdminUserInput = z.infer<typeof createAdminUserSchema>;
@@ -124,4 +126,16 @@ export interface UserView {
 export interface UserDetailView extends UserView {
   assignments: RoleAssignmentView[];
   lockedUntil?: string;
+  /** Present on administrators who have not chosen a password yet. */
+  invite?: { status: 'PENDING' | 'EXPIRED'; expiresAt?: string };
+}
+
+/** Result of creating an administrator or sending the invite again. */
+export interface AdminInviteView extends UserDetailView {
+  inviteDelivery: {
+    emailed: boolean;
+    expiresAt: string;
+    /** Only when the email could not be delivered: shown once, for the admin to pass on privately. */
+    link?: string;
+  };
 }

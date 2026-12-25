@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Types, type ClientSession, type FilterQuery, type Model } from 'mongoose';
 import type {
@@ -21,6 +21,12 @@ export const TERMS_VERSION = '2026-11';
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 const INVITE_TOKEN_TTL_MS = 72 * 60 * 60 * 1000; // 3 days for newly created admins
 
+export interface InviteDelivery {
+  emailed: boolean;
+  link: string;
+  expiresAt: Date;
+}
+
 export function toUserView(u: UserDoc, roleCodes: string[] = []): UserView {
   return {
     id: u._id.toHexString(),
@@ -41,6 +47,10 @@ function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 export function isObjectId(id: string): boolean {
   return /^[a-f0-9]{24}$/i.test(id);
 }
@@ -51,6 +61,8 @@ export function isObjectId(id: string): boolean {
  */
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     @InjectModel(USER_MODEL) private readonly users: Model<UserDoc>,
     private readonly audit: AuditService,
@@ -168,7 +180,7 @@ export class UsersService {
   }
 
   async createAdmin(
-    input: { name: string; email: string; mobile?: string },
+    input: { name: string; email: string; mobile?: string; departmentIds?: Types.ObjectId[] },
     session?: ClientSession,
   ): Promise<UserDoc> {
     try {
@@ -180,6 +192,7 @@ export class UsersService {
             status: 'ACTIVE',
             email: input.email,
             ...(input.mobile ? { mobile: input.mobile } : {}),
+            ...(input.departmentIds?.length ? { departmentIds: input.departmentIds } : {}),
           },
         ],
         { session },
@@ -413,24 +426,64 @@ export class UsersService {
 
   /* ---------------------------------------------------------------- emails */
 
-  async sendPasswordSetEmail(user: UserDoc, kind: 'INVITE' | 'RESET'): Promise<void> {
+  async sendPasswordResetEmail(user: UserDoc): Promise<void> {
     if (!user.email) return;
-    const token = await this.issuePasswordResetToken(
-      user._id,
-      kind === 'INVITE' ? INVITE_TOKEN_TTL_MS : RESET_TOKEN_TTL_MS,
-    );
-    const link = `${this.config.env.WEB_BASE_URL}/reset-password?token=${encodeURIComponent(token)}`;
-    const subject =
-      kind === 'INVITE' ? 'Set up your BijliWala360 admin account' : 'Reset your BijliWala360 password';
-    const intro =
-      kind === 'INVITE'
-        ? `Hello ${user.name}, an administrator account has been created for you.`
-        : `Hello ${user.name}, we received a request to reset your password.`;
+    const token = await this.issuePasswordResetToken(user._id);
     await this.email.send({
       to: user.email,
-      subject,
-      html: `<p>${intro}</p><p><a href="${link}">Choose a password</a>. This link can be used once and expires soon.</p><p>If you did not expect this email you can ignore it.</p>`,
+      subject: 'Reset your BijliWala360 password',
+      html: this.passwordEmailHtml(
+        `Hello ${escapeHtml(user.name)}, we received a request to reset your password.`,
+        this.passwordLink(token),
+        'one hour',
+      ),
     });
+  }
+
+  /**
+   * Issues a fresh invite link (replacing any earlier one) and emails it. The account already exists,
+   * so a mail failure is reported rather than thrown: the caller can pass the link on another way.
+   * The token is only issued while no password is set, so an invite can never reset a live account.
+   */
+  async sendInvite(user: UserDoc): Promise<InviteDelivery> {
+    if (!user.email) throw new DomainError('VALIDATION_FAILED', 'This user has no email address.');
+    const token = randomToken();
+    const expiresAt = new Date(Date.now() + INVITE_TOKEN_TTL_MS);
+    const res = await this.users.updateOne(
+      { _id: user._id, userType: 'ADMIN', status: 'ACTIVE', passwordHash: { $exists: false } },
+      { $set: { passwordReset: { tokenHash: sha256(token), expiresAt } } },
+    );
+    if (res.matchedCount === 0)
+      throw new DomainError(
+        'STATE_CONFLICT',
+        'Only an active administrator who has not set a password yet can be invited again.',
+      );
+    const link = this.passwordLink(token);
+    let emailed = false;
+    try {
+      await this.email.send({
+        to: user.email,
+        subject: 'Set up your BijliWala360 admin account',
+        html: this.passwordEmailHtml(
+          `Hello ${escapeHtml(user.name)}, an administrator account has been created for you.`,
+          link,
+          '3 days',
+        ),
+      });
+      // The console adapter accepts everything but delivers nothing.
+      emailed = this.config.env.EMAIL_PROVIDER === 'smtp';
+    } catch (err) {
+      this.logger.warn(`Invite email failed for user ${user._id.toHexString()}: ${(err as Error).message}`);
+    }
+    return { emailed, link, expiresAt };
+  }
+
+  private passwordLink(token: string): string {
+    return `${this.config.env.WEB_BASE_URL}/reset-password?token=${encodeURIComponent(token)}`;
+  }
+
+  private passwordEmailHtml(intro: string, link: string, validFor: string): string {
+    return `<p>${intro}</p><p><a href="${link}">Choose a password</a>. This link can be used once and expires in ${validFor}.</p><p>If you did not expect this email you can ignore it.</p>`;
   }
 
   private translateDuplicate(err: unknown): unknown {
