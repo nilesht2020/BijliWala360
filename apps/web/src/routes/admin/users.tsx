@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ArrowLeft, KeyRound, LogOut, Plus, ShieldOff, UserCheck, UserX } from 'lucide-react';
+import { ArrowLeft, Copy, KeyRound, LogOut, Mail, Plus, ShieldOff, UserCheck, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -8,6 +8,7 @@ import {
   createAdminUserSchema,
   USER_STATUSES,
   USER_TYPES,
+  type AdminInviteView,
   type CreateAdminUserInput,
   type RoleView,
   type UserDetailView,
@@ -16,6 +17,7 @@ import {
 import { useCan } from '@/app/auth';
 import { DataTable, useListParams } from '@/components/data-table/data-table';
 import { applyServerErrors, FormField } from '@/components/forms/form-field';
+import { PhoneInput } from '@/components/forms/inputs';
 import { ConfirmDialog } from '@/components/layout/confirm-dialog';
 import { EmptyState, PageHeader, StatusBadge } from '@/components/layout/page-parts';
 import { Button } from '@/components/ui/button';
@@ -44,6 +46,7 @@ import {
 import {
   useCreateAdmin,
   useGrantRole,
+  useResendInvite,
   useRevokeRole,
   useRoles,
   useUser,
@@ -96,7 +99,10 @@ const columns: ColumnDef<UserView, unknown>[] = [
 
 export function UsersPage() {
   const navigate = useNavigate();
-  const canManage = useCan('user.manage');
+  // Creating an administrator grants roles, so it needs both permissions.
+  const canUsers = useCan('user.manage');
+  const canRoles = useCan('role.manage');
+  const canCreate = canUsers && canRoles;
   const { page, pageSize, filters, setPage, setFilter } = useListParams([
     'q',
     'userType',
@@ -108,6 +114,7 @@ export function UsersPage() {
   const departments = useDepartments();
   const states = useGeoStates();
   const [creating, setCreating] = useState(false);
+  const [invited, setInvited] = useState<AdminInviteView | null>(null);
   const [search, setSearch] = useState(filters.q ?? '');
 
   return (
@@ -116,7 +123,7 @@ export function UsersPage() {
         title="Users"
         description="Everyone with access to BijliWala360: administrators, companies and providers."
         actions={
-          canManage && (
+          canCreate && (
             <Button onClick={() => setCreating(true)}>
               <Plus /> Add administrator
             </Button>
@@ -213,11 +220,18 @@ export function UsersPage() {
           </div>
         )}
       />
-      <CreateAdminDialog
-        open={creating}
-        onOpenChange={setCreating}
-        onCreated={(id) => navigate(`/admin/users/${id}`)}
-      />
+      {creating && (
+        <CreateAdminDialog
+          onClose={() => setCreating(false)}
+          onCreated={(user) => {
+            setCreating(false);
+            setInvited(user);
+          }}
+        />
+      )}
+      {invited && (
+        <InviteResultDialog invite={invited} onClose={() => navigate(`/admin/users/${invited.id}`)} />
+      )}
     </>
   );
 }
@@ -226,41 +240,54 @@ function adminRoles(roles: RoleView[] | undefined): RoleView[] {
   return (roles ?? []).filter((r) => r.scopeType === 'PLATFORM' && r.code !== 'PROFESSIONAL');
 }
 
+/** Mounted only while open, so every opening starts with an empty form. */
 function CreateAdminDialog({
-  open,
-  onOpenChange,
+  onClose,
   onCreated,
 }: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  onCreated: (id: string) => void;
+  onClose: () => void;
+  onCreated: (user: AdminInviteView) => void;
 }) {
   const roles = useRoles();
+  const departments = useDepartments();
   const create = useCreateAdmin();
+  const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<CreateAdminUserInput>({
     resolver: zodResolver(createAdminUserSchema),
     defaultValues: { name: '', email: '', roleCodes: [] },
   });
 
-  const submit = form.handleSubmit((values) =>
+  const submit = form.handleSubmit((values) => {
+    setFormError(null);
     create.mutate(values, {
-      onSuccess: (user) => {
-        form.reset();
-        onOpenChange(false);
-        onCreated(user.id);
+      onSuccess: onCreated,
+      onError: (err) => {
+        const e = err as ApiError;
+        // "Already exists" is a conflict, not a validation error; show it on the field it names.
+        const field = e.code === 'DUPLICATE_ACCOUNT' ? e.details[0]?.field : undefined;
+        if (field === 'email' || field === 'mobile') form.setError(field, { message: e.message });
+        else if (!applyServerErrors(err, form.setError)) setFormError(e.message);
       },
-      onError: (err) => applyServerErrors(err, form.setError),
-    }),
-  );
+    });
+  });
+
+  /** Joining a department ticks its usual roles; they can still be changed below. */
+  const chooseDepartment = (id: string) => {
+    form.setValue('departmentIds', id ? [id] : undefined);
+    const available = new Set(adminRoles(roles.data).map((r) => r.code));
+    const template = departments.data?.find((d) => d.id === id)?.roleCodes ?? [];
+    const next = template.filter((c) => available.has(c));
+    if (next.length) form.setValue('roleCodes', next, { shouldValidate: true });
+  };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>Add administrator</DialogTitle>
           <DialogDescription>
-            They will receive an email to choose a password and must set up an authenticator app on first
-            sign-in.
+            They get a link, valid for 3 days, to choose a password. They must set up an authenticator app on
+            first sign-in.
           </DialogDescription>
         </DialogHeader>
         <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
@@ -276,7 +303,33 @@ function CreateAdminDialog({
             name="email"
             label="Work email"
             required
-            render={(f, a) => <Input {...a} {...f} type="email" />}
+            render={(f, a) => <Input {...a} {...f} type="email" autoComplete="off" />}
+          />
+          <FormField
+            control={form.control}
+            name="mobile"
+            label="Mobile (optional)"
+            render={({ value, onChange, ...f }, a) => (
+              <PhoneInput {...a} {...f} value={value ?? ''} onChange={(v) => onChange(v || undefined)} />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="departmentIds"
+            label="Department (optional)"
+            hint="Choosing a department ticks its usual roles."
+            render={(f, a) => (
+              <Select {...a} value={f.value?.[0] ?? ''} onChange={(e) => chooseDepartment(e.target.value)}>
+                <option value="">No department</option>
+                {(departments.data ?? [])
+                  .filter((d) => d.isActive)
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
+              </Select>
+            )}
           />
           <FormField
             control={form.control}
@@ -286,8 +339,12 @@ function CreateAdminDialog({
             render={(field, a11y) => (
               <div
                 id={a11y.id}
+                role="group"
+                aria-label="Roles"
                 className="grid max-h-56 gap-2 overflow-y-auto rounded-lg border p-3 sm:grid-cols-2"
               >
+                {roles.isLoading && <Skeleton className="h-20 sm:col-span-2" />}
+                {roles.error && <Alert>Could not load the roles. Close this and try again.</Alert>}
                 {adminRoles(roles.data).map((r) => (
                   <label key={r.code} className="flex items-start gap-2 text-sm">
                     <Checkbox
@@ -306,11 +363,9 @@ function CreateAdminDialog({
               </div>
             )}
           />
-          {create.error && !(create.error as ApiError).details.length && (
-            <Alert>{(create.error as ApiError).message}</Alert>
-          )}
+          {formError && <Alert>{formError}</Alert>}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" loading={create.isPending}>
@@ -318,6 +373,64 @@ function CreateAdminDialog({
             </Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Confirms the invite, or shows the link once when it could not be emailed. */
+function InviteResultDialog({ invite, onClose }: { invite: AdminInviteView; onClose: () => void }) {
+  const { link, expiresAt } = invite.inviteDelivery;
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link ?? '');
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{link ? 'Share the invite link' : 'Invite sent'}</DialogTitle>
+          <DialogDescription>
+            {link
+              ? `The account for ${invite.name} is ready, but the invite email could not be sent.`
+              : `We emailed ${invite.email ?? invite.name} a link to choose a password.`}{' '}
+            The link works once and expires on {formatDateTime(expiresAt)}.
+          </DialogDescription>
+        </DialogHeader>
+        {link && (
+          <div className="flex flex-col gap-3">
+            <Alert tone="warning">
+              Send this link privately to {invite.name} only. Anyone who has it can set the password. It is
+              not shown again.
+            </Alert>
+            <div className="flex gap-2">
+              <Input
+                readOnly
+                aria-label="Invite link"
+                value={link}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <Button type="button" variant="outline" onClick={() => void copy()}>
+                <Copy /> Copy
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground" role="status">
+              {copied === true && 'Link copied.'}
+              {copied === false && 'Could not copy. Select the link and copy it yourself.'}
+            </p>
+          </div>
+        )}
+        <DialogFooter>
+          <Button type="button" onClick={onClose}>
+            Done
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -335,6 +448,8 @@ export function UserDetailPage() {
   const action = useUserAction(id);
   const grant = useGrantRole(id);
   const revoke = useRevokeRole(id);
+  const resend = useResendInvite(id);
+  const [invited, setInvited] = useState<AdminInviteView | null>(null);
   const canManage = useCan('user.manage');
   const canRoles = useCan('role.manage');
   const canSessions = useCan('session.revoke');
@@ -403,11 +518,31 @@ export function UserDetailPage() {
         description={
           <span className="flex flex-wrap items-center gap-2">
             {humanize(u.userType)} <StatusBadge status={u.status} />
+            {u.invite && (
+              <Badge tone={u.invite.status === 'PENDING' ? 'warning' : 'danger'}>
+                {u.invite.status === 'PENDING' ? 'Invite pending' : 'Invite expired'}
+              </Badge>
+            )}
             {u.lockedUntil && <Badge tone="danger">Locked until {formatDateTime(u.lockedUntil)}</Badge>}
           </span>
         }
         actions={
           <>
+            {canManage && canRoles && u.invite && u.status === 'ACTIVE' && (
+              <Button
+                variant="outline"
+                loading={resend.isPending}
+                onClick={() => {
+                  setError(null);
+                  resend.mutate(undefined, {
+                    onSuccess: setInvited,
+                    onError: (err) => setError((err as ApiError).message),
+                  });
+                }}
+              >
+                <Mail /> Send new invite
+              </Button>
+            )}
             {canSessions && (
               <Button variant="outline" onClick={() => setPending({ kind: 'revoke-sessions' })}>
                 <LogOut /> Sign out everywhere
@@ -432,6 +567,7 @@ export function UserDetailPage() {
         }
       />
       {error && !pending && <Alert className="mb-4">{error}</Alert>}
+      {invited && <InviteResultDialog invite={invited} onClose={() => setInvited(null)} />}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
         <Card>

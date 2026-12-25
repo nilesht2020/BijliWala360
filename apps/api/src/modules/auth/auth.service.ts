@@ -234,7 +234,7 @@ export class AuthService {
     const user = await this.users.findByEmail(email);
     // Always succeed from the caller's point of view: never reveal whether an account exists.
     if (!user || user.status !== 'ACTIVE' || !['ADMIN', 'COMPANY'].includes(user.userType)) return;
-    await this.users.sendPasswordSetEmail(user, 'RESET');
+    await this.users.sendPasswordResetEmail(user);
     await this.audit.record({
       actor: { system: 'auth' },
       action: 'auth.password_reset_requested',

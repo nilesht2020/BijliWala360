@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  AdminInviteView,
   AuditLogView,
   ConfigEntryView,
   CreateAdminUserInput,
@@ -61,7 +62,16 @@ function useInvalidateUsers() {
 export function useCreateAdmin() {
   const invalidate = useInvalidateUsers();
   return useMutation({
-    mutationFn: (input: CreateAdminUserInput) => api.post<UserDetailView>('/admin/users', input),
+    mutationFn: (input: CreateAdminUserInput) => api.post<AdminInviteView>('/admin/users', input),
+    onSuccess: invalidate,
+  });
+}
+
+/** Sends a pending administrator a new invite link; the earlier link stops working. */
+export function useResendInvite(id: string) {
+  const invalidate = useInvalidateUsers();
+  return useMutation({
+    mutationFn: () => api.post<AdminInviteView>(`/admin/users/${id}/invite`),
     onSuccess: invalidate,
   });
 }
