@@ -871,6 +871,7 @@ The first delivery of Module C is managed by Bijli Wala staff, with no advertise
 | FR-CMS-02 | Page content is stored in the database as structured blocks (hero, rich text, card grid, FAQ list, CTA, ad slot). Pages have draft and published versions, a slug and SEO fields. |
 | FR-CMS-03 | Rich text is sanitised on save and render, and there is no raw HTML injection. Media is served through the CDN. |
 | FR-CMS-04 | The text of the designed public pages (privacy policy, terms and conditions, refund policy, blog with its categories and articles) and of the header and footer (announcement bar, logo line, footer text, badges, copyright) is editable from Admin › Website › Site content. The pages keep their approved layout. Saving needs `cms.publish` and goes live at once. Nothing is stored until a first save, so the site shows the starting text built into the web app, and "Reset to starting text" returns to it. Saves are versioned with `If-Match` and audited. |
+| FR-CMS-05 | The Super Admin can add code from any provider (analytics, tag managers, verification, chat) to the header, body and footer of every public page. It never appears on the portals, sign-in or password pages. This is the one exception to FR-CMS-03's ban on raw HTML; it is limited to the Super Admin role and audited. |
 
 ### 18.5 Business reports (RPT, extended)
 | ID | Report |

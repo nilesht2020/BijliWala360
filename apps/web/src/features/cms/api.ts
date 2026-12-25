@@ -22,6 +22,8 @@ import type {
   GeoStateView,
   PublicCmsPageView,
   PublicSiteView,
+  SiteScripts,
+  SiteScriptsView,
 } from '@bijliwala/contracts';
 import { api, ApiError } from '@/lib/api-client';
 
@@ -35,6 +37,7 @@ export const cmsKeys = {
   versions: (id: string) => ['cms', 'admin', 'versions', id] as const,
   menu: (key: CmsMenuKey) => ['cms', 'admin', 'menu', key] as const,
   media: (q: object) => ['cms', 'admin', 'media', q] as const,
+  siteScripts: ['cms', 'admin', 'site-scripts'] as const,
   siteLinks: (name: string) => ['cms', 'admin', 'site-links', name] as const,
 };
 
@@ -197,6 +200,24 @@ export function useSaveSiteLinks<K extends keyof SiteLinks>(name: K) {
         { ifMatch: version },
       ),
     onSuccess: invalidate,
+  });
+}
+
+/** Header, body and footer scripts of the public site (Super Admin only). */
+export function useSiteScripts(enabled: boolean) {
+  return useQuery({
+    queryKey: cmsKeys.siteScripts,
+    queryFn: () => api.get<SiteScriptsView>('/admin/cms/site-scripts'),
+    enabled,
+  });
+}
+
+export function useSaveSiteScripts() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ scripts, version }: { scripts: SiteScripts; version: number }) =>
+      api.put<SiteScriptsView>('/admin/cms/site-scripts', scripts, { ifMatch: version }),
+    onSuccess: (view) => qc.setQueryData(cmsKeys.siteScripts, view),
   });
 }
 

@@ -549,3 +549,18 @@ type (e.g. PDF) is refused with a clear message.
 | F1–F12 | | | | | |
 | G1–G6 | | | | | |
 | H1–H3 | | | | | |
+
+## Header, body and footer scripts
+
+Sign in as a **Super Admin** and open **Website > Scripts**. Test on a site started with `node server.js` (or the live site); the development web server on port 5173 does not add scripts.
+
+1. In **Header**, type only `G-ABC123` and click **Save scripts**. Expect a message that the full code is needed.
+2. Paste `<script>console.log('header script')</script>` in **Header**, save and confirm.
+3. Open the home page in a new tab after a minute. The browser console shows `header script`, and **View page source** shows the code before `</head>`.
+4. Click through to **About**: the page does not reload. Then click a sign-in link: the page loads afresh, and its source has no scripts.
+5. Open `/admin` and check its page source: no scripts there either.
+6. Switch the Header box off, save, and reload the home page after a minute. The message is gone.
+7. Sign in as any other role: there is no **Scripts** tab, and `/admin/website/scripts` says only a Super Admin can manage it.
+8. Open **Audit log**: each save appears as `cms.scripts.update`.
+
+Notes for Google Tag Manager: put the `<script>` part in Header and the `<noscript>` part in Body. "Custom JavaScript" variables do not run (the security policy blocks `eval`). To count page changes, use a **History Change** trigger.

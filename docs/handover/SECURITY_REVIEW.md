@@ -45,6 +45,16 @@ launch is still recommended.
 
 Re-run `pnpm audit --prod` before each release; anything new and high must be fixed or added here.
 
+## Website scripts (FR-CMS-05)
+
+A Super Admin can add third-party code to public pages (Admin › Website › Scripts). Accepted risk, with these limits:
+
+- Checked by role, not by a permission that could be granted to others. Every save is audited with the code before and after.
+- Never served on the portals, sign-in or password pages. Moving between those and public pages loads a fresh document.
+- Public pages with scripts use a per-response nonce with `'strict-dynamic'`; inline event handlers and `eval` stay blocked. Pages without scripts and all portals keep the strict default policy.
+- Remaining risk: a malicious script on a public page could act for a visitor who is signed in. Only add trusted providers.
+- Served by `server.js` only; the nginx setup in `infra/` does not add the scripts.
+
 ## Open items before launch
 
 1. Remove the test sign-in shortcuts from the live environment (`launch:check` blocks them).

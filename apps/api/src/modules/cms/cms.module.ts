@@ -28,6 +28,8 @@ import {
   cmsPageListQuerySchema,
   cmsPageUpdateSchema,
   objectIdSchema,
+  SITE_SCRIPTS_ROLE,
+  siteScriptsSchema,
   updateConfigSchema,
   type CmsMediaUploadIntentView,
   type CmsMediaView,
@@ -41,6 +43,7 @@ import {
   type PublicSiteView,
   type SiteContentSummaryView,
   type SiteContentView,
+  type SiteScriptsView,
 } from '@bijliwala/contracts';
 import { actorFromUser, type AuditContext } from '../../core/audit/audit.service';
 import type { AuthUser } from '../../core/auth/auth.types';
@@ -49,7 +52,7 @@ import {
   BusinessConfigService,
   type BusinessConfigEntryView,
 } from '../../core/business-config/business-config.service';
-import { NotFoundError } from '../../core/errors/domain-error';
+import { ForbiddenError, NotFoundError } from '../../core/errors/domain-error';
 import { parseIfMatch } from '../../core/http/if-match';
 import { ReqContext } from '../../core/http/request-context';
 import { PagedResult, RawResponse } from '../../core/http/response-envelope.interceptor';
@@ -63,13 +66,16 @@ import {
   CMS_PAGE_MODEL,
   CMS_PAGE_VERSION_MODEL,
   CMS_SITE_CONTENT_MODEL,
+  CMS_SITE_SCRIPTS_MODEL,
   cmsMediaSchema,
   cmsMenuSchema as cmsMenuMongooseSchema,
   cmsPageSchema,
   cmsPageVersionSchema,
   cmsSiteContentSchema,
+  cmsSiteScriptsSchema,
 } from './schemas';
 import { SiteContentService } from './site-content.service';
+import { SiteScriptsService } from './site-scripts.service';
 
 class PageCreateDto extends createZodDto(cmsPageCreateSchema) {}
 class PageUpdateDto extends createZodDto(cmsPageUpdateSchema) {}
@@ -87,6 +93,7 @@ class MediaListDto extends createZodDto(
     })
     .strict(),
 ) {}
+class SiteScriptsDto extends createZodDto(siteScriptsSchema) {}
 class SiteLinksDto extends createZodDto(updateConfigSchema) {}
 class PathQueryDto extends createZodDto(z.object({ path: z.string().min(1).max(200) }).strict()) {}
 class CityPagesQueryDto extends createZodDto(z.object({ stateId: objectIdSchema.optional() }).strict()) {}
@@ -107,6 +114,11 @@ const siteLinksKey = (name: string) => {
   if (!key) throw new NotFoundError('Footer links', name);
   return key;
 };
+
+function requireScriptsRole(user: AuthUser): void {
+  if (!user.roleCodes.includes(SITE_SCRIPTS_ROLE))
+    throw new ForbiddenError('Only a Super Admin can manage website scripts.');
+}
 
 function toConfigView(e: BusinessConfigEntryView): ConfigEntryView {
   return { ...e, ...(e.updatedAt ? { updatedAt: e.updatedAt.toISOString() } : {}) } as ConfigEntryView;
@@ -201,7 +213,32 @@ export class CmsAdminController {
     private readonly media: CmsMediaService,
     private readonly content: SiteContentService,
     private readonly config: BusinessConfigService,
+    private readonly scripts: SiteScriptsService,
   ) {}
+
+  /* ---------------------------------------------------------------- header, body and footer scripts */
+
+  // Super Admin only, checked by role: pasted code runs in every visitor's browser, so it must not be
+  // something another role can be given on the Roles page.
+  @Get('site-scripts')
+  @RequirePermissions('cms.publish')
+  getSiteScripts(@CurrentUser() user: AuthUser): Promise<SiteScriptsView> {
+    requireScriptsRole(user);
+    return this.scripts.get();
+  }
+
+  @Put('site-scripts')
+  @RequirePermissions('cms.publish')
+  @ApiZodBody(SiteScriptsDto)
+  putSiteScripts(
+    @Body() dto: SiteScriptsDto,
+    @Headers('if-match') ifMatch: string | undefined,
+    @CurrentUser() user: AuthUser,
+    @ReqContext() ctx: AuditContext,
+  ): Promise<SiteScriptsView> {
+    requireScriptsRole(user);
+    return this.scripts.put(dto, parseIfMatch(ifMatch), user, ctx);
+  }
 
   /* ---------------------------------------------------------------- footer social and app links */
 
@@ -416,10 +453,11 @@ export class CmsAdminController {
       { name: CMS_MENU_MODEL, schema: cmsMenuMongooseSchema },
       { name: CMS_MEDIA_MODEL, schema: cmsMediaSchema },
       { name: CMS_SITE_CONTENT_MODEL, schema: cmsSiteContentSchema },
+      { name: CMS_SITE_SCRIPTS_MODEL, schema: cmsSiteScriptsSchema },
     ]),
   ],
   controllers: [CmsPublicController, CmsAdminController],
-  providers: [CmsService, CmsMediaService, SiteContentService],
-  exports: [CmsService, CmsMediaService],
+  providers: [CmsService, CmsMediaService, SiteContentService, SiteScriptsService],
+  exports: [CmsService, CmsMediaService, SiteScriptsService],
 })
 export class CmsModule {}

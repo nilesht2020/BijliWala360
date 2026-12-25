@@ -6,11 +6,13 @@ import { AuthProvider } from '@/app/auth';
 import { createRouter } from '@/app/router';
 import { DocumentViewerHost } from '@/components/document-viewer';
 import { ToastProvider } from '@/components/ui/toast';
+import { reloadOnScriptBoundary } from '@/lib/site-scripts';
 import { createQueryClient } from '@/lib/query-client';
 import '@/styles/globals.css';
 
 const queryClient = createQueryClient();
 const router = createRouter();
+reloadOnScriptBoundary(router);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element #root not found');

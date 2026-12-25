@@ -170,6 +170,9 @@ const WebsitePagesPage = lazy(() => website().then((m) => ({ default: m.WebsiteP
 const WebsitePageEditor = lazy(() => website().then((m) => ({ default: m.WebsitePageEditor })));
 const WebsiteMenusPage = lazy(() => website().then((m) => ({ default: m.WebsiteMenusPage })));
 const WebsiteFooterLinksPage = lazy(() => website().then((m) => ({ default: m.WebsiteFooterLinksPage })));
+const WebsiteScriptsPage = lazy(() =>
+  import('@/routes/admin/website-scripts').then((m) => ({ default: m.WebsiteScriptsPage })),
+);
 const WebsiteMediaPage = lazy(() => website().then((m) => ({ default: m.WebsiteMediaPage })));
 const siteContent = () => import('@/routes/admin/site-content');
 const SiteContentListPage = lazy(() => siteContent().then((m) => ({ default: m.SiteContentListPage })));
@@ -368,6 +371,7 @@ export const routes: RouteObject[] = [
       { path: 'website/menus', element: withSuspense(<WebsiteMenusPage />) },
       { path: 'website/footer-links', element: withSuspense(<WebsiteFooterLinksPage />) },
       { path: 'website/media', element: withSuspense(<WebsiteMediaPage />) },
+      { path: 'website/scripts', element: withSuspense(<WebsiteScriptsPage />) },
       { path: 'website/content', element: withSuspense(<SiteContentListPage />) },
       { path: 'website/content/:key', element: withSuspense(<SiteContentEditorPage />) },
       { path: 'geography', element: withSuspense(<GeographyPage />) },

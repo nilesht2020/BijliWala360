@@ -34,6 +34,7 @@ const { configureApp } = requireFromApi('./dist/bootstrap.js');
 const { AppConfig } = requireFromApi('./dist/core/config/app-config.js');
 const { loadDotEnv } = requireFromApi('./dist/core/config/load-env.js');
 const { CmsService } = requireFromApi('./dist/modules/cms/cms.service.js');
+const { SiteScriptsService } = requireFromApi('./dist/modules/cms/site-scripts.service.js');
 
 process.chdir(root); // so loadDotEnv() finds ./.env and relative paths (e.g. .local-storage) resolve from the repo root
 
@@ -58,6 +59,7 @@ async function start() {
     // SEO for CMS pages (ARCHITECTURE §11.6 as built): sitemap, robots and, for published pages,
     // the page's title, meta tags and static content inside index.html. React renders over it.
     const cms = app.get(CmsService, { strict: false });
+    const siteScripts = app.get(SiteScriptsService, { strict: false });
     const indexHtml = readFileSync(join(webDist, 'index.html'), 'utf8');
     app.use('/sitemap.xml', async (req, res, next) => {
       try {
@@ -91,6 +93,16 @@ async function start() {
         }
       } catch (err) {
         console.error('SEO snapshot failed', err); // never block the page
+      }
+      // Header, body and footer scripts (Website > Scripts): public pages only (FR-CMS-05).
+      try {
+        const page = await siteScripts.decorate(req.path, html);
+        if (page) {
+          html = page.html;
+          for (const [name, value] of Object.entries(page.headers)) res.setHeader(name, value);
+        }
+      } catch (err) {
+        console.error('Site scripts failed', err); // the page is served without them
       }
       res.type('html').send(html);
     });
