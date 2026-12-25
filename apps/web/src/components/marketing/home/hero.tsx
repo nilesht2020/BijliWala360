@@ -236,7 +236,7 @@ function slidesOf(t: HomeText['heroSlides']): Array<{ key: string; content: Reac
             className="col-span-7 h-full min-h-64"
           >
             <div className={cn(glass, 'bottom-3 left-3 right-3 rounded-2xl p-3 shadow-md')}>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-1">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800">
                   {t.electrical.tag}
                 </span>
@@ -257,8 +257,8 @@ function slidesOf(t: HomeText['heroSlides']): Array<{ key: string; content: Reac
                 <div className="text-[11px] font-bold text-slate-900">{t.electrical.smallCaption}</div>
               </div>
             </PhotoTile>
-            <div className="relative flex aspect-square flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 p-4 text-white">
-              <div className="flex items-center justify-between">
+            <div className="relative flex flex-col justify-between gap-3 overflow-hidden rounded-2xl sm:aspect-square border border-slate-200 bg-slate-900 p-3 text-white sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span
                   className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-sm font-extrabold text-slate-950"
                   aria-hidden
@@ -270,7 +270,7 @@ function slidesOf(t: HomeText['heroSlides']): Array<{ key: string; content: Reac
                 </span>
               </div>
               <div>
-                <div className="text-2xl font-extrabold tracking-tight text-white">
+                <div className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">
                   {t.electrical.statValue}
                 </div>
                 <div className="mt-1 text-xs leading-snug text-slate-300">{t.electrical.statText}</div>
@@ -290,7 +290,7 @@ function slidesOf(t: HomeText['heroSlides']): Array<{ key: string; content: Reac
             className="col-span-7 h-full min-h-64"
           >
             <div className={cn(glass, 'bottom-3 left-3 right-3 rounded-2xl p-3 shadow-md')}>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-1">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
                   {t.industrial.tag}
                 </span>
@@ -311,8 +311,8 @@ function slidesOf(t: HomeText['heroSlides']): Array<{ key: string; content: Reac
                 <div className="text-[11px] font-bold text-slate-900">{t.industrial.smallCaption}</div>
               </div>
             </PhotoTile>
-            <div className="relative flex aspect-square flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-teal-900 p-4 text-white">
-              <div className="flex items-center justify-between">
+            <div className="relative flex flex-col justify-between gap-3 overflow-hidden rounded-2xl sm:aspect-square border border-slate-200 bg-teal-900 p-3 text-white sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span
                   className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400 text-sm font-extrabold text-slate-950"
                   aria-hidden
@@ -324,7 +324,7 @@ function slidesOf(t: HomeText['heroSlides']): Array<{ key: string; content: Reac
                 </span>
               </div>
               <div>
-                <div className="text-2xl font-extrabold tracking-tight text-white">
+                <div className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">
                   {t.industrial.statValue}
                 </div>
                 <div className="mt-1 text-xs leading-snug text-teal-100">{t.industrial.statText}</div>

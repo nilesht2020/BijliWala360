@@ -103,7 +103,7 @@ export function VerificationPage() {
         title="Verification"
         description="Review provider registrations, vendor workers and identity conflicts."
       />
-      <div className="mb-4 flex gap-2" role="tablist">
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist">
         {(['registrations', 'workers', 'conflicts'] as const).map((t) => (
           <Button
             key={t}
@@ -619,11 +619,13 @@ function CategoryNode({
 }) {
   return (
     <li className="py-1">
-      <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 hover:bg-muted">
-        <span className={cn('text-sm', !c.isActive && 'text-muted-foreground line-through')}>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 rounded-lg px-2 py-1 hover:bg-muted sm:flex-nowrap">
+        <span
+          className={cn('min-w-0 break-words text-sm', !c.isActive && 'text-muted-foreground line-through')}
+        >
           {c.name} <span className="font-mono text-xs text-muted-foreground">/{c.slug}</span>
         </span>
-        <span className="flex gap-1">
+        <span className="ml-auto flex shrink-0 gap-1">
           {c.level < 3 && (
             <Button
               size="sm"
@@ -758,7 +760,7 @@ export function CatalogAdminPage() {
         />
       )}
       {err && <Alert className="mb-4">{err.message}</Alert>}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex-row items-center justify-between">
             <CardTitle>Categories</CardTitle>
@@ -1195,7 +1197,7 @@ export function FinancePage() {
           {p.gateway?.paymentId ? `· ${p.gateway.paymentId}` : ''} · {formatDateTime(p.createdAt)}
         </p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {p.offline && (
           <Button
             size="sm"
@@ -1236,7 +1238,7 @@ export function FinancePage() {
           {r.reason} · {formatDateTime(r.createdAt)}
         </p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status={r.status} />
         {r.status === 'PENDING_APPROVAL' && (
           <>
@@ -1276,7 +1278,7 @@ export function FinancePage() {
         title="Finance"
         description="Registration fees: offline payment verification, payment history and refunds."
       />
-      <div className="mb-4 flex gap-2" role="tablist">
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist">
         {(
           [
             ['offline', `To verify (${offline.data?.meta.total ?? 0})`],

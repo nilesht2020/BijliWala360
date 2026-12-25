@@ -247,6 +247,8 @@ function Kpi({ tile, value }: { tile: KpiTile; value: number }) {
     <Link
       to={tile.to}
       className={cn(
+        // On phones amounts get a full row, so large ones fit.
+        tile.money && 'max-sm:col-span-2',
         'rounded-2xl border p-4 shadow-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400',
         action && 'border-amber-200/90 bg-gradient-to-br from-white to-amber-50/40 hover:border-amber-300',
         good && 'border-teal-200/80 bg-gradient-to-br from-white to-teal-50/35 hover:border-teal-300',
@@ -296,7 +298,7 @@ function KpiTiles() {
         <div
           key={i}
           className={cn(
-            'grid grid-cols-1 gap-3.5 sm:grid-cols-2',
+            'grid grid-cols-2 gap-3 sm:gap-3.5',
             row.length >= 5 ? 'md:grid-cols-3 xl:grid-cols-5' : 'lg:grid-cols-4',
           )}
         >

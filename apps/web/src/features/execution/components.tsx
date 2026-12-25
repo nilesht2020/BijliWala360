@@ -28,6 +28,7 @@ import {
   Label,
   Select,
   Skeleton,
+  Table,
   Textarea,
 } from '@/components/ui/primitives';
 import { ActionError, ReasonDialog } from '@/features/allocation/components';
@@ -545,7 +546,7 @@ export function DailyOpsBoard({
       ) : (
         <Card>
           <CardContent className="overflow-x-auto pt-6">
-            <table className="w-full text-sm">
+            <Table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left text-xs uppercase text-muted-foreground">
                   <th className="py-2 pr-3">Person</th>
@@ -600,7 +601,7 @@ export function DailyOpsBoard({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </CardContent>
         </Card>
       )}

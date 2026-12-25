@@ -2,7 +2,16 @@ import { useState, type ReactNode } from 'react';
 import type { LineValidation, ScoreBreakdown, WorkOrderView, WorkSchedule } from '@bijliwala/contracts';
 import { ConfirmDialog } from '@/components/layout/confirm-dialog';
 import { Button } from '@/components/ui/button';
-import { Alert, Card, CardContent, CardHeader, CardTitle, Label, Textarea } from '@/components/ui/primitives';
+import {
+  Alert,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Label,
+  Table,
+  Textarea,
+} from '@/components/ui/primitives';
 import { Detail, formatSchedule, formatShift, UNIT_LABELS } from '@/features/demand/components';
 import { toApiError } from '@/lib/api-client';
 import { formatDateTime, formatMoney, humanize } from '@/lib/format';
@@ -184,7 +193,7 @@ export function WorkOrderTerms({ wo, actions }: { wo: WorkOrderView; actions?: R
           {wo.cancellation && <Detail label="Cancelled">{wo.cancellation.reason}</Detail>}
         </dl>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <Table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left text-xs uppercase text-muted-foreground">
                 <th className="py-2 pr-3">Role</th>
@@ -208,7 +217,7 @@ export function WorkOrderTerms({ wo, actions }: { wo: WorkOrderView; actions?: R
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
         {sections
           .filter(([, body]) => body.trim())

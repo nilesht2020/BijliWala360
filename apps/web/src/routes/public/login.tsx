@@ -250,7 +250,7 @@ export default function LoginPage() {
 
             {step.kind === 'mobile' && (
               <AuthCard>
-                <div className="mb-5 flex items-center justify-between gap-2">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-900">
                     <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden />
                     {roleLabel} Account
@@ -267,7 +267,7 @@ export default function LoginPage() {
                         aria-pressed={mode === m}
                         onClick={() => setMode(m)}
                         className={cn(
-                          'rounded-lg px-3 py-1 transition',
+                          'whitespace-nowrap rounded-lg px-3 py-1.5 transition',
                           mode === m
                             ? 'bg-white text-slate-900 shadow-sm'
                             : 'text-slate-600 hover:text-slate-900',
@@ -551,8 +551,8 @@ export default function LoginPage() {
 
       <section aria-label="Sponsored placement" className="border-t border-slate-200 bg-white py-5">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-slate-50 px-5 py-3.5 sm:flex-row">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-5 sm:items-center sm:gap-4 py-3.5 sm:flex-row">
+            <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
               <span className="shrink-0 rounded bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-700">
                 Sponsored
               </span>

@@ -105,7 +105,9 @@ export function DataTable<T>({
   return (
     <Card className="overflow-hidden">
       {toolbar && (
-        <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">{toolbar}</div>
+        <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:max-xl:flex-wrap">
+          {toolbar}
+        </div>
       )}
 
       {isLoading ? (

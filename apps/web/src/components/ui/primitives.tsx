@@ -3,6 +3,8 @@ import * as LabelPrimitive from '@radix-ui/react-label';
 import { cva, type VariantProps } from 'class-variance-authority';
 import {
   forwardRef,
+  useEffect,
+  useRef,
   type ComponentPropsWithoutRef,
   type ElementRef,
   type HTMLAttributes,
@@ -98,11 +100,36 @@ export const Skeleton = ({ className, ...props }: HTMLAttributes<HTMLDivElement>
 );
 
 /* ---------- Table ---------- */
-export const Table = ({ className, ...props }: HTMLAttributes<HTMLTableElement>) => (
-  <div className="relative w-full overflow-x-auto">
-    <table className={cn('w-full caption-bottom text-sm', className)} {...props} />
-  </div>
-);
+/**
+ * On phones each row becomes a card (`.table-stack` in globals.css): the first cell is the card's
+ * heading and every other cell shows its column name beside it. The names are read from the header
+ * row, so a table needs nothing extra for this.
+ */
+export const Table = ({ className, ...props }: HTMLAttributes<HTMLTableElement>) => {
+  const ref = useRef<HTMLTableElement>(null);
+  // Runs after every render: rows come and go with paging and filters.
+  useEffect(() => {
+    const table = ref.current;
+    const heads = table?.tHead?.rows[0]?.cells;
+    if (!table || !heads) return;
+    const labels = Array.from(heads, (h) => h.textContent?.trim() ?? '');
+    for (const body of table.tBodies)
+      for (const row of body.rows) {
+        let col = 0;
+        for (const cell of row.cells) {
+          const label = cell.colSpan > 1 ? '' : labels[col];
+          if (label) cell.setAttribute('data-label', label);
+          else cell.removeAttribute('data-label');
+          col += cell.colSpan;
+        }
+      }
+  });
+  return (
+    <div className="relative w-full overflow-x-auto">
+      <table ref={ref} className={cn('table-stack w-full caption-bottom text-sm', className)} {...props} />
+    </div>
+  );
+};
 export const TableHeader = (props: HTMLAttributes<HTMLTableSectionElement>) => (
   <thead className="[&_tr]:border-b" {...props} />
 );

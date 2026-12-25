@@ -13,17 +13,20 @@ import { useRegistrationGate } from '@/features/providers/registration-gate';
 import { cn } from '@/lib/utils';
 
 /** Signs out from any public page, e.g. a provider still on Registration who cannot open the portal yet. */
-function SignOutButton() {
+function SignOutButton({ className }: { className?: string }) {
   const { signOut } = useAuth();
   // Signed-in pages (Registration) then send the visitor to the login page by themselves.
   return (
     <button
       type="button"
       onClick={() => void signOut().catch(() => undefined)}
-      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+      className={cn(
+        'items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50',
+        className,
+      )}
     >
       <LogOut className="h-4 w-4" aria-hidden />
-      <span className="sr-only sm:not-sr-only">Sign out</span>
+      <span>Sign out</span>
     </button>
   );
 }
@@ -191,16 +194,20 @@ function PinIcon({ className }: { className?: string }) {
 export function PublicLogo() {
   const { tagline } = useHeaderFooter();
   return (
-    <Link to="/" className="group flex items-center gap-2.5" aria-label={`${APP_NAME} home`}>
-      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500 text-slate-950 shadow-sm transition group-hover:bg-amber-400">
+    <Link
+      to="/"
+      className="group flex items-center gap-2 min-[360px]:gap-2.5"
+      aria-label={`${APP_NAME} home`}
+    >
+      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-slate-950 shadow-sm transition group-hover:bg-amber-400">
         <BoltIcon className="h-5 w-5" />
       </span>
       <span className="leading-tight">
-        <span className="text-xl font-extrabold tracking-tight text-slate-900">
+        <span className="text-base font-extrabold tracking-tight text-slate-900 min-[360px]:text-xl">
           Bijli<span className="text-amber-600">Wala</span>360
         </span>
         {tagline && (
-          <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-500">
+          <span className="hidden text-[10px] font-medium uppercase tracking-wider text-slate-500 sm:block">
             {tagline}
           </span>
         )}
@@ -244,7 +251,7 @@ function AnnouncementBar() {
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {announcement.badge && (
-            <span className="inline-flex items-center rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-400">
+            <span className="hidden shrink-0 items-center rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-400 sm:inline-flex">
               {announcement.badge}
             </span>
           )}
@@ -328,7 +335,7 @@ function PortalMenu() {
         aria-expanded={open}
         aria-controls="portal-menu"
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
       >
         <span>Sign In</span>
         <ChevronIcon className="h-4 w-4 text-slate-400" />
@@ -428,7 +435,7 @@ function PublicHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3.5 min-[360px]:gap-3 sm:px-6 lg:px-8">
         <div className="flex items-center gap-3 lg:gap-4">
           <PublicLogo />
           <button
@@ -456,11 +463,12 @@ function PublicHeader() {
           </Link>
         </nav>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 min-[360px]:gap-2.5">
           {status === 'authenticated' ? (
             <>
               <DashboardButton />
-              <SignOutButton />
+              {/* Phones have no room for it here; it is at the end of the menu instead. */}
+              <SignOutButton className="hidden sm:inline-flex" />
             </>
           ) : (
             <PortalMenu />
@@ -550,6 +558,7 @@ function PublicHeader() {
               </Link>
             ))}
           </div>
+          {status === 'authenticated' && <SignOutButton className="flex w-full sm:hidden" />}
         </nav>
       )}
     </header>

@@ -247,7 +247,7 @@ export function AdsListPage() {
             </div>
           )}
           toolbar={
-            <>
+            <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Input
                 aria-label="Search"
                 placeholder="Title, number or advertiser"
@@ -308,7 +308,7 @@ export function AdsListPage() {
                   </option>
                 ))}
               </Select>
-            </>
+            </div>
           }
         />
       )}

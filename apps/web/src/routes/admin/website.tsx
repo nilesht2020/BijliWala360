@@ -86,7 +86,7 @@ export function WebsiteTabs() {
       : []),
   ];
   return (
-    <nav aria-label="Website sections" className="mb-6 flex gap-1 border-b">
+    <nav aria-label="Website sections" className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b">
       {tabs.map((t) => (
         <NavLink
           key={t.to}
@@ -94,7 +94,7 @@ export function WebsiteTabs() {
           end={t.end}
           className={({ isActive }) =>
             cn(
-              '-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors',
+              '-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm sm:px-4 font-medium transition-colors',
               isActive
                 ? 'border-primary text-primary'
                 : 'border-transparent text-muted-foreground hover:text-foreground',
