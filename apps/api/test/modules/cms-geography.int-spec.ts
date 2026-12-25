@@ -477,6 +477,13 @@ describe('Geography masters and CMS', () => {
         .get(api(`/public/cms/media/${mediaId}`))
         .expect(200);
       expect(file.headers['content-type']).toBe('image/png');
+      const alt = await t
+        .http()
+        .patch(api(`/admin/cms/media/${mediaId}`))
+        .set(bearer(editor))
+        .send({ alt: 'Crew at work' })
+        .expect(200);
+      expect(alt.body.data.alt).toBe('Crew at work');
       const lib = await t.http().get(api('/admin/cms/media?tag=home')).set(bearer(editor)).expect(200);
       expect(lib.body.data.map((m: { id: string }) => m.id)).toContain(mediaId);
     });
@@ -681,7 +688,7 @@ describe('Geography masters and CMS', () => {
 
     it('saves the text of a designed page such as About, checking links and keeping text plain', async () => {
       const about = {
-        seo: { title: '  About us  ', description: 'Who we are' },
+        seo: { title: '  About us  ', description: 'Who we are', keywords: 'field crews, electricians' },
         hero: { title: 'About <b>BijliWala360</b>', primaryCta: { label: 'Hire', href: '/request-a-quote' } },
         trades: ['Electricians', 'Plumbers'],
         pillars: [{ title: 'Verification first', text: 'Checked', icon: 'shield' }],
@@ -705,6 +712,7 @@ describe('Geography masters and CMS', () => {
       const snap = await cms.seoSnapshot('/about');
       expect(snap?.head).toContain('<title>About us');
       expect(snap?.head).toContain('content="Who we are"');
+      expect(snap?.head).toContain('<meta name="keywords" content="field crews, electricians">');
       expect(snap?.body).toBe('');
 
       for (const bad of [

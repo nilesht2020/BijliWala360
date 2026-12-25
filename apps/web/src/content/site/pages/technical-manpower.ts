@@ -7,6 +7,7 @@ export const TECHNICAL_MANPOWER_DEFAULT = {
     title: 'Technical manpower',
     description:
       'Multi-trade technicians, MEP specialists, BMS operators and facility engineers for commercial sites. Daily, weekly and monthly shift deployments.',
+    keywords: '',
   },
   hero: {
     breadcrumbParent: 'Our services',

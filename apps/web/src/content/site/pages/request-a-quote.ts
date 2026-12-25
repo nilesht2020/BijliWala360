@@ -4,6 +4,7 @@ export const REQUEST_QUOTE_DEFAULT = {
     title: 'Request a quote',
     description:
       'Share your site location, trade, headcount and shift schedule. We reply with an itemised quotation including GST.',
+    keywords: '',
   },
   hero: {
     badge: 'Direct Quotation & Site Deployment Desk',

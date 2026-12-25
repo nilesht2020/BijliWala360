@@ -6,6 +6,7 @@ export const REFUND_POLICY_DEFAULT: RefundPolicyContent = {
     title: 'Refund & Cancellation Policy',
     description:
       'Technician registration fees, KYC verification charges, refund eligibility and processing timelines on BijliWala360.',
+    keywords: '',
   },
   badge: 'Technician & Service Provider Policy',
   title: 'Refund & Cancellation Policy',

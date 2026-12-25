@@ -74,6 +74,29 @@ const heading = () =>
   );
 
 describe('home page (BijliWala360 design)', () => {
+  it('shows the hero photo saved in Site content and keeps the original for the rest', async () => {
+    const photo = `/api/v1/public/cms/media/${'a'.repeat(24)}`;
+    server.use(
+      mswHttp.get(`${base}/public/site-content/home`, () =>
+        ok({
+          key: 'home',
+          data: { seo: { keywords: 'hire electrician, HVAC crew' }, heroSlides: { electrical: { photo } } },
+          version: 1,
+        }),
+      ),
+    );
+    const router = renderAt('/');
+    await heading();
+    await waitFor(() => expect(document.querySelector(`img[src="${photo}"]`)).not.toBeNull());
+    expect(document.querySelector('img[src="/images/hero/hvac-technician.webp"]')).not.toBeNull();
+    const keywords = () => document.querySelector<HTMLMetaElement>('meta[name="keywords"]')?.content;
+    expect(keywords()).toBe('hire electrician, HVAC crew');
+    // Another page does not inherit them.
+    await act(() => router.navigate('/about'));
+    await waitFor(() => expect(document.title).toContain('About'));
+    expect(keywords()).toBeUndefined();
+  });
+
   it('renders the hero and four live categories in the services carousel', async () => {
     renderAt('/');
     expect(await heading()).toBeInTheDocument();

@@ -242,7 +242,12 @@ function ServicesView({ t }: { t: ServicesText }) {
                     <div className="flex flex-col gap-5 sm:flex-row">
                       <div className="h-44 w-full shrink-0 overflow-hidden rounded-2xl bg-slate-100 sm:h-36 sm:w-44">
                         {img && (
-                          <img src={img} alt="" loading="lazy" className="h-full w-full object-cover" />
+                          <img
+                            src={img}
+                            alt={s.imageAlt ?? ''}
+                            loading="lazy"
+                            className="h-full w-full object-cover"
+                          />
                         )}
                       </div>
                       <div className="flex-1">

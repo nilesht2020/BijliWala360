@@ -1,6 +1,6 @@
 /** Starting text of the Contact page, shown until an admin saves it in Website › Site content. */
 export const CONTACT_DEFAULT = {
-  seo: { title: 'Contact us', description: 'Call, email or message BijliWala360.' },
+  seo: { title: 'Contact us', description: 'Call, email or message BijliWala360.', keywords: '' },
   hero: {
     badge: 'Get in Touch',
     title: 'Contact us',

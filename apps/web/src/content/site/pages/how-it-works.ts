@@ -6,6 +6,7 @@ export const HOW_IT_WORKS_DEFAULT = {
     title: 'How It Works',
     description:
       'How BijliWala360 deploys verified manpower and field teams, from enquiry and work order to GPS attendance, GST billing and payroll.',
+    keywords: '',
   },
   hero: {
     badges: ['Transparent Field Execution', 'From Enquiry to GST Billing & Payroll'],

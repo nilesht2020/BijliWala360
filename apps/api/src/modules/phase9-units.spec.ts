@@ -324,6 +324,10 @@ describe('CMS rendering', () => {
   it('renders head tags, sitemap and robots', () => {
     const head = renderHeadTags({ title: 'A "B"', canonicalUrl: 'https://x.in/a', noIndex: true });
     expect(head).toContain('<title>A &quot;B&quot;</title>');
+    expect(head).not.toContain('keywords');
+    expect(renderHeadTags({ title: 'A', canonicalUrl: 'https://x.in/a', keywords: 'hire "A", b' })).toContain(
+      '<meta name="keywords" content="hire &quot;A&quot;, b">',
+    );
     expect(head).toContain('noindex');
     const xml = buildSitemap('https://x.in', [{ path: '/a&b', lastmod: new Date('2026-12-01T10:00:00Z') }]);
     expect(xml).toContain('<loc>https://x.in/a&amp;b</loc><lastmod>2026-12-01</lastmod>');

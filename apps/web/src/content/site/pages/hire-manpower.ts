@@ -6,6 +6,7 @@ export const HIRE_MANPOWER_DEFAULT = {
     title: 'Hire technical manpower',
     description:
       'Share your technical manpower requirement. We reply with an itemised quotation including GST, usually within one working day.',
+    keywords: '',
   },
   hero: {
     badge: 'Direct Requirement Intake',

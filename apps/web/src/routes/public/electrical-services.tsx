@@ -117,11 +117,7 @@ function ElectricalView({ t }: { t: ElectricalText }) {
 
             <div className="lg:col-span-5">
               <div className="relative aspect-[4/3] overflow-hidden rounded-3xl border border-slate-200 bg-slate-100 shadow-sm">
-                <img
-                  src="/images/hero/electrical-panel.webp"
-                  alt={t.hero.photoAlt}
-                  className="h-full w-full object-cover"
-                />
+                <img src={t.hero.photo} alt={t.hero.photoAlt} className="h-full w-full object-cover" />
                 <div className="absolute bottom-3.5 left-3.5 right-3.5 rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-md backdrop-blur-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-900">

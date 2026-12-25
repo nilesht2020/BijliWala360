@@ -19,7 +19,7 @@ import { RequestQuoteForm } from '@/routes/public/request-quote';
 import { SiteLink } from './site-link';
 
 /** Sets the tab title and meta description for a CMS page, restoring the previous ones on leave. */
-export function usePageMeta(title: string | undefined, description: string | undefined) {
+export function usePageMeta(title: string | undefined, description: string | undefined, keywords?: string) {
   useEffect(() => {
     if (!title) return;
     const previous = document.title;
@@ -39,6 +39,19 @@ export function usePageMeta(title: string | undefined, description: string | und
       else if (meta) meta.content = previousDescription;
     };
   }, [title, description]);
+  // The tag may have come with the page from the server: a page without focus keywords drops it.
+  useEffect(() => {
+    if (!title) return;
+    const clear = () => document.querySelectorAll('meta[name="keywords"]').forEach((m) => m.remove());
+    clear();
+    if (keywords?.trim()) {
+      const meta = document.createElement('meta');
+      meta.name = 'keywords';
+      meta.content = keywords.trim();
+      document.head.appendChild(meta);
+    }
+    return clear;
+  }, [title, keywords]);
 }
 
 const GRID_COLS: Record<number, string> = {

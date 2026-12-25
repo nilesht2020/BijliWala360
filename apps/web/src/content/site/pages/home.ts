@@ -6,6 +6,7 @@ export const HOME_DEFAULT = {
     title: 'BijliWala360 — On-Demand Technical Manpower & On-Site Field Services',
     description:
       'Hire document-verified electricians, HVAC specialists, carpenters and security staff across 36 States & UTs, with GPS attendance, digital work orders and GST-ready billing.',
+    keywords: '',
   },
   hero: {
     badge: 'Verified Technical Workforce · 36 States & UTs · 130+ Cities',
@@ -31,10 +32,12 @@ export const HOME_DEFAULT = {
   },
   heroSlides: {
     electrical: {
+      photo: '/images/hero/electrical-panel.webp',
       photoAlt: 'Verified electrical technician inspecting panel',
       tag: 'BWE Verified ID',
       status: 'Active',
       caption: 'Licensed Electrical & Panel Crew',
+      smallPhoto: '/images/hero/hvac-technician.webp',
       smallPhotoAlt: 'HVAC technician servicing commercial system',
       smallCaption: 'HVAC & VRF Specialists',
       statBadge: 'Live Geo-Match',
@@ -42,10 +45,12 @@ export const HOME_DEFAULT = {
       statText: 'Radius-matched professionals & teams ready for shift check-in.',
     },
     industrial: {
+      photo: '/images/hero/industrial-crew.webp',
       photoAlt: 'Industrial maintenance and mechanical specialists',
       tag: 'Multi-Shift Crew',
       status: '24×7 Ready',
       caption: 'Technical & Industrial Manpower',
+      smallPhoto: '/images/hero/carpentry-tools.webp',
       smallPhotoAlt: 'Carpentry and commercial fit-out tools',
       smallCaption: 'Fit-Out & Carpentry',
       statBadge: 'GPS Logs',

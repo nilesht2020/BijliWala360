@@ -1,15 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import {
-  ArrowDown,
-  ArrowUp,
-  ExternalLink,
-  Eye,
-  ImagePlus,
-  Plus,
-  RotateCcw,
-  Trash2,
-  Upload,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, ExternalLink, Eye, ImagePlus, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -38,6 +28,7 @@ import {
 } from '@bijliwala/contracts';
 import { useAuth, useCan } from '@/app/auth';
 import { CmsBlocks } from '@/components/cms/blocks';
+import { MediaLibrary } from '@/components/cms/media-library';
 import { DataTable, useListParams } from '@/components/data-table/data-table';
 import { ConfirmDialog } from '@/components/layout/confirm-dialog';
 import { PageHeader, StatusBadge } from '@/components/layout/page-parts';
@@ -59,7 +50,6 @@ import {
   Textarea,
 } from '@/components/ui/primitives';
 import {
-  useCmsMedia,
   useCmsMenu,
   useCmsPageAction,
   useCmsPageById,
@@ -72,7 +62,6 @@ import {
   useSaveCmsPage,
   useSaveSiteLinks,
   useSiteLinks,
-  useUploadCmsMedia,
   type AppLinks,
   type SocialLink,
 } from '@/features/cms/api';
@@ -1055,7 +1044,7 @@ function BlockFields({
             label="Image"
             id={id('media')}
             value={block.mediaId || undefined}
-            onChange={(mediaId) => set(block, { mediaId: mediaId ?? '' })}
+            onChange={(mediaId, alt) => set(block, { mediaId: mediaId ?? '', ...(alt ? { alt } : {}) })}
           />
           <div className="space-y-4">
             <TextInput
@@ -1302,7 +1291,7 @@ function MediaField({
   label: string;
   id: string;
   value: string | undefined;
-  onChange: (mediaId: string | undefined) => void;
+  onChange: (mediaId: string | undefined, alt?: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -1332,132 +1321,14 @@ function MediaField({
             <DialogTitle>Choose an image</DialogTitle>
           </DialogHeader>
           <MediaLibrary
-            onPick={(mediaId) => {
-              onChange(mediaId);
+            onPick={(media) => {
+              onChange(media.id, media.alt);
               setOpen(false);
             }}
           />
         </DialogContent>
       </Dialog>
     </Field>
-  );
-}
-
-function MediaUpload() {
-  const upload = useUploadCmsMedia();
-  const [alt, setAlt] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  return (
-    <div className="space-y-2 rounded-lg border p-3">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <Field label="Image file" id="media-file" hint="JPEG, PNG, WebP or GIF, up to 3 MB.">
-          <Input
-            id="media-file"
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          />
-        </Field>
-        <Field label="Alternative text" id="media-alt">
-          <Input id="media-alt" value={alt} onChange={(e) => setAlt(e.target.value)} />
-        </Field>
-        <Button
-          disabled={!file}
-          loading={upload.isPending}
-          onClick={() =>
-            file &&
-            upload.mutate(
-              { file, ...(alt.trim() ? { alt: alt.trim() } : {}) },
-              {
-                onSuccess: () => {
-                  setFile(null);
-                  setAlt('');
-                },
-              },
-            )
-          }
-        >
-          <Upload /> Upload
-        </Button>
-      </div>
-      {upload.error && <Alert>{(upload.error as ApiError).message}</Alert>}
-    </div>
-  );
-}
-
-const MEDIA_PAGE_SIZE = 48;
-
-function MediaLibrary({ onPick }: { onPick?: (mediaId: string) => void }) {
-  const [q, setQ] = useState('');
-  const [page, setPage] = useState(1);
-  const media = useCmsMedia({ ...(q ? { q } : {}), page });
-  const items = media.data?.items ?? [];
-  const total = media.data?.meta.total ?? 0;
-  return (
-    <div className="space-y-4">
-      <MediaUpload />
-      <Input
-        aria-label="Search images"
-        placeholder="Search file name or tag"
-        value={q}
-        onChange={(e) => {
-          setQ(e.target.value);
-          setPage(1);
-        }}
-      />
-      {media.isLoading ? (
-        <Skeleton className="h-40" />
-      ) : items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No images yet. Upload one above.</p>
-      ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Images">
-          {items.map((m) => (
-            <li key={m.id} className="overflow-hidden rounded-lg border">
-              {m.url ? (
-                <img src={m.url} alt={m.alt ?? ''} className="aspect-video w-full object-cover" />
-              ) : (
-                <div className="flex aspect-video items-center justify-center bg-muted text-xs text-muted-foreground">
-                  {humanize(m.status)}
-                </div>
-              )}
-              <div className="space-y-1 p-2 text-xs">
-                <p className="truncate font-medium" title={m.fileName}>
-                  {m.fileName}
-                </p>
-                {m.width && m.height && (
-                  <p className="text-muted-foreground">
-                    {m.width}×{m.height}
-                  </p>
-                )}
-                {m.status === 'REJECTED' && (
-                  <p className="text-destructive">{m.rejectionReason ?? 'Rejected'}</p>
-                )}
-                {onPick && m.status === 'READY' && (
-                  <Button size="sm" className="w-full" onClick={() => onPick(m.id)}>
-                    Use this image
-                  </Button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {total > MEDIA_PAGE_SIZE && (
-        <div className="flex justify-between">
-          <Button size="sm" variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>
-            Previous
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={page * MEDIA_PAGE_SIZE >= total}
-            onClick={() => setPage(page + 1)}
-          >
-            Next
-          </Button>
-        </div>
-      )}
-    </div>
   );
 }
 

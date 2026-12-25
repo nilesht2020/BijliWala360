@@ -35,7 +35,9 @@ export function designedPageAt(path: string): DesignedPageKey | undefined {
 }
 
 /** Shape every designed page's text has: search title and description first. */
-export type DesignedPageText = PageTextContent & { seo: { title: string; description: string } };
+export type DesignedPageText = PageTextContent & {
+  seo: { title: string; description: string; keywords: string };
+};
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -86,7 +88,7 @@ export function mergePageText<T>(defaults: T, saved: unknown): T {
  */
 export function usePageText<T extends DesignedPageText>(key: DesignedPageKey, defaults: T): T | undefined {
   const text = usePageTextData(key, defaults);
-  usePageMeta(text?.seo.title, text?.seo.description);
+  usePageMeta(text?.seo.title, text?.seo.description, text?.seo.keywords);
   return text;
 }
 

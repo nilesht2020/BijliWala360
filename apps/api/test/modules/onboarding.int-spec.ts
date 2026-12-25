@@ -297,6 +297,21 @@ describe('Phase 3: catalogue, documents, provider onboarding and registration pa
         .expect(422);
       expect(tooDeep.body.error.code).toBe('CATEGORY_DEPTH_EXCEEDED');
 
+      // The image may be one of this site's own, with alt text that can be changed and cleared.
+      const setImage = (body: object) =>
+        t
+          .http()
+          .patch(`/api/v1/admin/categories/${l1.body.data.id}`)
+          .set(bearer(superToken))
+          .send(body)
+          .expect(200);
+      const imageUrl = '/images/services/housekeeping.webp';
+      expect((await setImage({ imageUrl, imageAlt: 'Cleaning crew' })).body.data).toMatchObject({
+        imageUrl,
+        imageAlt: 'Cleaning crew',
+      });
+      expect((await setImage({ imageAlt: '' })).body.data.imageAlt).toBeUndefined();
+
       await t
         .http()
         .patch(`/api/v1/admin/categories/${l2.body.data.id}`)

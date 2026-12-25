@@ -18,7 +18,8 @@ import {
   type SiteContentView,
 } from '@bijliwala/contracts';
 import { useCan } from '@/app/auth';
-import { PageTextForm } from '@/components/cms/page-text-form';
+import { ImageField } from '@/components/cms/image-field';
+import { KEYWORDS_HINT, PageTextForm } from '@/components/cms/page-text-form';
 import { RichTextEditor } from '@/components/cms/rich-text-editor';
 import { ConfirmDialog } from '@/components/layout/confirm-dialog';
 import { PageHeader } from '@/components/layout/page-parts';
@@ -119,6 +120,8 @@ export function SiteContentEditorPage() {
 
 function EditorLoader<K extends SiteContentKey>({ contentKey }: { contentKey: K }) {
   const saved = useAdminSiteContent(contentKey);
+  // Kept here because the editor starts afresh on each saved version.
+  const [done, setDone] = useState<string | null>(null);
   const meta = SITE_CONTENT_META[contentKey];
   return (
     <>
@@ -147,7 +150,7 @@ function EditorLoader<K extends SiteContentKey>({ contentKey }: { contentKey: K 
           <Skeleton className="h-96" />
         )
       ) : (
-        <Editor key={`${saved.data.version}`} saved={saved.data} />
+        <Editor key={`${saved.data.version}`} saved={saved.data} done={done} setDone={setDone} />
       )}
     </>
   );
@@ -162,7 +165,15 @@ function issuesOf(error: { issues: Array<{ path: PropertyKey[]; message: string 
     );
 }
 
-function Editor<K extends SiteContentKey>({ saved }: { saved: SiteContentView<K> }) {
+function Editor<K extends SiteContentKey>({
+  saved,
+  done,
+  setDone,
+}: {
+  saved: SiteContentView<K>;
+  done: string | null;
+  setDone: (message: string | null) => void;
+}) {
   const key = saved.key;
   const canPublish = useCan('cms.publish');
   const save = useSaveSiteContent(key);
@@ -171,7 +182,6 @@ function Editor<K extends SiteContentKey>({ saved }: { saved: SiteContentView<K>
     () => structuredClone(saved.data ?? SITE_CONTENT_DEFAULTS[key]) as SiteContentMap[K],
   );
   const [errors, setErrors] = useState<string[]>([]);
-  const [done, setDone] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
   const submit = () => {
@@ -179,12 +189,10 @@ function Editor<K extends SiteContentKey>({ saved }: { saved: SiteContentView<K>
     const parsed = SITE_CONTENT_SCHEMAS[key].safeParse(draft);
     if (!parsed.success) return setErrors(issuesOf(parsed.error));
     setErrors([]);
-    save.mutate(
-      { data: parsed.data as SiteContentMap[K], version: saved.version },
-      {
-        onSuccess: () => setDone('Saved. The site shows the new text within a minute.'),
-        onError: (e) => setErrors([(e as ApiError).message]),
-      },
+    // The promise settles even though saving replaces this editor; per-call callbacks would not run.
+    save.mutateAsync({ data: parsed.data as SiteContentMap[K], version: saved.version }).then(
+      () => setDone('Saved. The site shows the changes within a minute.'),
+      (e: unknown) => setErrors([(e as ApiError).message]),
     );
   };
 
@@ -267,6 +275,7 @@ function Editor<K extends SiteContentKey>({ saved }: { saved: SiteContentView<K>
         confirmLabel="Reset"
         destructive
         onConfirm={async () => {
+          setDone(null);
           await reset.mutateAsync();
         }}
       />
@@ -528,8 +537,8 @@ function SeoFields({
   value,
   onChange,
 }: {
-  value: { title: string; description: string };
-  onChange: (v: { title: string; description: string }) => void;
+  value: { title: string; description: string; keywords: string };
+  onChange: (v: { title: string; description: string; keywords: string }) => void;
 }) {
   return (
     <Section title="Search engines" description="Shown in the browser tab and in search results.">
@@ -539,6 +548,12 @@ function SeoFields({
         multiline
         value={value.description}
         onChange={(description) => onChange({ ...value, description })}
+      />
+      <TextField
+        label="Focus keywords"
+        value={value.keywords ?? ''}
+        onChange={(keywords) => onChange({ ...value, keywords })}
+        hint={KEYWORDS_HINT}
       />
     </Section>
   );
@@ -1210,14 +1225,13 @@ function BlogPostFields({
         <Label htmlFor={featuredId}>Feature this article at the top of the page</Label>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          label="Image address"
+        <ImageField
+          label="Image"
           value={post.image}
-          onChange={(image) => set({ image })}
-          hint="Upload under Media and paste its address, or use a site image such as /images/blog/…"
+          onChange={(image, alt) => set({ image, ...(alt ? { imageAlt: alt.slice(0, 160) } : {}) })}
         />
         <TextField
-          label="Image description"
+          label="Image description (alt text)"
           value={post.imageAlt}
           onChange={(imageAlt) => set({ imageAlt })}
         />

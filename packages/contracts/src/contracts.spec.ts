@@ -6,6 +6,7 @@ import {
   SYSTEM_ROLES,
   applyBasisPoints,
   adultDobSchema,
+  categoryCreateSchema,
   employeeStatusOf,
   isAtLeastAge,
   latestDobForAge,
@@ -128,5 +129,17 @@ describe('technician minimum age', () => {
     expect(res.success).toBe(false);
     expect(res.error?.issues[0]?.message).toBe('You must be at least 18 years old to register');
     expect(adultDobSchema.safeParse('1990-05-01').success).toBe(true);
+  });
+});
+
+describe('service category image', () => {
+  const parse = (imageUrl: string) => categoryCreateSchema.safeParse({ name: 'Solar', imageUrl }).success;
+
+  it('accepts an image on this site or a full web address, and nothing else', () => {
+    expect(parse('/api/v1/public/cms/media/65f000000000000000000001')).toBe(true);
+    expect(parse('/images/services/hvac.webp')).toBe(true);
+    expect(parse('https://cdn.example.com/solar.webp')).toBe(true);
+    expect(parse('//evil.example.com/x.png')).toBe(false);
+    expect(parse('solar.webp')).toBe(false);
   });
 });

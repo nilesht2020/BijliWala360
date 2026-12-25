@@ -7,6 +7,7 @@ import {
   type CategoryView,
   type PageTextContent,
 } from '@bijliwala/contracts';
+import { ImageField } from '@/components/cms/image-field';
 import { PageTextForm } from '@/components/cms/page-text-form';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -55,6 +56,7 @@ interface Draft {
   slugTouched: boolean;
   description: string;
   imageUrl: string;
+  imageAlt: string;
   isActive: boolean;
   seoTitle: string;
   seoDescription: string;
@@ -68,6 +70,7 @@ function draftOf(c: CategoryView): Draft {
     slugTouched: false,
     description: c.description ?? '',
     imageUrl: c.imageUrl ?? '',
+    imageAlt: c.imageAlt ?? '',
     isActive: c.isActive,
     seoTitle: c.seo?.title ?? '',
     seoDescription: c.seo?.description ?? '',
@@ -93,6 +96,7 @@ export function CategoryEditor({ category, onClose }: { category: CategoryView; 
       slug: draft.slug,
       description: draft.description,
       ...(draft.imageUrl.trim() ? { imageUrl: draft.imageUrl.trim() } : {}),
+      imageAlt: draft.imageAlt,
       isActive: draft.isActive,
       seo: { title: draft.seoTitle.trim(), description: draft.seoDescription.trim() },
       page: draft.page,
@@ -182,15 +186,18 @@ export function CategoryEditor({ category, onClose }: { category: CategoryView; 
                 onChange={(e) => set({ description: e.target.value })}
               />
             </Field>
-            <Field
-              label="Image address"
-              id="cat-edit-image"
-              hint="A full https:// address of the page image."
-            >
+            <ImageField
+              label="Image"
+              hint="Shown on the service cards and at the top of the service's page."
+              value={draft.imageUrl}
+              onChange={(imageUrl, alt) => set({ imageUrl, ...(alt ? { imageAlt: alt } : {}) })}
+            />
+            <Field label="Image description (alt text)" id="cat-edit-image-alt">
               <Input
-                id="cat-edit-image"
-                value={draft.imageUrl}
-                onChange={(e) => set({ imageUrl: e.target.value })}
+                id="cat-edit-image-alt"
+                maxLength={200}
+                value={draft.imageAlt}
+                onChange={(e) => set({ imageAlt: e.target.value })}
               />
             </Field>
             <label className="flex items-center gap-2 text-sm">

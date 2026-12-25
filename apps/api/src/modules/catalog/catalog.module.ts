@@ -51,6 +51,7 @@ interface CategoryDoc {
   level: 1 | 2 | 3;
   description?: string;
   imageUrl?: string;
+  imageAlt?: string;
   icon?: string;
   displayOrder: number;
   isActive: boolean;
@@ -83,6 +84,7 @@ const categorySchema = new Schema<CategoryDoc>(
     level: { type: Number, enum: [1, 2, 3], required: true },
     description: String,
     imageUrl: String,
+    imageAlt: String,
     icon: String,
     displayOrder: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true },
@@ -136,6 +138,7 @@ function toCategoryView(c: CategoryDoc): CategoryView {
     level: c.level,
     ...(c.description ? { description: c.description } : {}),
     ...(c.imageUrl ? { imageUrl: c.imageUrl } : {}),
+    ...(c.imageAlt ? { imageAlt: c.imageAlt } : {}),
     ...(c.icon ? { icon: c.icon } : {}),
     displayOrder: c.displayOrder,
     isActive: c.isActive,

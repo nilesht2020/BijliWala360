@@ -9,6 +9,7 @@ export const CIVIL_MECHANICAL_DEFAULT: typeof TECHNICAL_MANPOWER_DEFAULT = {
     title: 'Civil & mechanical services',
     description:
       'Masons, bar-benders, fabricators, fitters and site supervisors for structural fit-outs, repairs, fabrication and mechanical maintenance. Daily, weekly and monthly deployments.',
+    keywords: '',
   },
   hero: {
     breadcrumbParent: 'Our services',

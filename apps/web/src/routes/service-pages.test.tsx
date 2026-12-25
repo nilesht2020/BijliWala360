@@ -159,6 +159,9 @@ describe('service category pages edited in the Catalogue', () => {
     await userEvent.clear(headline);
     await userEvent.type(headline, 'Solar **power** teams');
     await userEvent.type(screen.getByLabelText('Search title'), 'Solar power installers');
+    await userEvent.type(screen.getByLabelText('Image description (alt text)'), 'Rooftop panels');
+    await userEvent.click(screen.getByRole('button', { name: /(Change|Choose) image/ }));
+    await userEvent.click(await screen.findByAltText('Use electrical'));
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(patched).not.toBeNull());
     expect(patched?.id).toBe('c1');
@@ -171,6 +174,8 @@ describe('service category pages edited in the Catalogue', () => {
     expect(body).toMatchObject({
       name: 'Solar Power',
       slug: 'solar-power',
+      imageUrl: '/images/services/electrical.webp',
+      imageAlt: 'Rooftop panels',
       seo: { title: 'Solar power installers' },
     });
     expect(body.page.hero).toMatchObject({ headline: 'Solar **power** teams', tag: 'Solar · Rooftop' });

@@ -129,7 +129,12 @@ function ServiceCard({ category }: { category: CategoryCardData }) {
       <div>
         <div className="relative aspect-[16/10] overflow-hidden bg-slate-100">
           {image ? (
-            <img src={image} alt={category.name} loading="lazy" className="h-full w-full object-cover" />
+            <img
+              src={image}
+              alt={category.imageAlt || category.name}
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-amber-50 to-slate-100">
               <Wrench className="size-10 text-slate-400" aria-hidden />
