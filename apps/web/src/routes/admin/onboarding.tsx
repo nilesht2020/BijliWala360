@@ -20,6 +20,7 @@ import { useCan } from '@/app/auth';
 import { DataTable, useListParams } from '@/components/data-table/data-table';
 import { ConfirmDialog } from '@/components/layout/confirm-dialog';
 import { EmptyState, PageHeader, StatusBadge } from '@/components/layout/page-parts';
+import { ImageField } from '@/components/cms/image-field';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -680,6 +681,7 @@ export function CatalogAdminPage() {
   const [adding, setAdding] = useState<{ parent: CategoryView | null } | null>(null);
   const [name, setName] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [imageAlt, setImageAlt] = useState('');
   const [skill, setSkill] = useState({ code: '', name: '', categoryId: '', docs: '' });
   const [deleting, setDeleting] = useState<CategoryView | null>(null);
   const [editingCategory, setEditingCategory] = useState<CategoryView | null>(null);
@@ -1002,8 +1004,21 @@ export function CatalogAdminPage() {
           <div className="flex flex-col gap-3">
             <Label htmlFor="cat-name">Name</Label>
             <Input id="cat-name" value={name} onChange={(e) => setName(e.target.value)} />
-            <Label htmlFor="cat-img">Image URL (optional)</Label>
-            <Input id="cat-img" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} />
+            <ImageField
+              label="Image (optional)"
+              value={imageUrl}
+              onChange={(url, alt) => {
+                setImageUrl(url);
+                if (alt) setImageAlt(alt);
+              }}
+            />
+            <Label htmlFor="cat-img-alt">Image description (alt text)</Label>
+            <Input
+              id="cat-img-alt"
+              maxLength={200}
+              value={imageAlt}
+              onChange={(e) => setImageAlt(e.target.value)}
+            />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAdding(null)}>
@@ -1019,12 +1034,14 @@ export function CatalogAdminPage() {
                     parentId: adding?.parent?.id ?? null,
                     displayOrder: 0,
                     ...(imageUrl ? { imageUrl } : {}),
+                    ...(imageAlt.trim() ? { imageAlt: imageAlt.trim() } : {}),
                   },
                   {
                     onSuccess: () => {
                       setAdding(null);
                       setName('');
                       setImageUrl('');
+                      setImageAlt('');
                     },
                   },
                 )

@@ -9,6 +9,7 @@ export const INDUSTRIAL_MANPOWER_DEFAULT: typeof TECHNICAL_MANPOWER_DEFAULT = {
     title: 'Industrial manpower',
     description:
       'Shift operators, forklift drivers, loaders, packers, helpers and line supervisors for factories, warehouses and logistics hubs. Daily, weekly and monthly deployments.',
+    keywords: '',
   },
   hero: {
     breadcrumbParent: 'Our services',

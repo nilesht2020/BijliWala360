@@ -171,7 +171,9 @@ function IndustriesView({ t }: { t: IndustriesText }) {
               >
                 <div>
                   <div className="relative h-44 w-full overflow-hidden bg-slate-100">
-                    <img src={i.img} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    {i.img && (
+                      <img src={i.img} alt={i.imgAlt} loading="lazy" className="h-full w-full object-cover" />
+                    )}
                     <span className="absolute left-3 top-3 inline-flex items-center rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-slate-800 shadow-sm">
                       {i.badge}
                     </span>

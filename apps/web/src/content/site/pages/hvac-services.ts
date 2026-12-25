@@ -9,6 +9,7 @@ export const HVAC_SERVICES_DEFAULT: typeof TECHNICAL_MANPOWER_DEFAULT = {
     title: 'HVAC services',
     description:
       'Certified HVAC technicians, VRV/VRF specialists and ducting crews for installation, commissioning, breakdowns and preventive AMC maintenance. Daily, weekly and monthly deployments.',
+    keywords: '',
   },
   hero: {
     breadcrumbParent: 'Our services',

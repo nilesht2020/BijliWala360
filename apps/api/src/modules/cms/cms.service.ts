@@ -859,6 +859,7 @@ export class CmsService implements OnApplicationBootstrap {
       head: renderHeadTags({
         title: seo.title + siteSeo.titleSuffix,
         description: description ?? siteSeo.description,
+        ...(typeof seo.keywords === 'string' && seo.keywords ? { keywords: seo.keywords } : {}),
         canonicalUrl: baseUrl + (slug === CMS_HOME_SLUG ? '/' : `/${slug}`),
       }),
       body: '',

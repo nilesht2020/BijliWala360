@@ -8,6 +8,7 @@ export interface CategoryCardData {
   name: string;
   description?: string;
   imageUrl?: string;
+  imageAlt?: string;
   /** The service page's text from Admin › Catalogue (tag, deliverables, scope, billing). */
   page?: PageTextContent;
 }
@@ -52,7 +53,7 @@ export function ServiceCategoryCard({
         {image ? (
           <img
             src={image}
-            alt=""
+            alt={category.imageAlt ?? ''}
             loading="lazy"
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />

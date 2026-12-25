@@ -7,6 +7,7 @@ export const ADVERTISE_DEFAULT = {
     title: 'Advertise with us',
     description:
       'Put your equipment, switchgear, pumps, HVAC systems, safety supplies or trade services in front of decision-makers, facility teams and technical crews across India.',
+    keywords: '',
   },
   hero: {
     badge: 'B2B & Trade Advertising',

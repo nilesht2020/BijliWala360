@@ -9,6 +9,7 @@ export const BLOG_DEFAULT: BlogContent = {
     title: 'Blog & Field Guides',
     description:
       'Field notes on crew mobilization, shift attendance tracking, GST work orders and technician verification from BijliWala360.',
+    keywords: '',
   },
   eyebrow: 'Insights · Field Operations & Workforce',
   title: 'Guides for Technical Manpower, Site Ops & Billing',

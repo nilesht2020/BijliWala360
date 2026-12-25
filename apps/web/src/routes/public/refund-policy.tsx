@@ -28,7 +28,7 @@ function withFee(html: string, fee: string | null): string {
  */
 export default function RefundPolicyPage() {
   const { data: c } = useSiteContent('refund-policy', REFUND_POLICY_DEFAULT);
-  usePageMeta(c?.seo.title, c?.seo.description);
+  usePageMeta(c?.seo.title, c?.seo.description, c?.seo.keywords);
   const fee = useRegistrationFee();
   if (!c) return <LegalPageSkeleton />;
 

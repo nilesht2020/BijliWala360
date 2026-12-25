@@ -58,7 +58,14 @@ const req = (max: number) => z.string().trim().min(1, 'Required').max(max);
 const richText = (max: number) => z.string().max(max).transform(sanitizeRichText);
 
 const linkSchema = z.object({ label: req(60), href: cmsHrefSchema }).strict();
-const seoSchema = z.object({ title: req(120), description: text(300) }).strict();
+const seoSchema = z
+  .object({
+    title: req(120),
+    description: text(300),
+    /** Focus keywords, separated by commas: the page's `keywords` meta tag. */
+    keywords: text(300).default(''),
+  })
+  .strict();
 const titledTextSchema = z.object({ title: req(160), text: req(1000) }).strict();
 /** Anchor for "On This Page" links: lower-case words joined by dashes. */
 const anchorSchema = z
@@ -178,7 +185,7 @@ export type RefundPolicyContent = z.infer<typeof refundPolicyContentSchema>;
 /* ---------------------------------------------------------------- blog */
 
 /** A site image: a path on this site (`/images/…` or a Media library address `/api/v1/public/cms/media/…`). */
-const sitePathSchema = z
+export const sitePathSchema = z
   .string()
   .trim()
   .max(300)

@@ -6,6 +6,7 @@ export const TERMS_DEFAULT: LegalPageContent = {
     title: 'Terms and conditions',
     description:
       'The terms that govern use of the BijliWala360 website, apps, portals and field service operations by DDLP Private Limited.',
+    keywords: '',
   },
   badge: 'Legal & Platform Rules · India',
   effectiveDate: '15 December 2026',

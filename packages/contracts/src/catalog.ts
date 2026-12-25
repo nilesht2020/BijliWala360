@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { localDateSchema, objectIdSchema, paiseSchema } from './common';
 import { DOCUMENT_STATUSES, PROVIDER_TYPES, type DocumentStatus, type ProviderType } from './enums';
-import { pageTextSchema, type PageTextContent } from './site-content';
+import { pageTextSchema, sitePathSchema, type PageTextContent } from './site-content';
 
 /* ================================================================ service categories & skills (§4.4) */
 
@@ -16,7 +16,10 @@ export const categoryCreateSchema = z
     slug: slugSchema.optional(),
     parentId: objectIdSchema.nullable().default(null),
     description: z.string().trim().max(500).optional(),
-    imageUrl: z.string().url().max(500).optional(),
+    /** An image on this site (chosen from Media) or a full web address. */
+    imageUrl: z.union([sitePathSchema, z.string().url().max(500)]).optional(),
+    /** Describes the image to search engines and screen readers; blank for a decorative image. */
+    imageAlt: z.string().trim().max(200).optional(),
     icon: z.string().max(50).optional(),
     displayOrder: z.number().int().min(0).max(10_000).default(0),
     seo: z
@@ -48,6 +51,7 @@ export interface CategoryView {
   level: 1 | 2 | 3;
   description?: string;
   imageUrl?: string;
+  imageAlt?: string;
   icon?: string;
   displayOrder: number;
   isActive: boolean;

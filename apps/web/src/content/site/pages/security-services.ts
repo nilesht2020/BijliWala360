@@ -9,6 +9,7 @@ export const SECURITY_SERVICES_DEFAULT: typeof TECHNICAL_MANPOWER_DEFAULT = {
     title: 'Security services',
     description:
       'Background-verified security guards, supervisors and access-control staff for construction sites, plants, offices and commercial properties. Daily, weekly and monthly shift deployments.',
+    keywords: '',
   },
   hero: {
     breadcrumbParent: 'Our services',

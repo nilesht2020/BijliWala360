@@ -9,7 +9,7 @@ import { useSiteContent } from '@/features/cms/site-content';
  */
 export default function PrivacyPolicyPage() {
   const { data } = useSiteContent('privacy-policy', PRIVACY_POLICY_DEFAULT);
-  usePageMeta(data?.seo.title, data?.seo.description);
+  usePageMeta(data?.seo.title, data?.seo.description, data?.seo.keywords);
   if (!data) return <LegalPageSkeleton />;
   return <LegalPage content={data} noticeIcon="info" indexLabel="Privacy policy sections" />;
 }

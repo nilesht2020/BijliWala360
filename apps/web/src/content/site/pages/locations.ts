@@ -1,6 +1,10 @@
 /** Starting text of the Locations page, shown until an admin saves it in Website › Site content. */
 export const LOCATIONS_DEFAULT = {
-  seo: { title: 'Locations', description: 'Cities where BijliWala360 supplies technical manpower.' },
+  seo: {
+    title: 'Locations',
+    description: 'Cities where BijliWala360 supplies technical manpower.',
+    keywords: '',
+  },
   hero: {
     badge: 'Service Coverage',
     title: 'Where we work',

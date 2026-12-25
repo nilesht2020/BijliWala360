@@ -228,6 +228,16 @@ export function useCmsMedia(q: { q?: string; page?: number }) {
   });
 }
 
+/** Changes an uploaded image's alternative text; pages already using the image keep their own. */
+export function useUpdateCmsMediaAlt() {
+  const invalidate = useCmsInvalidate();
+  return useMutation({
+    mutationFn: ({ id, alt }: { id: string; alt: string }) =>
+      api.patch<CmsMediaView>(`/admin/cms/media/${id}`, { alt }),
+    onSuccess: invalidate,
+  });
+}
+
 /** Upload intent → PUT the bytes → complete (server checks type, size, dimensions and scans). */
 export function useUploadCmsMedia() {
   const invalidate = useCmsInvalidate();

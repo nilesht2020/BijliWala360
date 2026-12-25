@@ -6,6 +6,7 @@ export const SERVICES_DEFAULT = {
     title: 'Services',
     description:
       'Browse verified technical trades and on-site manpower services: electrical, HVAC, carpentry, security and more, with shift attendance and GST billing.',
+    keywords: '',
   },
   hero: {
     badge: 'Service Catalogue & Trade Skills',

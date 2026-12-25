@@ -6,6 +6,7 @@ export const ABOUT_DEFAULT = {
   seo: {
     title: 'About BijliWala360',
     description: 'BijliWala360 connects businesses with verified technical manpower across India.',
+    keywords: '',
   },
   hero: {
     badge: 'About BijliWala360',

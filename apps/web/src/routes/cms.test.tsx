@@ -137,10 +137,12 @@ const districts: GeoDistrictView[] = [
 
 /** Saved site content by key (FR-CMS-04); a missing key shows the starting text. */
 const savedContent: Partial<Record<SiteContentKey, unknown>> = {};
+/** Versions of keys saved during a test: the editor reloads with the new one. */
+let savedVersions: Record<string, number> = {};
 const contentView = (key: string) => ({
   key,
   data: savedContent[key as SiteContentKey] ?? null,
-  version: savedContent[key as SiteContentKey] ? 2 : 0,
+  version: savedVersions[key] ?? (savedContent[key as SiteContentKey] ? 2 : 0),
 });
 
 const record = async (request: Request, path: string) => {
@@ -225,6 +227,7 @@ const server = setupServer(
   mswHttp.get(`${base}/admin/cms/site-content/:key`, ({ params }) => ok(contentView(params.key as string))),
   mswHttp.put(`${base}/admin/cms/site-content/:key`, async ({ request, params }) => {
     await record(request, `/content/${params.key as string}`);
+    savedVersions[params.key as string] = 1;
     return ok({ key: params.key, data: seen.at(-1)?.body, version: 1 });
   }),
   mswHttp.get(`${base}/admin/geo/states`, () => ok(states)),
@@ -259,6 +262,7 @@ const server = setupServer(
 beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
 afterEach(() => {
   server.resetHandlers();
+  savedVersions = {};
   seen.length = 0;
   for (const key of Object.keys(savedContent)) delete savedContent[key as SiteContentKey];
   tokenStore.set(null);
@@ -703,7 +707,7 @@ describe('admin website (FR-CMS-01..03)', () => {
       tagline: 'Crews on call',
       footer: { badges: ['36 States & UTs', '130+ Cities'] },
     });
-    expect(await screen.findByText(/Saved\. The site shows the new text/)).toBeInTheDocument();
+    expect(await screen.findByText(/Saved\. The site shows the changes/)).toBeInTheDocument();
   });
 
   it('edits a designed page from a form built from its starting text', async () => {

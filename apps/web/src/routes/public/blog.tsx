@@ -25,7 +25,7 @@ export default function BlogPage() {
 
 function BlogIndex() {
   const { data } = useSiteContent('blog', BLOG_DEFAULT);
-  usePageMeta(data?.seo.title, data?.seo.description);
+  usePageMeta(data?.seo.title, data?.seo.description, data?.seo.keywords);
   if (!data) {
     return (
       <div className={cn(container, 'space-y-4 py-14')} aria-busy="true" aria-label="Loading page">

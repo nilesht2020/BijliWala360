@@ -248,7 +248,7 @@ Indexes: `{vendorId:1, status:1}`; U `{personId:1}` P (status in `PENDING_VERIFI
 ### `service_categories`
 ```ts
 { name: string, slug: string, parentId: ObjectId|null, ancestors: ObjectId[], level: 1|2|3, description?: string,
-  imageDocId?: ObjectId, imageUrl?: string /* public CDN for catalogue images */, icon?: string,
+  imageDocId?: ObjectId, imageUrl?: string /* site path (Media) or full address */, imageAlt?: string, icon?: string,
   displayOrder: number, isActive: boolean, seo?: { title?: string, description?: string } }
 ```
 Indexes: U `{slug:1}`; `{parentId:1, displayOrder:1}`; `{ancestors:1}`; `{isActive:1, level:1}`; text `{name:'text', description:'text'}`.

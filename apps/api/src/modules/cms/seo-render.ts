@@ -95,6 +95,7 @@ export function renderBlocksHtml(blocks: readonly CmsBlock[], ctx: RenderContext
 export function renderHeadTags(meta: {
   title: string;
   description?: string;
+  keywords?: string;
   canonicalUrl: string;
   ogImageUrl?: string;
   noIndex?: boolean;
@@ -110,6 +111,7 @@ export function renderHeadTags(meta: {
     tags.push(`<meta name="description" content="${esc(meta.description)}">`);
     tags.push(`<meta property="og:description" content="${esc(meta.description)}">`);
   }
+  if (meta.keywords) tags.push(`<meta name="keywords" content="${esc(meta.keywords)}">`);
   if (meta.ogImageUrl) tags.push(`<meta property="og:image" content="${esc(meta.ogImageUrl)}">`);
   if (meta.noIndex) tags.push('<meta name="robots" content="noindex">');
   return tags.join('\n    ');

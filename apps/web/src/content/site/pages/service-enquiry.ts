@@ -4,6 +4,7 @@ export const SERVICE_ENQUIRY_DEFAULT = {
     title: 'Request a Quote for Your Site',
     description:
       'Tell us the trade, site location, headcount and start date to get a quotation for verified technical manpower.',
+    keywords: '',
   },
   /**
    * Wording per page that opens the enquiry: from Services (service), Industries (industry) or

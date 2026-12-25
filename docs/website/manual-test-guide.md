@@ -30,7 +30,7 @@ doesn't show" reports come from editing the wrong one, so read section 1 first.
 
 | Kind | Examples | Edited in | How changes go live |
 |---|---|---|---|
-| **Designed pages** — fixed layouts built into the site; only the words, lists and links change | Home `/`, About `/about`, How it works, Contact, Services `/services`, Electrical services, Technical manpower, Industries, Locations, Advertise, Request a quote, Service enquiry, Blog, Privacy policy, Terms, Refund policy, and the header & footer | **Admin › Website › Site content** | **Save changes** replaces the live text straight away (visible within a minute). No draft. |
+| **Designed pages** — fixed layouts built into the site; only the words, images, lists and links change | Home `/`, About `/about`, How it works, Contact, Services `/services`, Electrical services, Technical manpower, Industries, Locations, Advertise, Request a quote, Service enquiry, Blog, Privacy policy, Terms, Refund policy, and the header & footer | **Admin › Website › Site content** | **Save changes** replaces the live text straight away (visible within a minute). No draft. |
 | **CMS pages** — pages assembled from blocks (hero, text, cards, FAQ, …) | Built-in: `/faqs`, `/hire-manpower`, `/register-as-technician`, `/register-as-vendor`, `/advertiser-registration`. New pages you create, e.g. `/solar-subsidy-guide`, `/locations/nagpur` | **Admin › Website › Pages** | **Save draft** keeps it private; **Publish** makes it live. Every publish is kept in History. |
 | **Service pages** — one page per service category in the Catalogue | `/services/hvac`, `/services/plumbing`, and every category added later | **Admin › Catalogue** → pencil (**Edit … and its page**) | **Save changes** updates it straight away. |
 
@@ -114,10 +114,43 @@ badge: **Starting text** (never edited) or **Edited <date>**. Each has an **Edit
 5. Click **View page** (opens `/about` in a new tab) and open `/about` in the private window.
 
 **Expected:**
-- Green message: *"Saved. The site shows the new text within a minute."*
+- Green message: *"Saved. The site shows the changes within a minute."*
 - The list row now shows **Edited <today>**.
 - On `/about`, "India's" appears in the highlight colour, the edited paragraph and the new list item
   show. Layout, images and styling are unchanged.
+
+### A2b. Change an image
+
+1. **Edit** on **Home**, open **Hero slides**, and under **Photo** click **Change image**.
+2. Choose an **Image file** and click **Upload and use**. (Or click **Use this image** on an earlier
+   upload, or a picture under **Pictures that come with the site**.)
+3. Click **Save changes**, wait a minute and open `/` in the private window.
+
+**Expected:** the form shows the new picture at once; the home page shows it after saving. **Use
+original image** brings the design's own picture back. The Electrical services photo, the Industries
+pictures and the blog articles' images are changed the same way. The photos on the service cards are
+changed in the **Catalogue** (pencil on the service › **Image**).
+
+### A2c. Change an image's alt text
+
+1. On the page form, edit **Photo description (alt text)** (or **Image description (alt text)**)
+   under the image and click **Save changes**.
+2. In **Website › Media** (or in the **Choose an image** window) click **Edit alt text** on an
+   upload, change it and click **Save**. Then choose that image for a page.
+
+**Expected:** step 1 changes the alt text on the page. In step 2 the page's description is filled in
+with the image's alt text; pages that already use the image keep their own text. A service photo's
+alt text is in the Catalogue editor, under the image.
+
+### A2d. Set a page's focus keywords
+
+1. Edit any page and, under **Search engines**, enter **Focus keywords**, for example
+   `hire electrician, electrical contractor`. Click **Save changes**.
+2. After a minute open the page, right-click › **View page source** and search for `keywords`.
+
+**Expected:** `<meta name="keywords" content="hire electrician, electrical contractor">` in the page
+head; other pages do not have it. Clearing the field removes the tag. (Google does not rank by this
+tag; use the same words in the title, description and headings.)
 
 ### A3. Remove a list item and blank a field
 
@@ -522,8 +555,8 @@ type (e.g. PDF) is refused with a clear message.
   service pages (Catalogue) redirect after a rename. Update menu links after changing an address.
 - **Site content has no draft or history** — Save changes goes live at once; the only undo is
   **Reset to starting text** (which drops every edit to that page).
-- **Designed page layouts are fixed** — sections, images and order cannot be changed in Site
-  content, only words, lists and links.
+- **Designed page layouts are fixed** — sections and their order cannot be changed in Site
+  content, only words, images, lists and links.
 - **A service page image can be changed but not cleared** in the Catalogue editor.
 - **Electrical** is edited in Site content, not the Catalogue.
 - Changes can take **up to a minute** to show because of caching.

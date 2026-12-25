@@ -7,6 +7,7 @@ export const ELECTRICAL_DEFAULT = {
     title: 'Electrical services',
     description:
       'Licensed electricians, wiremen and maintenance technicians for installation, breakdowns and preventive maintenance. Daily, weekly and monthly engagements.',
+    keywords: '',
   },
   hero: {
     breadcrumbParent: 'Our services',
@@ -33,6 +34,7 @@ export const ELECTRICAL_DEFAULT = {
         text: 'Tracked daily & approved before billing',
       },
     ],
+    photo: '/images/hero/electrical-panel.webp',
     photoAlt: 'Electrical technician working on a distribution board and panels',
     photoTitle: '{count} Electrical Roles Supplied',
     photoBadge: 'Daily · Weekly · Monthly',

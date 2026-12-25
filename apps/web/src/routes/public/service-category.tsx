@@ -116,7 +116,9 @@ export function CategoryPage() {
               </div>
             </div>
             <div className="aspect-[4/3] overflow-hidden rounded-3xl bg-gradient-to-br from-amber-100 to-slate-100 shadow-sm ring-1 ring-slate-200/70">
-              {image && <img src={image} alt="" className="h-full w-full object-cover" />}
+              {image && (
+                <img src={image} alt={category.imageAlt ?? ''} className="h-full w-full object-cover" />
+              )}
             </div>
           </div>
         </div>

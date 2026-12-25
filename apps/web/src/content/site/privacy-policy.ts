@@ -6,6 +6,7 @@ export const PRIVACY_POLICY_DEFAULT: LegalPageContent = {
     title: 'Privacy policy',
     description:
       'How DDLP Private Limited collects, uses, shares and protects personal data on BijliWala360, under Indian data protection law.',
+    keywords: '',
   },
   badge: 'Legal & Data Protection · India',
   effectiveDate: '15 December 2026',

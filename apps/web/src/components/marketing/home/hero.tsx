@@ -231,7 +231,7 @@ function slidesOf(t: HomeText['heroSlides']): Array<{ key: string; content: Reac
       content: (
         <>
           <PhotoTile
-            src="/images/hero/electrical-panel.webp"
+            src={t.electrical.photo}
             alt={t.electrical.photoAlt}
             className="col-span-7 h-full min-h-64"
           >
@@ -249,7 +249,7 @@ function slidesOf(t: HomeText['heroSlides']): Array<{ key: string; content: Reac
           </PhotoTile>
           <div className="col-span-5 flex flex-col gap-3.5">
             <PhotoTile
-              src="/images/hero/hvac-technician.webp"
+              src={t.electrical.smallPhoto}
               alt={t.electrical.smallPhotoAlt}
               className="aspect-square"
             >
@@ -285,7 +285,7 @@ function slidesOf(t: HomeText['heroSlides']): Array<{ key: string; content: Reac
       content: (
         <>
           <PhotoTile
-            src="/images/hero/industrial-crew.webp"
+            src={t.industrial.photo}
             alt={t.industrial.photoAlt}
             className="col-span-7 h-full min-h-64"
           >
@@ -303,7 +303,7 @@ function slidesOf(t: HomeText['heroSlides']): Array<{ key: string; content: Reac
           </PhotoTile>
           <div className="col-span-5 flex flex-col gap-3.5">
             <PhotoTile
-              src="/images/hero/carpentry-tools.webp"
+              src={t.industrial.smallPhoto}
               alt={t.industrial.smallPhotoAlt}
               className="aspect-square"
             >

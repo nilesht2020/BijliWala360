@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useId } from 'react';
 import { PAGE_TEXT_LIMITS, type PageTextContent, type PageTextValue } from '@bijliwala/contracts';
+import { ImageField } from '@/components/cms/image-field';
 import { Button } from '@/components/ui/button';
 import { Checkbox, Input, Label, Select, Textarea } from '@/components/ui/primitives';
 import { blankOf } from '@/features/cms/page-text';
@@ -24,6 +25,9 @@ const LABELS: Record<string, string> = {
   q: 'Question',
   a: 'Answer',
   stats: 'Figures',
+  img: 'Image',
+  imgAlt: 'Image description (alt text)',
+  keywords: 'Focus keywords',
 };
 
 /** "primaryCta" → "Primary cta"; "ctaHref" → "Cta link". */
@@ -31,10 +35,14 @@ export function fieldLabel(name: string): string {
   if (LABELS[name]) return LABELS[name];
   const words = name
     .replace(/Href$/, 'Link')
+    .replace(/Alt$/, 'Description (alt text)')
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
+
+/** Fields holding the address of a picture: `image`, `img`, `photo`, `smallPhoto`… (not `photoAlt`). */
+const isImageField = (name: string) => /^(image|img|photo)$|(Image|Photo)$/.test(name);
 
 const isGroup = (v: unknown): v is Record<string, PageTextValue> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -50,6 +58,9 @@ function entryName(item: PageTextValue, i: number): string {
   if (typeof item === 'string' && item.trim()) return item;
   return `Entry ${i + 1}`;
 }
+
+export const KEYWORDS_HINT =
+  'Words people search for, separated by commas. Use them in the title, description and headings too: search engines mainly rank the words on the page.';
 
 const move = <T,>(list: T[], i: number, by: number): T[] => {
   const next = [...list];
@@ -105,12 +116,14 @@ interface FieldProps {
   /** The starting value: decides the kind of input and the shape of new list entries. */
   template: PageTextValue;
   value: PageTextValue;
-  onChange: (v: PageTextValue) => void;
+  /** `alt`: the alternative text that comes with a newly chosen picture. */
+  onChange: (v: PageTextValue, alt?: string) => void;
   choices: PageTextChoices;
   label?: string;
 }
 
 function hintFor(name: string, template: PageTextValue): string | undefined {
+  if (name === 'keywords') return KEYWORDS_HINT;
   if (name === 'href' || name.endsWith('Href'))
     return 'A site path such as /contact, a #section on this page, or a full https:// address.';
   if (typeof template === 'string' && template.includes('**'))
@@ -152,6 +165,8 @@ function Field({ name, template, value, onChange, choices, label = fieldLabel(na
         <Label htmlFor={id}>{label}</Label>
       </div>
     );
+  if (typeof template === 'string' && isImageField(name))
+    return <ImageField label={label} value={String(value)} original={template} onChange={onChange} />;
   const hint = hintFor(name, template);
   const options = choices[name];
   return (
@@ -204,6 +219,13 @@ function GroupFields({
   onChange: (v: Record<string, PageTextValue>) => void;
   choices: PageTextChoices;
 }) {
+  /** A new picture brings its alt text along; the original picture gets its original text back. */
+  const altFor = (k: string, v: PageTextValue, alt: string | undefined) => {
+    const altKey = `${k}Alt`;
+    if (!isImageField(k) || !(altKey in template)) return {};
+    if (v !== '' && v === template[k]) return { [altKey]: template[altKey] as PageTextValue };
+    return alt ? { [altKey]: alt } : {};
+  };
   return (
     <>
       {Object.entries(template).map(([k, t]) => (
@@ -212,13 +234,19 @@ function GroupFields({
           name={k}
           template={t}
           value={k in value ? (value[k] as PageTextValue) : t}
-          onChange={(v) => onChange({ ...value, [k]: v })}
+          onChange={(v, alt) => onChange({ ...value, [k]: v, ...altFor(k, v, alt) })}
           choices={choices}
         />
       ))}
     </>
   );
 }
+
+/** A list's entries share the first one as template, so its pictures are nobody's "original". */
+const withoutImages = (template: PageTextValue): PageTextValue =>
+  isGroup(template)
+    ? Object.fromEntries(Object.entries(template).map(([k, v]) => [k, isImageField(k) ? '' : v]))
+    : template;
 
 function ListField({
   name,
@@ -279,7 +307,7 @@ function ListField({
                 <Field
                   name={name}
                   label={`${fieldLabel(name)} ${i + 1}`}
-                  template={first}
+                  template={withoutImages(first)}
                   value={item}
                   onChange={(v) => onChange(value.map((x, j) => (j === i ? v : x)))}
                   choices={choices}
@@ -314,8 +342,8 @@ export function PageTextForm({
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        The page keeps its design; change its words, links and lists here. Each section below matches a part
-        of the page, top to bottom.
+        The page keeps its design; change its words, images, links and lists here. Each section below matches
+        a part of the page, top to bottom.
       </p>
       {Object.entries(defaults).map(([k, t], i) => (
         <details key={k} open={i === 0} className="rounded-xl border bg-card shadow-sm">

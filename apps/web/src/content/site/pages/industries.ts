@@ -14,6 +14,7 @@ export const INDUSTRIES_DEFAULT = {
     title: 'Industries we serve',
     description:
       'Electrical, plumbing, HVAC, civil/mechanical and shift manpower for manufacturing plants, offices, construction sites, healthcare, hospitality and retail.',
+    keywords: '',
   },
   hero: {
     badge: 'Sectors We Serve',
@@ -53,6 +54,7 @@ export const INDUSTRIES_DEFAULT = {
           'Shift electricians, panel & MCC technicians, pipe fitters, and helpers for continuous plant maintenance, shutdowns, and utility lines.',
         trades: ['Electrical & Panels', 'Pipe Fitters', 'Shift Manpower'],
         img: '/images/industries/manufacturing.webp',
+        imgAlt: 'Manufacturing plant floor',
         icon: 'manufacturing',
       },
       {
@@ -65,6 +67,7 @@ export const INDUSTRIES_DEFAULT = {
           'Preventive HVAC servicing, electrical upkeep, interior carpentry/fit-outs, and security crews for office buildings and tech parks.',
         trades: ['HVAC & Cooling', 'Electrical', 'Carpentry & Security'],
         img: '/images/industries/commercial.webp',
+        imgAlt: 'Commercial building',
         icon: 'commercial',
       },
       {
@@ -77,6 +80,7 @@ export const INDUSTRIES_DEFAULT = {
           'Wiremen, plumbers, pipe fitters, civil & mechanical crews, and site helpers for active build-outs, cabling, and water/drainage lines.',
         trades: ['Wiremen & Cabling', 'Plumbing & Piping', 'Civil & Helpers'],
         img: '/images/industries/construction.webp',
+        imgAlt: 'Construction site',
         icon: 'construction',
       },
       {
@@ -89,6 +93,7 @@ export const INDUSTRIES_DEFAULT = {
           'Store electrical & lighting maintenance, racking/carpentry repairs, pump/water care, and shift security across retail and logistics hubs.',
         trades: ['Lighting & Wiring', 'Security & Shifts', 'Maintenance Crews'],
         img: '/images/industries/retail-warehousing.webp',
+        imgAlt: 'Warehouse aisles in a distribution centre',
         icon: 'retail-warehousing',
       },
       {
@@ -101,6 +106,7 @@ export const INDUSTRIES_DEFAULT = {
           'Reliable HVAC climate control, backup electrical & panel checks, plumbing & pump upkeep, and round-the-clock shift coverage.',
         trades: ['Climate & HVAC', 'Power & Pumps', '24×7 Shift Support'],
         img: '/images/industries/healthcare.webp',
+        imgAlt: 'Healthcare facility',
         icon: 'healthcare',
       },
       {
@@ -113,6 +119,7 @@ export const INDUSTRIES_DEFAULT = {
           'On-call plumbers, AC & cooling technicians, electricians, carpentry touch-ups, and security staff for hotels and residential complexes.',
         trades: ['Plumbing & Pumps', 'HVAC & Electrical', 'Security & Fit-Out'],
         img: '/images/industries/hospitality.webp',
+        imgAlt: 'Hospitality property',
         icon: 'hospitality',
       },
     ],

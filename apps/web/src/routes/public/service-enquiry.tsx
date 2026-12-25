@@ -44,7 +44,7 @@ export default function ServiceEnquiryPage() {
   const electrical = usePageTextData('electrical-services', ELECTRICAL_DEFAULT);
   const industries = usePageTextData('industries', INDUSTRIES_DEFAULT);
   const copy = t?.variants[variant];
-  usePageMeta(copy?.title, copy?.description);
+  usePageMeta(copy?.title, copy?.description, t?.seo.keywords);
   if (!t || !electrical || !industries) return <DesignedPageSkeleton />;
   return (
     <ServiceEnquiryView
