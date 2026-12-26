@@ -10,6 +10,7 @@ onto this codebase and the development plan tracks what is built and what is nex
 
 | Document | Purpose |
 |---|---|
+| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | How to use the app, by type of user, with examples ([PDF](docs/USER_GUIDE.pdf)) |
 | [docs/SRS.md](docs/SRS.md) | Requirements (v2.0, aligned with the requirement document) |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modular monolith design, concurrency and payment flows |
 | [docs/DATABASE.md](docs/DATABASE.md) | Collections, indexes, transaction boundaries |
