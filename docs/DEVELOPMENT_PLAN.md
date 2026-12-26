@@ -24,7 +24,7 @@ The work is delivered **in phases**, but the database and architecture are desig
 | §3 Client registration and booking | Company signup and KYC, sites, team, extended requirement form with attachments, quotations (send, revise, accept, reject, revision request, clarification thread, PDF), jobs (5A, 2026-12-04) | Work orders and sign-off, assigned staff, daily operations, ratings and complaints built (5–6, 2026-12-05) |
 | §3 Advertiser | Registration and approval, inventory, campaign wizard, review, online payment, scheduling, advertiser dashboard and analytics (8b, 2026-12-05) | Per-slot creative preview; city targeting; analytics data needs impression/click recording |
 | §4 Super Admin | Users, custom roles, scoped assignments (platform, company, vendor), audit, settings, templates | Geography masters and CMS built (9, 2026-12-06). Departments, state and city scopes, extended reports built (10, 2026-12-06) |
-| §5 Ad engine | Admin-managed engine (8a, 2026-11-29): placements, ads, approval, schedule, targeting, rotation, serving, click redirect, reports | Impression and click recording (ad-management Phase 7, skipped for now); advertiser marketplace built (8b, 2026-12-05) |
+| §5 Ad engine | Admin-managed engine (8a, 2026-11-29): placements, ads, approval, schedule, targeting, rotation, serving, click redirect, reports | Browser daily frequency cap. Impression and click recording built (2026-12-26); advertiser marketplace built (8b, 2026-12-05) |
 | §6 Manpower operations | Jobs, work orders, matching, invitations, proposals, assignments, double-booking guard, replacements (5, 2026-12-05) | — (attendance-driven tracking built in 6) |
 | §7 Attendance and payroll | Attendance, leave, corrections, no-show alerts, summaries (6, 2026-12-05); payroll runs, approval, payslips, vendor statements (7, 2026-12-05) | Statutory payroll rules beyond configured components; bank payout API |
 | §8 Payments | Razorpay, webhooks, ledger and refunds for registration fees; invoices, client payments, refunds, reconciliation, ageing (7, 2026-12-05) | Settlement matching (advertiser payments built in 8b, 2026-12-05) |
@@ -60,7 +60,7 @@ There is no existing code to reuse. Everything below is new, and every module us
 | 5 Allocation core + work orders | ✅ Done (2026-12-05) | See "Phase 5 delivery notes" below |
 | 6 Execution | ✅ Done (2026-12-05) | See "Phase 6 delivery notes" below |
 | 7 Finance + payroll | ✅ Done (2026-12-05) | See "Phase 7 delivery notes" below |
-| 8a Ad management (admin-managed) | ✅ Done (2026-11-29), except impression/click tracking (skipped) | Admin-managed ads, placements, campaigns, serving, reports. See `docs/ad-management/` and "Phase 8a delivery notes" |
+| 8a Ad management (admin-managed) | ✅ Done (2026-11-29); impression/click tracking added 2026-12-26 | Admin-managed ads, placements, campaigns, serving, reports. See `docs/ad-management/` and "Phase 8a delivery notes" |
 | 8b Advertiser marketplace | ✅ Done (2026-12-05) | Advertisers, inventory, campaign wizard and review, payment, scheduling, advertiser portal. See "Phase 8b delivery notes" |
 | 9 CMS, geography, public site, portals | ✅ Done (2026-12-06) | See "Phase 9 delivery notes" below |
 | 10 Departments, scoped RBAC, reports | ✅ Done (2026-12-06) | See "Phase 10 delivery notes" below |
@@ -96,7 +96,7 @@ Everything that can be built and checked in the repository is done. The remainin
   - Training sessions.
   - The credentials handover.
 - **Still not built (carried over):**
-  - Ad impression and click recording.
+  - Browser daily frequency cap for ads (view and click recording was built on 2026-12-26).
   - Vendor worker logins (T-10).
   - Vendor plan upgrades.
   - Razorpay settlement matching.
@@ -134,7 +134,7 @@ Everything that can be built and checked in the repository is done. The remainin
 - **Follow-ups:**
   - Add a per-list location test for professionals, vendors, enquiries, jobs and work orders (TEST_PLAN RPT-05).
   - Link professionals' preferred states and cities to the masters (carried over from Phase 9).
-  - The advertising report shows zero impressions and clicks until ad tracking is built.
+  - ~~The advertising report shows zero impressions and clicks until ad tracking is built.~~ Built 2026-12-26.
   - Run `db:sync-indexes` on deploy for `departments`, `report_exports` and the new assignment and user indexes.
 - **Tests:**
   - API: `test/modules/departments-reports.int-spec.ts` (11) and `src/modules/phase10-units.spec.ts`.
@@ -180,7 +180,7 @@ Everything that can be built and checked in the repository is done. The remainin
   - **Inventory and packages (8.2):** each placement has a daily booking capacity (`dailyCapacity`, default `ads.marketplace.defaultDailyCapacity`) and packages can be **exclusive**. `ad_slot_inventory` reserves each day with a conditional `$inc`. Days are reserved at approval and released on rejection, lapse, stop, expiry or budget exhaustion. Two approvals racing for the last booking: exactly one wins (`AD_INVENTORY_UNAVAILABLE`).
   - **Campaigns (8.3):** a five-step advertiser wizard (details → package and dates with live availability → states and devices → desktop/mobile creative upload through the checked asset pipeline → review with price). The package terms and price are frozen at save. Staff review (`ad.approve`: start review, approve, ask for changes with a note, reject) and operations (`ad.publish`: pause, resume, stop).
   - **Payment and scheduling (8.4):** after approval the days are held for `ads.marketplace.paymentHoldHours` (72). Razorpay order and checkout verification; **only the webhook** settles payment (FR-CAMP-05). On settlement, in one transaction: GST invoice (own series, PDF), balanced `ADVERTISING` ledger entries, advertiser `ACTIVE`, and an 8a `ad_campaigns` record with its ads so the serving engine is unchanged. A payment that arrives after the hold lapsed is kept with `needsRefund`. Refunds need two people (`refund.request`, then `refund.approve` by someone else). A one-minute scheduler job (`ads.marketplace.tick`) lapses unpaid holds, starts campaigns on their start date, expires them after the end date, and stops CPC/CPM campaigns when their prepaid budget is spent.
-  - **Analytics (8.5, advertiser side):** dashboard and per-campaign impressions, clicks, CTR, spend and remaining budget, by day, placement and device. These read the 8a event store, so they show zero until tracking is built.
+  - **Analytics (8.5, advertiser side):** dashboard and per-campaign impressions, clicks, CTR, spend and remaining budget, by day, placement and device. These read the 8a event store, filled since tracking was built on 2026-12-26.
   - **Screens:** the public "Advertise With Us" page (`/advertise`, live price list) and `/login?as=ADVERTISER`. The advertiser portal (`/advertiser`: dashboard and registration, campaigns, wizard, campaign detail with pay, pause and resume, billing with invoices, profile). Admin: Advertisers, Product categories, Advertiser campaigns (review), Inventory, Ad payments and refunds. A "bookings per day" field on placements and an "exclusive" option on packages.
 - **Fixes made while finishing (2026-12-05):** `webhook_events.domain` now accepts `ADVERTISING` (advertising webhooks failed validation before). A paused campaign that had already gone live resumes to `ACTIVE` regardless of the clock. Tests now expect the repo-wide statuses (400 `VALIDATION_FAILED`, 422 `INVALID_STATE_TRANSITION`).
 - **Deviations:**
@@ -189,7 +189,7 @@ Everything that can be built and checked in the repository is done. The remainin
   - Location targeting is by state only (no city). The visitor's state comes from the page context, so state-targeted ads show only where a page supplies it.
   - There is no priority control for advertiser campaigns yet. They run on the 8a engine at default priority.
 - **Follow-ups:**
-  - Impression and click recording (8a step 7). Spend, CPC/CPM budget exhaustion and advertiser analytics depend on it.
+  - ~~Impression and click recording (8a step 7).~~ Built 2026-12-26; spend, CPC/CPM budget exhaustion and advertiser analytics now use real events.
   - The admin advertising revenue report (Phase 10 reports).
   - Run `db:sync-indexes` on deploy for the new unique and partial indexes.
 - **Tests:**
@@ -339,9 +339,9 @@ The full allocation lifecycle (SRS §6.1, stages 1–11) now runs end to end, fr
 - **Deviations:**
   - Admin-managed only. No advertiser accounts, packages or payments; those are Phase 8b and will build on these collections (`ad_campaigns.advertiserId` is reserved).
   - `ad_placements` replaces the designed `ad_slots`, and daily roll-ups replace the designed `ad_stats_hourly` (DATABASE §15.8).
-  - **Impression and click recording (step 7) was skipped by decision.** Reports, roll-up and retention read `ad_events`/`ad_daily_stats` and show zero until tracking is added. The click redirect works but records nothing.
+  - **Impression and click recording (step 7) was skipped at first and built on 2026-12-26.** See `docs/ad-management/progress.md`, Phase 7 notes.
 - **Follow-ups:**
-  - Build tracking (`POST /public/ads/impression`, recording in `/public/ads/click/:token`, de-duplication, bot and rate filters, browser frequency cap).
+  - ~~Build tracking (`POST /public/ads/impression`, recording in `/public/ads/click/:token`, de-duplication, bot and rate filters, browser frequency cap).~~ Built 2026-12-26, except the browser frequency cap.
   - Phase 8b marketplace.
   - Run `db:sync-indexes` on deploy (TTL and unique indexes).
 

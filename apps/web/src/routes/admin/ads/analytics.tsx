@@ -138,7 +138,7 @@ function NoEventsNotice() {
   return (
     <Alert tone="info" className="mb-6">
       No impressions or clicks have been recorded yet, so performance figures are zero. They fill in
-      automatically once view and click tracking is switched on.
+      automatically as visitors see and click live ads.
     </Alert>
   );
 }

@@ -92,8 +92,8 @@ Estimate (contracts `adPackageEstimate`): inclusive campaign days ÷ unit days (
 |---|---|
 | `GET /public/ads/:placementId?page=&pageCategory=&device=&lang=&exclude=` | ✅ `ServedPlacementView` (render data, `impressionToken`, `clickUrl`, `frequencyCapPerDay`); empty `ads` when nothing is eligible; `404` unknown placement; `400` bad query. See `advertisement-serving-flow.md` |
 | `GET /public/ads/creatives/:assetId` | ✅ READY images only (else `404`). `Cache-Control: public, max-age=31536000, immutable`, `nosniff`, sandboxing CSP |
-| `POST /public/ads/impression` `{token}` | ⏸ Not built (Phase 7 skipped) |
-| `GET /public/ads/click/:token` → `302` | ✅ Redirect; counting ⏸ not built (Phase 7 skipped) |
+| `POST /public/ads/impression` `{token}` | ✅ Always `204`, counted or not; `400` for a malformed body; 120 per minute per IP |
+| `GET /public/ads/click/:token` → `302` | ✅ Counts a valid click, then redirects |
 
 ## Error codes
 `AD_INVALID_CREATIVE` (422), `AD_PLACEMENT_FORMAT_MISMATCH` (422), `AD_NOT_EDITABLE` (422), `AD_TOKEN_INVALID` (400), `AD_CAMPAIGN_NOT_DELETABLE` (422), `AD_PACKAGE_NOT_AVAILABLE` (422), `AD_PLACEMENT_NOT_IN_PACKAGE` (422), plus the platform codes (`VALIDATION_FAILED`, `NOT_FOUND`, `FORBIDDEN`, `STATE_CONFLICT`, `VERSION_MISMATCH`, `INVALID_STATE_TRANSITION`, `CONFIG_KEY_UNKNOWN`).

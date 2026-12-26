@@ -559,7 +559,7 @@ Full contract, permissions per route and status codes: `docs/ad-management/api-s
 | Analytics | `GET /admin/ad-analytics/overview\|trends\|ads\|placements\|campaigns`, `GET /admin/ad-analytics/export?report=&format=csv\|xlsx` | `ad.analytics.read` / `ad.analytics.export` |
 | Packages | `GET/POST /admin/ad-packages`, `GET/PUT /admin/ad-packages/:id`, `PATCH …/status` | `ad.read` / `ad.package.manage` |
 | Settings | `GET /admin/ad-settings`, `PUT /admin/ad-settings/:key` | `ad.read` / `ad.settings.manage` |
-| Public | `GET /public/ads/:placementId`, `GET /public/ads/creatives/:assetId`, `GET /public/ads/click/:token` (302) | none |
+| Public | `GET /public/ads/:placementId`, `GET /public/ads/creatives/:assetId`, `GET /public/ads/click/:token` (302, counts the click), `POST /public/ads/impression` `{token}` (always 204) | none |
 
 ### 4.37 Allocation core and work orders (Phase 5, built 2026-12-05)
 §4.13–4.17 and §4.28 are implemented as designed, with these additions and precisions:

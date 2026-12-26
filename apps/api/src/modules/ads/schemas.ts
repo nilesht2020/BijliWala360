@@ -383,7 +383,7 @@ adCampaignSchema.index({ 'packageSnapshot.packageId': 1 }, { sparse: true });
  */
 export interface AdEventDoc {
   _id: Types.ObjectId;
-  /** Hash of the redeemed token; the unique index is the final de-duplication guard. */
+  /** Hash of the counted view or click. `_id` is derived from it, so an event is stored once. */
   eventId: string;
   type: AdEventType;
   adId: Types.ObjectId;

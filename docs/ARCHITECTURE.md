@@ -575,7 +575,7 @@ Scheduled jobs (`background.module.ts`):
 | PDFs | Playwright in the worker (T-12) | In-house `SimplePdf` writer for quotations, work orders, invoices and payslips (T-23). |
 | Allocation modules | Separate Matching, Invitations, Proposals and Assignments modules (§4) | One `allocation` module; the "only proposal approval creates assignments" rule is enforced in services and a unit test (§11.2). |
 | Background work | Always a separate worker (§1) | Also `QUEUE_MODE=inline` for development and hosts without Redis; not allowed in production. |
-| Ad tracking | Impression and click events with hourly roll-up (§11.4) | Serving, roll-up and reports built; impression and click recording deferred, so reports show zero (T-20). |
+| Ad tracking | Impression and click events with hourly roll-up (§11.4) | Built (recording 2026-12-26), with daily instead of hourly totals (T-20). |
 | Messaging providers | Adapter interfaces (T-15) | Chosen by env: `SMS_PROVIDER=http`, `WHATSAPP_PROVIDER=meta`, `EMAIL_PROVIDER=smtp`, Web Push with VAPID; console adapters otherwise. |
 
 ### 12.5 Environments

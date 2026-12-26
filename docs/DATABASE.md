@@ -844,7 +844,7 @@ Phase 8a built an admin-managed version of §15.5. Full field and index lists: `
 | `ad_placements` | Replaces `ad_slots`: fixed by the site's integration points (`AD_PLACEMENT_REGISTRY`), configured by staff. No pricing or inventory |
 | `ad_campaigns` | Lightweight grouping (name, dates, status). `advertiserId` is reserved and null until Phase 8b adds the §15.5 fields. `packageSnapshot` (the §15.5 `packageSnapshot`) is set when staff attach a package |
 | `ad_packages` | Built ahead of 8b (2026-12-04): the price list, keyed to 8a placements (`placementIds`), `status` ACTIVE/INACTIVE, never deleted. Fields and indexes: `docs/ad-management/database-schema.md` |
-| `ad_events` | As §15.5, without `visitorHash`/`ipHash` (no personal data). Per-row `expiresAt` TTL (`ads.eventRetentionDays`). Not yet written: recording was skipped |
+| `ad_events` | As §15.5, without `visitorHash`/`ipHash` (no personal data). Per-row `expiresAt` TTL (`ads.eventRetentionDays`). Written since 2026-12-26; `_id` is derived from `eventId` |
 | `ad_daily_stats` | Replaces `ad_stats_hourly` for 8a: daily totals per date, ad, placement and device, rolled up every 5 minutes in one transaction per batch |
 
 Transaction boundaries: ad create (counter + insert + audit); ad edit, status change and delete (conditional update on `version` + audit); campaign delete (soft delete + detach ads + audit); campaign ad assignment (bulk update + audit); event roll-up (stats `$inc` upserts + mark events aggregated).

@@ -5,14 +5,15 @@ import { AdsService } from '../../src/modules/ads/ads.service';
 import { AdServingCache } from '../../src/modules/ads/serving-cache';
 import { AuthModule } from '../../src/modules/auth/auth.module';
 import { UsersModule } from '../../src/modules/users/users.module';
+import { todayIn } from '../../src/core/database/query';
 import { pngHeader } from '../support/ad-images';
+import { BROWSER } from '../support/ads-helpers';
 import { adminSignIn, seedAdmin } from '../setup/auth-helpers';
 import { createTestApp, type TestApp } from '../setup/harness';
 
 /**
  * The brief's integration scenarios (§20), in order, through HTTP with real roles and sign-in.
- * Phase 7 (impression and click tracking) was skipped by decision, so scenario 7, scenario 8's
- * recording and scenario 9's recording are `todo` until it is built. See docs/ad-management/testing.md.
+ * See docs/ad-management/testing.md.
  */
 describe('Advertisement Management: end-to-end scenarios', () => {
   let t: TestApp;
@@ -141,16 +142,31 @@ describe('Advertisement Management: end-to-end scenarios', () => {
     await t.http().get(served.ads[0]!.image.url).expect(200);
   });
 
-  it.todo('7. Impression is recorded (Phase 7: impression tracking was skipped)');
-
-  it.todo('8. Visitor clicks: the click is recorded (Phase 7: click tracking was skipped)');
+  it('7. Impression is recorded', async () => {
+    await t
+      .http()
+      .post('/api/v1/public/ads/impression')
+      .set('User-Agent', BROWSER)
+      .send({ token: served.ads[0]!.impressionToken })
+      .expect(204);
+    expect(await t.connection.collection('ad_events').countDocuments({ type: 'IMPRESSION' })).toBe(1);
+  });
 
   it('8–9. Visitor clicks and is redirected to the advertiser', async () => {
-    const res = await t.http().get(served.ads[0]!.clickUrl).expect(302);
+    const res = await t.http().get(served.ads[0]!.clickUrl).set('User-Agent', BROWSER).expect(302);
     expect(res.headers.location).toBe('https://shop.example.com/cables');
   });
 
-  it.todo('9. Click event is recorded (Phase 7: click tracking was skipped)');
+  it('9. Click event is recorded and both show in the reports', async () => {
+    const today = todayIn('Asia/Kolkata');
+    const res = await t
+      .http()
+      .get('/api/v1/admin/ad-analytics/overview')
+      .query({ from: today, to: today, adId })
+      .set(bearer(analystToken))
+      .expect(200);
+    expect(res.body.data).toMatchObject({ totals: { impressions: 1, clicks: 1, ctr: 100 }, hasEvents: true });
+  });
 
   it('10. Advertisement expires and is no longer displayed', async () => {
     const tomorrow = new Date(Date.now() + 2 * 86_400_000);

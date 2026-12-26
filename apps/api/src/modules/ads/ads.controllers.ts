@@ -11,9 +11,10 @@ import {
   Post,
   Put,
   Query,
+  Req,
   Res,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   AD_PLACEMENT_IDS,
@@ -31,6 +32,7 @@ import {
   adPlacementStatusSchema,
   adPlacementUpdateSchema,
   adServeQuerySchema,
+  adImpressionSchema,
   adListQuerySchema,
   adStatusChangeSchema,
   advertisementInputSchema,
@@ -55,6 +57,7 @@ import {
 } from '@bijliwala/contracts';
 import { actorFromUser, type AuditContext } from '../../core/audit/audit.service';
 import type { AuthUser } from '../../core/auth/auth.types';
+import { RateLimit } from '../../core/auth/rate-limit';
 import { CurrentUser, PlatformOnly, Public, RequirePermissions } from '../../core/auth/decorators';
 import {
   BusinessConfigService,
@@ -71,6 +74,7 @@ import { AdAssetsService } from './assets.service';
 import { AdCampaignsService } from './campaigns.service';
 import { AdPackagesService } from './packages.service';
 import { AdServingService, CLICK_FALLBACK_URL } from './serving.service';
+import { AdTrackingService } from './tracking.service';
 import { AdPlacementsService } from './placements.service';
 
 class UpdateAdSettingDto extends createZodDto(updateConfigSchema) {}
@@ -89,6 +93,7 @@ class PackageInputDto extends createZodDto(adPackageInputSchema) {}
 class PackageListQueryDto extends createZodDto(adPackageListQuerySchema) {}
 class PackageStatusDto extends createZodDto(adPackageStatusSchema) {}
 class ServeQueryDto extends createZodDto(adServeQuerySchema) {}
+class ImpressionDto extends createZodDto(adImpressionSchema) {}
 class AnalyticsQueryDto extends createZodDto(adAnalyticsQuerySchema) {}
 class AnalyticsExportDto extends createZodDto(adAnalyticsExportQuerySchema) {}
 
@@ -499,15 +504,30 @@ export class AdCreativesPublicController {
 @Public()
 @Controller('public/ads')
 export class AdServingPublicController {
-  constructor(private readonly serving: AdServingService) {}
+  constructor(
+    private readonly serving: AdServingService,
+    private readonly tracking: AdTrackingService,
+  ) {}
 
-  /** Records nothing yet (Phase 7 adds click counting); always redirects, never errors. */
+  /** Sent by the browser once an ad has really been seen. Always 204, so it reveals nothing. */
+  @Post('impression')
+  @HttpCode(204)
+  @RateLimit({ name: 'ad-impression', limit: 120, windowSeconds: 60, by: 'ip' })
+  @ApiZodBody(ImpressionDto)
+  async impression(@Body() dto: ImpressionDto, @Req() req: Request): Promise<void> {
+    await this.tracking.quietly(() => this.tracking.recordImpression(dto.token, req));
+  }
+
+  /** Counts the click when it is valid; always redirects, never errors. */
   @Get('click/:token')
   @RawResponse()
-  async click(@Param('token') token: string, @Res() res: Response): Promise<void> {
+  async click(@Param('token') token: string, @Req() req: Request, @Res() res: Response): Promise<void> {
     let url = CLICK_FALLBACK_URL;
     try {
-      url = (await this.serving.resolveClick(token)).url;
+      const click = await this.serving.resolveClick(token);
+      url = click.url;
+      const { payload } = click;
+      if (click.valid && payload) await this.tracking.quietly(() => this.tracking.recordClick(payload, req));
     } catch {
       // A visitor who clicked an ad must always land somewhere.
     }

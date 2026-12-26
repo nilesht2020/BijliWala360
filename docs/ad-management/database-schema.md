@@ -101,7 +101,7 @@ One row per counted impression or click. **No IP address, user agent, fingerprin
 
 | Field | Notes |
 |---|---|
-| `eventId` | Hash of the redeemed token — unique, the final duplicate guard |
+| `eventId` | Hash of the counted view or click, unique. `_id` is derived from it, so an event is stored once |
 | `type` | `IMPRESSION`, `CLICK` |
 | `adId`, `placementId`, `campaignId` | |
 | `page`, `pageCategory`, `device` | Normalised page identifier, category slug, device class |

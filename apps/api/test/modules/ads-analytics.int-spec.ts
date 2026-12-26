@@ -9,8 +9,8 @@ import { adminSignIn, seedAdmin } from '../setup/auth-helpers';
 import { createTestApp, type TestApp } from '../setup/harness';
 
 /**
- * Analytics (Phase 8). Tracking (Phase 7) is not built, so the events the reports read are inserted
- * here exactly as the tracking endpoints would store them. The reports themselves run for real.
+ * Analytics (Phase 8). The events are inserted directly, in the shape AdTrackingService stores, so
+ * the reports can be checked over many days. Recording itself: ads-tracking.int-spec.ts.
  */
 describe('Advertisements: analytics and reports', () => {
   let t: TestApp;

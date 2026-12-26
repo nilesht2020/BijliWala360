@@ -226,7 +226,7 @@ For each lifecycle, iterate over **all (state × event) pairs**. The lifecycles 
 
 ### 3.17 Advertisement Management (Phase 8a, built 2026-11-29)
 Details and counts: `docs/ad-management/testing.md`.
-- **ADM-01 Scenarios:** the brief's 12 end-to-end scenarios, in order (`apps/api/test/modules/ads-scenarios.int-spec.ts`). Scenario 7, scenario 8's recording and scenario 9's recording are `todo` until tracking is built.
+- **ADM-01 Scenarios:** the brief's 12 end-to-end scenarios, in order (`apps/api/test/modules/ads-scenarios.int-spec.ts`). All steps run.
 - **ADM-02 RBAC:** role matrix, analyst read-only, no self-escalation, every admin route guarded (`ads-rbac.*`).
 - **ADM-03 Creatives:** type by bytes, size and dimension limits, hostile files, cleanup (`image-probe.spec`, `ads-crud`).
 - **ADM-04 Lifecycle:** every invalid transition, approval separation, material edits, expiry (`ad-state.spec`, `ads-crud`).
@@ -325,9 +325,9 @@ API integration tests are in `apps/api/test/modules/ads-marketplace.int-spec.ts`
 |---|---|---|
 | ADV-01 | An approved but unpaid campaign is not served; a paused campaign is not served (BR-ADV-01) | Covered |
 | ADV-02 | Checkout verification alone schedules nothing; the webhook settles; a duplicate webhook is ignored; one invoice and a balanced ADVERTISING journal | Covered |
-| ADV-03 | Goes live on the start date, expires after the end date, unpaid holds lapse and release their days, CPM budget exhaustion stops the campaign | Covered (spend from seeded events until tracking exists) |
+| ADV-03 | Goes live on the start date, expires after the end date, unpaid holds lapse and release their days, CPM budget exhaustion stops the campaign | Covered (spend from seeded daily totals) |
 | ADV-04 | Two approvals racing for the last booking: exactly one wins, and rejecting gives the days back | Covered |
-| ADV-05 | Token replay, bot filtering and spend from valid events only | Pending (impression and click recording not built) |
+| ADV-05 | Token replay, bot filtering and spend from valid events only | Covered: `ads-tracking.int-spec.ts` |
 | ADV-06 | Creative upload checks; another advertiser cannot finish or use someone else's upload | Covered (upload ownership); dimension and URL checks via the 8a pipeline |
 | ADV-07 | State and device targeting | Unit (8a eligibility); city targeting not built |
 | ADV-08 | The campaign keeps its package snapshot and price after the package changes | Covered (`ads-packages.int-spec.ts`) |

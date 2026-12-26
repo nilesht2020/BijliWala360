@@ -14,6 +14,9 @@ export interface AdCreativeProps {
   href?: string;
   /** Called instead of showing the broken-image placeholder (the public slot hides itself). */
   onImageError?: () => void;
+  onImageLoad?: () => void;
+  /** Receives the outer element (the public slot watches whether it is on screen). */
+  rootRef?: (el: HTMLElement | null) => void;
   className?: string;
 }
 
@@ -30,6 +33,8 @@ export function AdCreative({
   size,
   href,
   onImageError,
+  onImageLoad,
+  rootRef,
   className,
 }: AdCreativeProps) {
   const [broken, setBroken] = useState(false);
@@ -48,6 +53,7 @@ export function AdCreative({
       height={image.height}
       loading="lazy"
       decoding="async"
+      onLoad={onImageLoad}
       onError={() => (onImageError ? onImageError() : setBroken(true))}
       className="size-full object-contain"
     />
@@ -56,6 +62,7 @@ export function AdCreative({
   if (adType === 'NATIVE' && native) {
     return (
       <Wrapper
+        ref={rootRef}
         {...linkProps}
         className={cn(
           'group flex w-full overflow-hidden rounded-xl border bg-card text-left shadow-sm transition-shadow hover:shadow-md',
@@ -87,6 +94,7 @@ export function AdCreative({
 
   return (
     <Wrapper
+      ref={rootRef}
       {...linkProps}
       className={cn('relative block w-full overflow-hidden rounded-lg bg-muted', className)}
       style={{ maxWidth: size.width, aspectRatio: `${size.width} / ${size.height}` }}

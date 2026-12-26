@@ -21,6 +21,7 @@ Run with the repo's quality gates (`.claude/skills/quality-gates`). Counts as of
 | API integration | `test/modules/ads-crud.int-spec.ts` | 19 | Upload pipeline, CRUD, lifecycle per permission, bulk, edits, delete, preview, expiry, cleanup |
 | API integration | `test/modules/ads-campaigns-placements.int-spec.ts` | 12 | Placement configuration, campaigns, assignment |
 | API integration | `test/modules/ads-serving.int-spec.ts` | 14 | Every eligibility rule, rotation, cache invalidation, click redirect |
+| API integration | `test/modules/ads-tracking.int-spec.ts` | 11 | Views and clicks: duplicates, robots, tokens, visitor limits, failures, reports |
 | API integration | `test/modules/ads-analytics.int-spec.ts` | 8 | Totals, daily series, groupings, filters, roll-up exactly once, CSV/Excel, permissions, validation |
 | API integration | `test/modules/ads-scenarios.int-spec.ts` | 11 + 3 todo | The brief's scenarios, plus the load check |
 | Web | `components/ads/advertisement.test.tsx` | 12 | Public slot behaviour, failure isolation, duplicates, ad-free pages, sticky dismiss |
@@ -28,7 +29,7 @@ Run with the repo's quality gates (`.claude/skills/quality-gates`). Counts as of
 | Web | `routes/admin/ads/campaigns-placements.test.tsx` | 8 | Placement and campaign screens |
 | Web | `routes/admin/ads/analytics.test.tsx` | 8 | Dashboard tiles, empty-data notice, range presets, export, chart keyboard/table, IST ranges |
 
-Events in `ads-analytics.int-spec.ts` are inserted directly in the shape the tracking endpoints will write, because tracking (Phase 7) is not built. The reports themselves run unmodified.
+Events in `ads-analytics.int-spec.ts` are inserted directly, in the shape tracking stores, so reports can be checked over many days. `ads-tracking.int-spec.ts` covers recording through the public endpoints.
 
 ## The brief's scenarios (`ads-scenarios.int-spec.ts`)
 
@@ -40,9 +41,9 @@ Events in `ads-analytics.int-spec.ts` are inserted directly in the shape the tra
 | 4 | Admin activates it | ✅ (after Super Admin approval; the Advertising Admin cannot approve) |
 | 5 | Visitor opens homepage | ✅ (API) and ✅ web (`advertisement.test.tsx`) |
 | 6 | Advertisement appears | ✅ |
-| 7 | Impression is recorded | ⏸ `todo`: Phase 7 skipped |
-| 8 | Visitor clicks advertisement | ✅ redirect · ⏸ recording `todo` |
-| 9 | Click recorded and visitor redirected | ✅ redirect · ⏸ recording `todo` |
+| 7 | Impression is recorded | ✅ |
+| 8 | Visitor clicks advertisement | ✅ |
+| 9 | Click recorded and visitor redirected | ✅ |
 | 10 | Advertisement expires and is no longer displayed | ✅ |
 | 11 | Analyst can view reports but cannot modify | ✅ |
 | 12 | Website keeps working when the ad service fails | ✅ API (500 envelope, no internals leaked, rest of API and click redirect unaffected) and ✅ web (page renders, slots vanish) |
@@ -65,4 +66,4 @@ Indexes used by hot paths:
 ## Not covered yet
 
 - Live-browser checks: admin sign-in needs a TOTP device, so the screens were verified through component tests, not in a running browser.
-- Tracking (scenarios 7–9 recording), when Phase 7 is built.
+- Browser daily frequency cap, when it is built.

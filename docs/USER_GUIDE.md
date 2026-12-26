@@ -359,7 +359,11 @@ Choose **Save draft** to finish later, or **Save and send for review** when you 
 
 Use **Pause** and **Resume** at any time after payment. GST invoices are under **Billing**.
 
-> Views and clicks are not counted yet, so performance figures show zero even when your ad is running.
+**See your results:** open the campaign to see views, clicks and the click-through rate (clicks out of every 100 views). New numbers appear within a few minutes.
+
+- A view counts when at least half of your ad has been on screen for one second.
+- Several clicks on the same ad from one internet connection count once in 30 minutes.
+- Robots are not counted.
 
 ---
 

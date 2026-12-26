@@ -836,9 +836,9 @@ The first delivery of Module C is managed by Bijli Wala staff, with no advertise
 | FR-ADM-01 | Staff create image-banner and native ads with a checked creative (type by bytes, dimensions, size, virus scan), an https destination, placements, optional campaign, targeting, schedule, priority and rotation weight. | Built |
 | FR-ADM-02 | Lifecycle `DRAFT → PENDING_APPROVAL → APPROVED → ACTIVE ⇄ PAUSED`, `REJECTED`, `EXPIRED`. Approval (`ad.approve`) is separate from publishing (`ad.publish`) and can be switched off (`ads.approvalRequired`). Material edits send a live ad back for approval. | Built |
 | FR-ADM-03 | Placements are fixed by the website's integration points and configured by staff (formats, devices, ads at once, rotation, on/off). | Built |
-| FR-ADM-04 | The serving engine returns only live, approved ads that match placement, page, device, schedule (IST), campaign, targeting and the browser frequency cap, rotated by PRIORITY, ROUND_ROBIN or RANDOM with deterministic tie-breaking. A failure never breaks the page. | Built |
-| FR-ADM-05 | Impressions (50 % visible for 1 s) and clicks are recorded once each through signed tokens, without personal data. | Not built (skipped by decision 2026-11-29); tokens and the click redirect exist |
-| FR-ADM-06 | Dashboard, analytics (date, ad, campaign, placement and device filters; daily aggregation) and CSV/Excel export from recorded events only. | Built (shows zero until FR-ADM-05) |
+| FR-ADM-04 | The serving engine returns only live, approved ads that match placement, page, device, schedule (IST), campaign, targeting and the browser frequency cap, rotated by PRIORITY, ROUND_ROBIN or RANDOM with deterministic tie-breaking. A failure never breaks the page. | Built, except the browser side of the frequency cap |
+| FR-ADM-05 | Impressions (50 % visible for 1 s) and clicks are recorded once each through signed tokens, without personal data. | Built (2026-12-26) |
+| FR-ADM-06 | Dashboard, analytics (date, ad, campaign, placement and device filters; daily aggregation) and CSV/Excel export from recorded events only. | Built |
 
 ## 18. Functional Requirements: Super Admin, Departments, Geography and CMS (requirement doc §4)
 
@@ -948,8 +948,8 @@ The project is accepted only when all of the following pass in UAT. Status is as
 | AC-14 | Advertisers can pay online | Built (8b, 2026-12-05): Razorpay, settled only by the webhook, GST invoice |
 | AC-15 | Admin can approve campaigns | Built: staff approve each advertisement (8a) and review advertiser campaigns (approve, request changes, reject; 8b, 2026-12-05) |
 | AC-16 | Ads activate and expire automatically | Built (8a): an activated ad serves only from its start time and stops at its end; the expiry job marks it `EXPIRED`. Advertiser campaigns go live on their start date, expire after the end date and lapse when unpaid (8b, 2026-12-05) |
-| AC-17 | Dynamic ad spaces work on all configured pages | Built (Phase 9, 2026-12-06): 7 placements on Home, service category pages and every public page (8a), plus editor-placed `adSlot` blocks on any CMS page. Impression and click recording still pending (8a step 7) |
-| AC-18 | Advertisers can view campaign analytics | Partial: staff dashboard, analytics and export built (8a); no data until impression/click tracking is added; advertiser-facing view built (8b, 2026-12-05) |
+| AC-17 | Dynamic ad spaces work on all configured pages | Built (Phase 9, 2026-12-06): 7 placements on Home, service category pages and every public page (8a), plus editor-placed `adSlot` blocks on any CMS page. Impression and click recording built (2026-12-26) |
+| AC-18 | Advertisers can view campaign analytics | Built (2026-12-26): staff dashboard, analytics and export (8a), advertiser view (8b, 2026-12-05), and impression and click recording |
 | AC-19 | Super Admin controls all users, permissions and modules | Built (Phase 10, 2026-12-06): departments with role templates, roles scoped to a state or city, user filters by role, department, state and city, separate finance, document and export permissions |
 | AC-20 | Data is protected with proper access control | Built for existing modules; enforced for each new module (Phase 5: tenant-scoped work orders, invitations and assignments, tested). Phase 10 (2026-12-06): state/city-scoped admins see only records in their locations (404 outside them); routes without a location filter refuse location-limited permissions. Phase 11 (2026-12-06): security review, cross-tenant IDOR sweep, log redaction fix and dependency upgrades (docs/handover/SECURITY_REVIEW.md); external penetration test recommended before launch |
 | AC-21 | All dashboards display actual database records | Built (checked 2026-12-06): admin, company, provider, vendor and advertiser dashboards read live records. Admin Reports hub (14 reports, charts, CSV/XLSX export) and dashboard KPI tiles built (Phase 10, 2026-12-06) |
@@ -987,7 +987,7 @@ All third-party, hosting, API and maintenance costs must be disclosed separately
 | §3 User type 2: Corporate client | 5, 15 | Registration, requirements, quotation decisions (Phase 5A), work orders and assigned-staff view (Phase 5) built |
 | §3 User type 3: Advertiser | 17.1, 17.3 | Built (Phase 8b, 2026-12-05); per-slot preview and city targeting pending |
 | §4 Super Admin | 3.2, 18 | Built: geography masters and CMS (Phase 9, 2026-12-06); departments, state/city scopes, reports and exports (Phase 10, 2026-12-06) |
-| §5 Dynamic ad engine | 17.2–17.5 | Partial: admin-managed engine (17.5) and advertiser marketplace (8b, 2026-12-05) built; impression and click recording pending |
+| §5 Dynamic ad engine | 17.2–17.5 | Built: admin-managed engine (17.5), advertiser marketplace (8b, 2026-12-05), impression and click recording (2026-12-26). Browser frequency cap pending |
 | §6 Manpower operations | 6, 15.2, 15.3 | Built (Phases 5–6, 2026-12-05) |
 | §7 Attendance and payroll | 6.7, 16.1, 16.2 | Attendance built (Phase 6, 2026-12-05); payroll built (Phase 7, 2026-12-05) |
 | §8 Payment management | 7, 16.3 | Partial: registration and business payments, invoices, refunds and reconciliation built (Phase 7, 2026-12-05); advertiser payments built (8b, 2026-12-05) |
@@ -1010,6 +1010,6 @@ All third-party, hosting, API and maintenance costs must be disclosed separately
 | O-02 | Does a technician registration fee still apply? | Configurable per plan; a zero-fee plan skips payment (FR-TEC-08). |
 | O-03 | Push notifications | Web push (VAPID) for the employee PWA; native push when mobile apps arrive. |
 | O-04 | Can the client see proposed candidates before deployment? | Masked profiles (skills, experience, badges) before confirmation. |
-| O-05 | Ad click fraud thresholds | Configurable; defaults of 1 click per IP per creative per 30 minutes and 20 impressions per IP per hour per slot. |
+| O-05 | Ad click fraud thresholds | Configurable; defaults of 1 click per IP per creative per 30 minutes and 20 impressions per IP per hour per slot. **Built (2026-12-26)** as `ads.repeatClickMinutes` and `ads.maxViewsPerVisitorPerHour`. |
 | O-06 | Statutory payroll deductions (PF, ESI, TDS) | Recorded as configurable deduction types. Statutory filing is out of scope. |
 | O-07 | Vendor portal | Uses the existing provider portal for Vendor Admins, with a separate "Vendor Portal" login entry on the website. |

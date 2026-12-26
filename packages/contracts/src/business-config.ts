@@ -521,6 +521,18 @@ export const BUSINESS_CONFIG = {
     z.number().int().min(0).max(3600),
     30,
   ),
+  'ads.repeatClickMinutes': def(
+    'Advertising',
+    'Repeat clicks on the same ad from one internet connection within this many minutes count once (0 = no limit)',
+    z.number().int().min(0).max(1440),
+    30,
+  ),
+  'ads.maxViewsPerVisitorPerHour': def(
+    'Advertising',
+    'Most views counted per hour in one placement from one internet connection (0 = no limit)',
+    z.number().int().min(0).max(10000),
+    20,
+  ),
   'ads.frequencyCapPerDay': def(
     'Advertising',
     'Maximum times one browser sees the same ad per day (0 = no cap)',

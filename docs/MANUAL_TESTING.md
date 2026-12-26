@@ -58,7 +58,7 @@ On an empty database the API seeds, so you do not need to create these by hand:
 
 - **Emails and SMS are not sent** (`EMAIL_PROVIDER=console`, `SMS_PROVIDER=console`). They are printed in the API console. Staff invite links appear there too.
 - **Payments** go through the dev payment simulator. Clicking **Pay online** succeeds at once, with no Razorpay window and no real money. The payment is then settled by a simulated webhook, so the status can take a second or two to change. Refresh if it does not.
-- **Ad views and clicks** are not recorded yet, so every ad report shows zero.
+- **Ad views and clicks** are counted. Advertiser pages update within about 6 minutes.
 - **Browser push notifications** are off unless `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are set (generate a pair with `node apps/api/scripts/generate-vapid-keys.mjs`). Without them the **Browser notifications** switch on the notifications page is hidden. Push also needs `localhost` or https.
 - **Duty reminders** go out by an hourly background job after 18:00 IST, reminding staff of tomorrow's duty. To see one, have a confirmed assignment for tomorrow and leave the API running past 18:00 (or lower `notification.dutyReminderHour` in **Settings**).
 - **Website images** are virus-checked only when `SCANNER=clamav`. Locally the check is skipped.
@@ -821,7 +821,7 @@ The public website is built from CMS pages. Editors change drafts; the Super Adm
 - Filters that match nothing show "No records match these filters", not an error.
 - Each role sees only the reports listed under [points worth checking](#staff-portal-admin). The Operations Admin and Sales Executive have no export buttons.
 - An export contains every row, not only the ones on screen, and the location-limited user's figures cover only their city.
-- The advertising report shows zero impressions and clicks (see known gaps).
+- The advertising report shows the views and clicks counted for advertiser campaigns.
 
 **Try to break it:** copy an export's download link and open it signed in as another staff user. It should be refused.
 
@@ -886,7 +886,7 @@ Do this with a throwaway account (for example a fresh professional number), beca
 
 ## Known gaps (not bugs to report)
 
-- Ad views and clicks show **zero**, because tracking is not built yet. Spend, CPC/CPM budget exhaustion, advertiser analytics and the advertising report depend on it.
+- The setting "Maximum times one browser sees the same ad per day" has no effect yet.
 - **Vendor Workers cannot sign in.** Workers are records the Vendor Admin manages, and nothing creates login accounts for them. The Vendor Admin marks their attendance instead.
 - Complaint forms do not offer attachments yet, and complaints cannot link to invoices or payments. Enquiries have no attachments either.
 - Payroll payouts are recorded by hand (bank reference). There is no bank payout, and Razorpay settlements are not matched in reconciliation.

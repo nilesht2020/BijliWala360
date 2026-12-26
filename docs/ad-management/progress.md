@@ -8,7 +8,7 @@
 | 4 Advertisement CRUD and creative upload | ✅ Done (2026-11-29) | `architecture.md` (lifecycle, creative pipeline, screens), `api-specification.md` |
 | 5 Placement and campaign management | ✅ Done (2026-11-29) | `architecture.md` (placements and campaigns), `api-specification.md` |
 | 6 Advertisement serving and rendering | ✅ Done (2026-11-29) | `advertisement-serving-flow.md`, `placement-integration.md` |
-| 7 Impression and click tracking | ⏸ Skipped (decision 2026-11-29) | Reports show zero until built; see Phase 7 note |
+| 7 Impression and click tracking | ✅ Done (2026-12-26) | `advertisement-serving-flow.md` (Counting views and clicks). Browser frequency cap still open; see Phase 7 note |
 | 8 Analytics dashboard and reports | ✅ Done (2026-11-29) | `analytics.md` |
 | 9 Testing, optimisation and deployment | ✅ Done (2026-11-29) | `testing.md`, `architecture.md` (Deployment) |
 | + Packages (subscription plans) | ✅ Done (2026-12-04) | `api-specification.md` (Packages), `database-schema.md` (`ad_packages`) |
@@ -71,26 +71,22 @@
   - Pure rules in `domain/eligibility.ts` (IST schedule incl. weekday and wrapping daily windows, campaign dates, targeting with AND/OR groups and language subtags), `domain/selection.ts` (deterministic order, PRIORITY, ROUND_ROBIN, weighted RANDOM) and `domain/tokens.ts` (HMAC-signed impression and click tokens).
   - `serving-cache.ts`: per-process snapshot of live ads, invalidated by every relevant admin write (12 call sites) and across instances via a Redis version key; 30 s fallback refresh.
   - `serving.service.ts`: the 14-step flow; round-robin counter in Redis with a MongoDB fallback.
-  - Routes: `GET /public/ads/:placementId`, `GET /public/ads/click/:token` (redirect only; counting is Phase 7).
+  - Routes: `GET /public/ads/:placementId`, `GET /public/ads/click/:token` (redirect; counting was added in Phase 7).
   - Contract: `exclude` on the serve query and `frequencyCapPerDay` in the response.
 - **Web:** `<Advertisement>` with lazy loading, reserved space, error boundary, broken-image handling, per-page duplicate guard and device detection; 7 placements wired into Home, service category pages and the public layout (footer and dismissible mobile sticky); ad-free sign-in pages. The category page lower section is now content + 300 px sidebar (Specialisations go from 4 to 3 columns on wide screens).
 - **Tests:** API unit `serving-domain.spec.ts` (17); API integration `ads-serving.int-spec.ts` (14: scenarios 3–6 and 10; draft/approved/paused not served and immediate effect of pausing; placement, page and device; switched-off placement, unknown placement 404, bad query 400; future start, end before the job runs, expiry job; device/category targeting; campaign must be active; format no longer accepted; PRIORITY and maxAds; ROUND_ROBIN alternation; exclude list; click redirect to destination, forged/malformed/impression tokens and deleted ads go home); web `components/ads/advertisement.test.tsx` (12, incl. scenario 12: home page works with every ad request failing).
 - **Quality gates (2026-11-29):** contracts build ✅ · typecheck ✅ · ESLint ✅ · Prettier ✅ (only the pre-existing `db.js`) · contracts 95/95 ✅ · web 83/84 on two consecutive full runs (only the known `company/demand.test.tsx` flake; the two site-level ad tests got a 5 s first lookup after one cold-start timeout) · API 371/372 (only the unrelated TOTP issuer test).
 - **Not checked in the live app.** Public pages need no sign-in, but showing an ad needs an approved, active one, which needs an admin sign-in with the TOTP device.
 
-## Phase 7 note (skipped)
-Skipped at the user's request on 2026-11-29. Not built:
-- `POST /public/ads/impression`;
-- viewability detection (50 % visible for 1 s);
-- click recording, token de-duplication, bot and rate filtering;
-- the browser daily frequency cap (the server already honours `exclude`).
-
-Effects:
-- No rows are written to `ad_events`, so every report shows zero, and the screens say so.
-- The click redirect works but counts nothing.
-- Scenarios 7–9 (recording) are `todo` in `ads-scenarios.int-spec.ts`.
-
-Everything downstream is ready: tokens are issued, the collections and TTL exist, and the roll-up and reports read them.
+## Phase 7 notes
+Skipped on 2026-11-29, built on 2026-12-26 at the user's request.
+- **Backend:** `tracking.service.ts` and `domain/traffic.ts`: `POST /public/ads/impression`, click recording in the redirect, duplicate, robot and per-visitor filtering.
+- **Settings added:** `ads.repeatClickMinutes` (30) and `ads.maxViewsPerVisitorPerHour` (20), the SRS O-05 defaults.
+- **Web:** `components/ads/ad-tracking.ts` reports a view after half the ad has been visible for one second.
+- **Fixed on the way:** the advertiser click-through rate was multiplied by 100 twice.
+- **Tests:** `domain/traffic.spec.ts`, `ads-tracking.int-spec.ts`, `ad-tracking.test.tsx`; scenarios 7 to 9 now run.
+- **Still open:** the browser daily frequency cap. `ads.frequencyCapPerDay` is sent to the browser and the server honours `exclude`, but the browser does not count views per day yet, so the setting has no effect.
+- **On deploy:** run `db:sync-indexes`. Counting is correct without it, but old raw events are only deleted once the `expiresAt` index exists.
 
 ## Phase 8 notes
 - **Backend:** `analytics.service.ts`:

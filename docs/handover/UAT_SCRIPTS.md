@@ -95,7 +95,7 @@ The scripts build on each other in order (the job created in D is staffed in E a
 | I1 | Advertiser 401 | Complete the business profile. AD_ADMIN approves the advertiser. | Advertiser Approved. |
 | I2 | Advertiser 401 | **Campaigns › New**: pick a package and placement, upload desktop and mobile images, dates; submit and pay. | Campaign "In review". |
 | I3 | AD_ADMIN | Approve the campaign. | It goes live on its start date and the ad shows in its placement on the public site. |
-| I4 | Advertiser 401 | Pause and resume. | Ad hidden while paused. (Impression and click counts stay at zero: tracking is not built.) |
+| I4 | Advertiser 401 | Pause and resume. | Ad hidden while paused. Views and clicks appear within a few minutes. |
 
 ## J. Website (CMS)
 

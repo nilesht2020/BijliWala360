@@ -21,6 +21,7 @@ import {
 } from '@bijliwala/contracts';
 import { cn } from '@/lib/utils';
 import { AdCreative } from './ad-creative';
+import { sendImpression, watchViewed } from './ad-tracking';
 
 const API_BASE = '/api/v1';
 /** Start loading when the slot is this close to the viewport, so it is ready before it is seen. */
@@ -259,22 +260,50 @@ function AdvertisementSlot({
       </span>
       <div className={cn('grid gap-4', visible.length > 1 && 'sm:grid-cols-2')}>
         {visible.map((ad) => (
-          <AdCreative
+          <ServedCreative
             key={ad.adId}
-            className="mx-auto"
-            adType={ad.adType}
+            ad={ad}
             size={state.size}
-            image={ad.image}
-            href={ad.clickUrl}
             onImageError={() => setBroken((prev) => new Set(prev).add(ad.adId))}
-            {...(ad.native ? { native: ad.native } : {})}
-            {...(ad.callToAction ? { callToAction: ad.callToAction } : {})}
           />
         ))}
       </div>
     </aside>
   );
   return <>{frame ? frame(content) : content}</>;
+}
+
+/** One served ad. Reports a view once its image has loaded and it has really been on screen. */
+function ServedCreative({
+  ad,
+  size,
+  onImageError,
+}: {
+  ad: ServedAdView;
+  size: { width: number; height: number };
+  onImageError: () => void;
+}) {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const token = ad.impressionToken;
+  useEffect(() => {
+    if (!el || !loaded) return;
+    return watchViewed(el, () => sendImpression(token));
+  }, [el, loaded, token]);
+  return (
+    <AdCreative
+      className="mx-auto"
+      adType={ad.adType}
+      size={size}
+      image={ad.image}
+      href={ad.clickUrl}
+      rootRef={setEl}
+      onImageLoad={() => setLoaded(true)}
+      onImageError={onImageError}
+      {...(ad.native ? { native: ad.native } : {})}
+      {...(ad.callToAction ? { callToAction: ad.callToAction } : {})}
+    />
+  );
 }
 
 /** Any rendering error inside an ad slot is swallowed so the host page keeps working. */
