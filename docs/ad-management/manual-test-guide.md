@@ -621,17 +621,17 @@ Test signed out, in a normal and a private window.
 
 ## Part F — Analytics and reports
 
-> **Impressions and clicks are not recorded yet** (known gap), so every number is **0**. Test that the screens work, filter and export correctly, and say clearly that there is no data.
+> **How to create data:** open the public site in a normal browser window, keep a live ad on screen for a second, then click it. Repeat clicks from one connection count once in 30 minutes. Staff pages update at once; advertiser pages within about 6 minutes.
 
 | # | Where | Do | Expect |
 |---|---|---|---|
-| F1 | **Advertising** (dashboard) | Open it; try the range presets (7 days, 30 days, …). | 8 tiles, 3 charts and tables, all zero, with a notice that tracking is not active. No errors. |
+| F1 | **Advertising** (dashboard) | Open it; try the range presets (7 days, 30 days, …). | 8 tiles, 3 charts and tables, matching the views and clicks you made. A notice shows only while nothing has ever been recorded. No errors. |
 | F2 | **Advertising → Analytics** | Filter by ad, placement, campaign, device and dates. | Filters stay in the URL; reload keeps them. |
 | F3 | Same | **Export CSV** and **Export Excel**. | Files download; the Excel file has a Filters sheet; columns are correct. |
 | F4 | Charts | Use the keyboard (Tab, arrows) on a chart, and switch to table view. | Values are readable without a mouse. |
-| F5 | Ad / campaign / placement detail pages | Open the Performance panel. | Shows zero with the same notice. |
-| F6 | Advertiser portal dashboard and campaign page | Open Performance. | Impressions, clicks, CTR, spend and remaining budget all zero. |
-| F7 | **Reports → Advertising** | Open it. | Zero impressions and clicks; revenue reflects settled payments if shown. |
+| F5 | Ad / campaign / placement detail pages | Open the Performance panel. | Views, clicks and CTR match what you made for that ad, campaign or placement. |
+| F6 | Advertiser portal dashboard and campaign page | Open Performance. | Impressions, clicks, CTR, spend and remaining budget match your views and clicks after a few minutes. |
+| F7 | **Reports → Advertising** | Open it. | Impressions and clicks for advertiser campaigns; revenue reflects settled payments if shown. |
 | F8 | As Advertising Analyst | Try export. | Allowed only if the export permission was granted on **Roles**. |
 
 ---
@@ -740,7 +740,7 @@ Run these as complete stories after the individual checks. Each one names the pe
 
 | Gap | Effect while testing |
 |---|---|
-| Impression and click recording is not built | All views, clicks, CTR, spend and budget figures are **0**. CPC/CPM budgets never run out. |
+| The browser daily frequency cap is not built | The setting "Maximum times one browser sees the same ad per day" has no effect yet. |
 | No per-slot preview for advertiser creatives | The wizard and review show the uploaded images at their real size, not inside the page. |
 | Location targeting is by **state** only, not city | State-targeted ads show only on pages that supply the visitor's state. |
 | No priority control for advertiser campaigns | They run at the default priority. |

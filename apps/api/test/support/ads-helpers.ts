@@ -1,6 +1,10 @@
 import type { TestApp } from '../setup/harness';
 import { pngHeader } from './ad-images';
 
+/** A real browser's user agent: views and clicks without one are not counted. */
+export const BROWSER =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 /** Uploads a PNG through the real intent -> PUT -> complete flow and returns the READY asset id. */

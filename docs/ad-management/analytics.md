@@ -2,7 +2,7 @@
 
 Code: `apps/api/src/modules/ads/analytics.service.ts`, `domain/report-export.ts`; screens in `apps/web/src/routes/admin/ads/analytics.tsx`; charts in `apps/web/src/components/charts/charts.tsx`.
 
-> **Data source status (2026-11-29):** impression and click recording (Phase 7) was skipped. Reports run against the real collections but show **zero** until tracking writes `ad_events`. The screens say so ("No impressions or clicks have been recorded yet") instead of showing sample numbers. Ad counts by status are live today.
+> **Data source:** real views and clicks recorded since 2026-12-26 (see `advertisement-serving-flow.md`, "Counting views and clicks"). Earlier dates show zero, because nothing was recorded then.
 
 ## Where the numbers come from
 

@@ -12,7 +12,7 @@ Code: `apps/api/src/modules/ads/serving.service.ts`, `serving-cache.ts`, `domain
 | `pageCategory` | Service category slug on `/services/:slug` | Lower-case slug |
 | `device` | Viewport width: < 768 `MOBILE`, < 1024 `TABLET`, else `DESKTOP` | No user-agent parsing or fingerprinting |
 | `lang` | `navigator.language` | Matched on the primary subtag (`hi-IN` → `hi`) |
-| `exclude` | Ads the browser has already seen the daily cap times (Phase 7 fills it) | Comma-separated ids |
+| `exclude` | Ads the browser has already seen the daily cap times (the browser does not send it yet) | Comma-separated ids |
 
 No cookies, IP address or user id are used to choose an ad.
 
@@ -39,7 +39,7 @@ Every strategy starts from one deterministic order: priority (high first) → ro
 - **RANDOM**: weighted by rotation weight, without repeats.
 
 ### Tokens
-`base64url(JSON).base64url(HMAC-SHA256)` with a key derived from `HASH_PEPPER`. Payload: type (`i` impression / `c` click), random serve id, ad, placement, page, category, device, campaign and expiry (`ads.tokenTtlSeconds`, default 30 min). The two tokens of one served ad share a serve id. Phase 7 redeems them once each.
+`base64url(JSON).base64url(HMAC-SHA256)` with a key derived from `HASH_PEPPER`. Payload: type (`i` impression / `c` click), random serve id, ad, placement, page, category, device, campaign and expiry (`ads.tokenTtlSeconds`, default 30 min). The two tokens of one served ad share a serve id. See "Counting views and clicks".
 
 ## Cache
 `AdServingCache` keeps one snapshot (placements, live ads, their campaigns) per API process.
@@ -53,7 +53,26 @@ Every strategy starts from one deterministic order: priority (high first) → ro
 - Expired but genuine token → still the destination (a visitor who left the tab open should arrive).
 - Forged, malformed or impression tokens, deleted ads, unsafe URLs → `/`.
 - Never errors; `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`.
-- Phase 6 redirects only. Click counting, de-duplication and bot filtering arrive in Phase 7.
+- The click is counted first when it is valid (next section). A failure to count never delays or blocks the visitor.
+
+## Counting views and clicks
+Code: `tracking.service.ts`, `domain/traffic.ts`; browser side `apps/web/src/components/ads/ad-tracking.ts`.
+
+**View:** the browser waits until the image has loaded and at least half of the ad has been on screen for one second without a break, in a visible tab. It then sends `POST /api/v1/public/ads/impression` `{token}`. The answer is always `204`, so it does not reveal whether the view counted.
+
+**Click:** counted inside the redirect above, `GET` only.
+
+| Check | View | Click |
+|---|---|---|
+| Token genuine, right type, not expired | Yes | Yes (an expired one still redirects) |
+| Not a robot, script, link preview or browser prefetch | Yes | Yes |
+| Duplicates | Once per served ad | Once per served ad in `ads.clickDedupeSeconds` (30) |
+| Per internet connection | `ads.maxViewsPerVisitorPerHour` per placement (20) | One per ad in `ads.repeatClickMinutes` (30) |
+
+- **People who share a connection** (an office, or some mobile networks) share these limits, so busy shared connections are under-counted. Raise the limits, or set them to 0 to switch them off, in Advertising → Settings.
+- **Counted once, always:** the event `_id` is derived from the served ad, so duplicates are refused even where secondary indexes have not been synced.
+- **Privacy:** the IP address is used only as a keyed hash in a counter that expires with its window (Redis, or this process's memory when Redis is down). Events hold no IP address, user agent or user id.
+- **Delay:** staff reports include events at once. Advertiser pages and CPC/CPM budgets read daily totals, which the `ads.rollup` job updates every 5 minutes; a campaign can therefore run a few minutes past its budget, but is never charged more than it.
 
 ## Failure behaviour
 - Unknown placement → `404`; the slot treats any non-200 as "no ad".

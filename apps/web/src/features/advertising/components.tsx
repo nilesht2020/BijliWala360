@@ -212,7 +212,7 @@ export function AdvStatsPanel({ stats }: { stats: AdvCampaignStatsView }) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Impressions" value={formatCount(t.impressions)} />
         <StatTile label="Clicks" value={formatCount(t.clicks)} />
-        <StatTile label="Click-through rate" value={`${(t.ctr * 100).toFixed(2)}%`} />
+        <StatTile label="Click-through rate" value={`${t.ctr.toFixed(2)}%`} />
         <StatTile
           label="Spent"
           value={formatMoney(t.spendPaise)}

@@ -52,7 +52,7 @@ staff portal is at `/admin/login`; everyone signs in with email, password and an
 2. **Inventory**: placements and packages (prices live here only).
 3. **Campaign review**: creative checks, approve or reject, scheduling, pause.
 4. Admin-managed ads and campaigns for the company's own promotions.
-5. Reports (note: impressions and clicks are not recorded yet, so they show zero).
+5. Reports: impressions, clicks and click-through rate. Repeat clicks from one connection count once in 30 minutes.
 
 ## Website (role: `CMS_EDITOR`)
 

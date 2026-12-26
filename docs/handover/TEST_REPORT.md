@@ -20,7 +20,7 @@ pnpm --filter @bijliwala/contracts test && pnpm --filter @bijliwala/web test && 
 
 The API integration tests run the real NestJS app against an in-memory MongoDB replica set
 (transactions included) with real authentication: sign-in codes, passwords, authenticator codes
-and permission checks. The 3 `todo` tests are ad impression and click recording, which is not built.
+and permission checks. The 3 `todo` tests were ad impression and click recording, built later (2026-12-26).
 
 ### Phase 11 additions
 
@@ -58,7 +58,7 @@ and permission checks. The 3 `todo` tests are ad impression and click recording,
 
 ## Known limitations at release
 
-- Ad impressions and clicks are not recorded, so advertising analytics show zero.
+- The daily limit on how often one browser sees the same ad is not built. View and click recording was added on 2026-12-26, after this report.
 - Vendor worker logins are not built; vendors mark attendance on their workers' behalf.
 - Razorpay settlement (payout) matching is not built; payment reconciliation is.
 - Per-list automated tests for state and city scoped access cover companies, reports and dashboard tiles; the other lists use the same filter helper (TEST_PLAN RPT-05).

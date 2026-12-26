@@ -678,7 +678,7 @@ With **Payment hold hours = 1**:
 
 | Gap | What you will see |
 |---|---|
-| Impressions and clicks are not recorded yet | All performance figures (impressions, clicks, CTR, spend, remaining budget) are **0**. CPC/CPM budgets never run out. |
+| Advertiser figures update every few minutes | A view or click can take up to about 6 minutes to appear, or to use up a CPC/CPM budget. |
 | Location targeting is by **state** only | A state-targeted ad shows only on pages that know the visitor's state. Leave States empty to see it reliably. |
 | No in-page preview of the advertiser's creative | Wizard and review show the image on its own, not inside the page. |
 | No priority control for advertiser campaigns | They run at the default priority. |

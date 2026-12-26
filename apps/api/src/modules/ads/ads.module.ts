@@ -9,6 +9,7 @@ import { AdPackagesService } from './packages.service';
 import { AdServingCache } from './serving-cache';
 import { AdServingService } from './serving.service';
 import { AdPlacementsService } from './placements.service';
+import { AdTrackingService } from './tracking.service';
 import { AD_MODELS } from './schemas';
 
 /**
@@ -16,7 +17,8 @@ import { AD_MODELS } from './schemas';
  * advertisements, creatives, placements, campaigns, serving, tracking and analytics.
  *
  * Every admin route is @PlatformOnly() and carries an `ad.*` permission (see
- * docs/ad-management/api-specification.md for the matrix). Public routes arrive in Phase 6.
+ * docs/ad-management/api-specification.md for the matrix). Public routes serve ads and count
+ * views and clicks without signing in.
  */
 @Module({
   imports: [MongooseModule.forFeature(AD_MODELS)],
@@ -24,6 +26,7 @@ import { AD_MODELS } from './schemas';
   providers: [
     AdServingCache,
     AdServingService,
+    AdTrackingService,
     AdPlacementsService,
     AdAssetsService,
     AdsService,

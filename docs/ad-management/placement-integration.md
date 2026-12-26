@@ -29,8 +29,8 @@ To add a placement: add it to `AD_PLACEMENT_REGISTRY` in `packages/contracts/src
 | Duplicates | `AdSlotsProvider` (per page, keyed by path) lets an ad appear in only one slot on a page |
 | Labelling | `<aside aria-label="Advertisement">` with a visible "Advertisement" label; native cards say "Sponsored" |
 | Links | Same-origin click redirect, `target="_blank"`, `rel="sponsored noopener noreferrer"`. The destination is never in the page |
-| Privacy and consent | No cookies; the request carries page, category, device class and language only. Phase 7 adds the browser-side daily cap (localStorage), which will respect a consent flag |
+| Privacy and consent | No cookies; the request carries page, category, device class and language only. The browser-side daily cap (localStorage) is not built yet |
 | Requests | Plain `fetch` with `credentials: 'omit'`, so no session cookie or token is sent with ad requests |
 
 ## Not done in Phase 6
-Impressions (50 % visible for 1 second) and click counting are Phase 7. Until then the slots render and the click redirect works, but nothing is recorded.
+A view is counted after half the ad has been visible for one second. Clicks are counted by the redirect. Rules: `advertisement-serving-flow.md`, "Counting views and clicks".
